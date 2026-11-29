@@ -1,5 +1,8 @@
 import os
 import hashlib
+import json
+import re
+from pathlib import Path
 import opendbc
 import subprocess
 
@@ -25,10 +28,16 @@ def objcopy(source, target, env, for_signature):
     return '$OBJCOPY -O binary %s %s' % (source[0], target[0])
 
 def get_version(builder, build_type):
-  try:
-    git = subprocess.check_output(["git", "rev-parse", "--short=8", "HEAD"], encoding='utf8').strip()
-  except subprocess.CalledProcessError:
-    git = "unknown"
+  panda_dir = Path(Dir(".").srcnode().abspath)
+  root = panda_dir.parent
+  metadata = root / "build.json"
+  git = "unknown"
+  if metadata.is_file():
+    commit = json.loads(metadata.read_text()).get("openpilot", {}).get("git_commit", "")
+    if re.fullmatch(r"[0-9a-f]{40}", commit):
+      git = commit[:8]
+  elif (root / ".git").exists() or (panda_dir / ".git").exists():
+    git = subprocess.check_output(["git", "-C", str(panda_dir), "rev-parse", "HEAD"], encoding="utf8").strip()[:8]
   return f"{builder}-{git}-{build_type}"
 
 def get_key_header(name):
@@ -119,7 +128,9 @@ def build_project(project_name, project, main, extra_flags):
   ], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
   main_bin = env.Objcopy(f"{project_dir}/main.bin", main_elf)
   sign_py = File(f"./board/crypto/sign.py").srcnode().relpath
-  env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {sign_py} $SOURCE $TARGET {cert_fn}")
+  signed = env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {sign_py} $SOURCE $TARGET {cert_fn}")
+  env.Depends(signed, File(cert_fn) if os.path.isabs(cert_fn) else File("#/" + cert_fn))
+  env.Depends(signed, File("./board/crypto/sign.py"))
 
 
 

@@ -26,14 +26,24 @@ def main() -> None:
   version_notes = git("show", f"{commit}:VERSION_ZHPILOT.txt")
   if tag != version_notes.splitlines()[0]:
     parser.error("tag does not match the archived VERSION_ZHPILOT.txt")
-  firmware = json.loads(git("show", f"{commit}:panda/board/obj/gwm_h7_build.json"))
+  manifest_path = "panda/board/obj/gwm_h7_build.json"
+  if git("ls-tree", commit, manifest_path):
+    firmware = json.loads(git("show", f"{commit}:{manifest_path}"))
+    style = "prebuilt-development"
+  else:
+    safety = "opendbc_repo/opendbc/safety/modes/gwm.h"
+    dbcs = ["opendbc_repo/opendbc/dbc/gwm_tank_500_pt.dbc", "opendbc_repo/opendbc/dbc/gwm_haval_raptor_pt.dbc"]
+    inputs = {path: hashlib.sha256(subprocess.check_output(["git", "show", f"{commit}:{path}"], cwd=ROOT)).hexdigest()
+              for path in [safety, *dbcs]}
+    firmware = {"source_commit": commit, "target_path": "panda/board/obj/panda_h7.bin.signed", "source_sha256": inputs}
+    style = "source-built-panda-development"
   version = git("show", f"{commit}:sunnypilot/common/version.h").split('"')[1]
   metadata = {
     "channel": f"dev-{tag}",
     "openpilot": {
       "version": f"{version}-{tag}", "release_notes": version_notes,
       "git_commit": commit, "git_origin": "", "git_commit_date": git("show", "-s", "--format=%ci", commit),
-      "build_style": "prebuilt-development",
+      "build_style": style,
     },
     "gwm_h7": firmware,
   }

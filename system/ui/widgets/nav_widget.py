@@ -91,6 +91,12 @@ class NavWidget(Widget, abc.ABC):
     if self._playing_dismiss_animation:
       return
 
+    if mouse_event.cancelled:
+      self._drag_start_pos = None
+      self._dragging_down = False
+      self._y_pos_filter.update_alpha(0.1)
+      return
+
     if mouse_event.left_pressed:
       # user is able to swipe away if starting near top of screen
       self._y_pos_filter.update_alpha(0.04)

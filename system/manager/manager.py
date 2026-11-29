@@ -9,6 +9,7 @@ import traceback
 from cereal import log
 import cereal.messaging as messaging
 import openpilot.system.sentry as sentry
+from openpilot.common.basedir import BASEDIR
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
@@ -43,10 +44,9 @@ def manager_init() -> None:
     params.put_bool("OffroadMode", True, block=True)
 
   # quick boot
-  if params.get_bool("QuickBootToggle") and not PC:
-    prebuilt_path = "/data/openpilot/prebuilt"
-    if not os.path.exists(prebuilt_path):
-      open(prebuilt_path, 'x').close()
+  if params.get_bool("QuickBootToggle") and not PC and not os.path.isfile(os.path.join(BASEDIR, "SConstruct")):
+    with open(os.path.join(BASEDIR, "prebuilt"), "a"):
+      pass
 
   if params.get_bool("RecordFrontLock"):
     params.put_bool("RecordFront", True, block=True)

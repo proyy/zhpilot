@@ -82,6 +82,10 @@ class SliderBase(Widget, abc.ABC):
   def _handle_mouse_event(self, mouse_event):
     super()._handle_mouse_event(mouse_event)
 
+    if mouse_event.cancelled:
+      self._is_dragging_circle = False
+      return
+
     if mouse_event.left_pressed:
       # touch rect goes to the padding
       circle_button_rect = rl.Rectangle(

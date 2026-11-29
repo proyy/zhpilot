@@ -6,7 +6,7 @@ from msgq.visionipc import VisionIpcClient, VisionStreamType, VisionBuf
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware import TICI
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.system.ui.lib.egl import init_egl, create_egl_image, destroy_egl_image, bind_egl_image_to_texture, EGLImage
+from openpilot.system.ui.lib.egl import EGL, EGLImage
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.ui_state import ui_state
 
@@ -37,35 +37,35 @@ void main() {
 }
 """
 
-# Choose fragment shader based on platform capabilities
-if TICI:
-  FRAME_FRAGMENT_SHADER = """
-    #version 300 es
-    #extension GL_OES_EGL_image_external_essl3 : enable
-    precision mediump float;
-    in vec2 fragTexCoord;
-    uniform samplerExternalOES texture0;
-    out vec4 fragColor;
-    void main() {
-      vec4 color = texture(texture0, fragTexCoord);
-      fragColor = vec4(pow(color.rgb, vec3(1.0/1.28)), color.a);
-    }
-    """
-else:
-  FRAME_FRAGMENT_SHADER = VERSION + """
-    in vec2 fragTexCoord;
-    uniform sampler2D texture0;
-    uniform sampler2D texture1;
-    out vec4 fragColor;
-    void main() {
-      float y = texture(texture0, fragTexCoord).r;
-      vec2 uv = texture(texture1, fragTexCoord).ra - 0.5;
-      fragColor = vec4(y + 1.402*uv.y, y - 0.344*uv.x - 0.714*uv.y, y + 1.772*uv.x, 1.0);
-    }
-    """
+EXTERNAL_SHADER = """
+  #version 300 es
+  #extension GL_OES_EGL_image_external_essl3 : require
+  precision mediump float;
+  in vec2 fragTexCoord;
+  uniform samplerExternalOES texture0;
+  out vec4 fragColor;
+  void main() {
+    vec4 color = texture(texture0, fragTexCoord);
+    fragColor = vec4(pow(color.rgb, vec3(1.0/1.28)), color.a);
+  }
+  """
+NV12_SHADER = VERSION + """
+  in vec2 fragTexCoord;
+  uniform sampler2D texture0;
+  uniform sampler2D texture1;
+  out vec4 fragColor;
+  void main() {
+    float y = texture(texture0, fragTexCoord).r;
+    vec2 uv = texture(texture1, fragTexCoord).ra - 0.5;
+    fragColor = vec4(y + 1.402*uv.y, y - 0.344*uv.x - 0.714*uv.y, y + 1.772*uv.x, 1.0);
+  }
+  """
 
 
 class CameraView(Widget):
+  external_shader = EXTERNAL_SHADER
+  nv12_shader = NV12_SHADER
+
   def __init__(self, name: str, stream_type: VisionStreamType):
     super().__init__()
     self._name = name
@@ -81,30 +81,35 @@ class CameraView(Widget):
 
     self._texture_needs_update = True
     self.last_connection_attempt: float = 0.0
-    self.shader = rl.load_shader_from_memory(VERTEX_SHADER, FRAME_FRAGMENT_SHADER)
-    self._texture1_loc: int = rl.get_shader_location(self.shader, "texture1") if not TICI else -1
-
     self.frame: VisionBuf | None = None
     self.texture_y: rl.Texture | None = None
     self.texture_uv: rl.Texture | None = None
-
-    # EGL resources
-    self.egl_images: dict[int, EGLImage] = {}
-    self.egl_texture: rl.Texture | None = None
-
     self._placeholder_color: rl.Color | None = None
-
-    # Initialize EGL for zero-copy rendering on TICI
+    self.egl: EGL | None = None
+    self.egl_images: dict[int, EGLImage] = {}
+    self.external_texture = 0
+    self.shader = None
     if TICI:
-      if not init_egl():
-        raise RuntimeError("Failed to initialize EGL")
-
-      # Create a 1x1 pixel placeholder texture for EGL image binding
-      temp_image = rl.gen_image_color(1, 1, rl.BLACK)
-      self.egl_texture = rl.load_texture_from_image(temp_image)
-      rl.unload_image(temp_image)
+      try:
+        self.egl = EGL()
+      except (OSError, RuntimeError) as e:
+        cloudlog.warning(f"Camera using NV12 texture upload: {e}")
+    self._load_shader()
+    if self.egl is not None:
+      self.external_texture = self.egl.texture()
 
     ui_state.add_offroad_transition_callback(self._offroad_transition)
+
+  def _load_shader(self):
+    self.shader = rl.load_shader_from_memory(VERTEX_SHADER, self.external_shader if self.egl else self.nv12_shader)
+    if self.egl is not None and self.shader.id in (0, rl.rl_get_shader_id_default()):
+      cloudlog.warning("Camera external image shader unavailable, using NV12 texture upload")
+      self.egl = None
+      self.shader = rl.load_shader_from_memory(VERTEX_SHADER, self.nv12_shader)
+    self._texture1_loc = rl.get_shader_location(self.shader, "texture1") if self.egl is None else -1
+
+  def _begin_shader(self):
+    rl.begin_shader_mode(self.shader)
 
   def _offroad_transition(self):
     # Reconnect if not first time going onroad
@@ -143,16 +148,12 @@ class CameraView(Widget):
     return self._stream_type
 
   def close(self) -> None:
-    self._clear_textures()
-
-    # Clean up EGL texture
-    if TICI and self.egl_texture:
-      rl.unload_texture(self.egl_texture)
-      self.egl_texture = None
-
-    # Clean up shader
-    if self.shader and self.shader.id:
-      rl.unload_shader(self.shader)
+    if rl.is_window_ready():
+      self._clear_textures()
+      self._release_external_texture()
+      if self.shader:
+        rl.unload_shader(self.shader)
+    self.shader = None
 
     self.frame = None
     self.available_streams.clear()
@@ -220,42 +221,47 @@ class CameraView(Widget):
     dst_rect = rl.Rectangle(x_offset, y_offset, scale_x, scale_y)
 
     # Render with appropriate method
-    if TICI:
-      self._render_egl(src_rect, dst_rect)
-    else:
-      self._render_textures(src_rect, dst_rect)
+    if self.egl is not None:
+      if self._render_egl(src_rect, dst_rect):
+        return
+      self._clear_textures()
+      self._release_external_texture()
+      self.egl = None
+      rl.unload_shader(self.shader)
+      self._load_shader()
+      self._initialize_textures()
+      cloudlog.warning("Camera switched to NV12 texture upload after a DMA-BUF import or bind failure")
+    self._render_textures(src_rect, dst_rect)
 
   def _draw_placeholder(self, rect: rl.Rectangle):
     if self._placeholder_color:
       rl.draw_rectangle_rec(rect, self._placeholder_color)
 
-  def _render_egl(self, src_rect: rl.Rectangle, dst_rect: rl.Rectangle) -> None:
-    """Render using EGL for direct buffer access"""
-    if self.frame is None or self.egl_texture is None:
-      return
+  def _release_external_texture(self):
+    if self.external_texture and self.egl is not None:
+      self.egl.gl.glDeleteTextures(1, [self.external_texture])
+      self.external_texture = 0
 
-    idx = self.frame.idx
-    egl_image = self.egl_images.get(idx)
+  def _render_egl(self, src_rect: rl.Rectangle, dst_rect: rl.Rectangle) -> bool:
+    if self.frame is None or self.egl is None or not self.external_texture:
+      return False
+    if self.frame.idx not in self.egl_images:
+      image = self.egl.import_nv12(self.frame)
+      if image is None:
+        return False
+      self.egl_images[self.frame.idx] = image
 
-    # Create EGL image if needed
-    if egl_image is None:
-      egl_image = create_egl_image(self.frame.width, self.frame.height, self.frame.stride, self.frame.fd, self.frame.uv_offset)
-      if egl_image:
-        self.egl_images[idx] = egl_image
-      else:
-        return
-
-    # Update texture dimensions to match current frame
-    self.egl_texture.width = self.frame.width
-    self.egl_texture.height = self.frame.height
-
-    # Bind the EGL image to our texture
-    bind_egl_image_to_texture(self.egl_texture.id, egl_image)
-
-    # Render with shader
-    rl.begin_shader_mode(self.shader)
-    rl.draw_texture_pro(self.egl_texture, src_rect, dst_rect, rl.Vector2(0, 0), 0.0, rl.WHITE)
+    rl.rl_draw_render_batch_active()
+    if not self.egl.bind(self.external_texture, self.egl_images[self.frame.idx]):
+      return False
+    # raylib batches 2D textures. Use its white texture for geometry while the
+    # samplerExternalOES samples the independent external target on unit zero.
+    quad = rl.Texture(rl.rl_get_texture_id_default(), self.frame.width, self.frame.height, 1,
+                      rl.PixelFormat.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+    self._begin_shader()
+    rl.draw_texture_pro(quad, src_rect, dst_rect, rl.Vector2(0, 0), 0.0, rl.WHITE)
     rl.end_shader_mode()
+    return True
 
   def _render_textures(self, src_rect: rl.Rectangle, dst_rect: rl.Rectangle) -> None:
     """Render using texture copies"""
@@ -272,7 +278,7 @@ class CameraView(Widget):
       self._texture_needs_update = False
 
     # Render with shader
-    rl.begin_shader_mode(self.shader)
+    self._begin_shader()
     rl.set_shader_value_texture(self.shader, self._texture1_loc, self.texture_uv)
     rl.draw_texture_pro(self.texture_y, src_rect, dst_rect, rl.Vector2(0, 0), 0.0, rl.WHITE)
     rl.end_shader_mode()
@@ -337,7 +343,7 @@ class CameraView(Widget):
 
   def _initialize_textures(self):
     self._clear_textures()
-    if not TICI:
+    if self.egl is None:
       self.texture_y = rl.load_texture_from_image(rl.Image(None, int(self.client.stride),
         int(self.client.height), 1, rl.PixelFormat.PIXELFORMAT_UNCOMPRESSED_GRAYSCALE))
       self.texture_uv = rl.load_texture_from_image(rl.Image(None, int(self.client.stride // 2),
@@ -353,9 +359,9 @@ class CameraView(Widget):
       self.texture_uv = None
 
     # Clean up EGL resources
-    if TICI:
-      for data in self.egl_images.values():
-        destroy_egl_image(data)
+    if self.egl is not None:
+      for image in self.egl_images.values():
+        self.egl.destroy(self.egl.display, image.handle)
       self.egl_images = {}
 
 

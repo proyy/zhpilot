@@ -2,7 +2,7 @@
 # zhpilot 一键启动/编译脚本（GWM 坦克 500、哈弗猛龙）
 #  - 独立数据/参数隔离（OPENPILOT_PREFIX=zhpilot + 独立 LOG_ROOT），不影响原 openpilot/sunnypilot 及其参数
 #  - 按随包 uv.lock 安装 Python 依赖
-#  - 按需编译（prebuilt 存在则直接用预编译件；否则 scons 编译）
+#  - 按当前源码增量编译 H7
 #  - 启动前清理其他 openpilot/sunnypilot 进程（释放 panda/摄像头），再启动 manager
 # 用法:  ./start_zhpilot.sh [--setup-only] [--rebuild] [--no-launch] [--no-clean]
 #   --no-clean  跳过启动前清理其他 op 进程
@@ -10,6 +10,11 @@ set -euo pipefail
 
 ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 cd "$ROOT"
+
+# manager.py ignores any daemon listed in $BLOCK (and pandad when $NOBOARD is set).
+# A leftover BLOCK=pandad from a debug session silently disables panda detection,
+# so clear them here to guarantee pandad (and thus the panda) always starts.
+unset BLOCK NOBOARD
 
 SETUP_ONLY=0; REBUILD=0; NO_LAUNCH=0; NO_CLEAN=0
 for arg in "$@"; do
@@ -79,18 +84,15 @@ if [ -n "${LOG_ROOT:-}" ]; then
   mkdir -p "$LOG_ROOT" 2>/dev/null || echo "!! 无法创建 LOG_ROOT=$LOG_ROOT（权限/路径），请检查"
 fi
 
-# 3) 编译处理：prebuilt 存在则用预编译件；--rebuild 或无 prebuilt 时 scons 编译
-if [ "$REBUILD" -eq 1 ] || [ ! -f "$ROOT/prebuilt" ]; then
-  scons -j"$(nproc 2>/dev/null || echo 4)"
-else
-  echo "==> 检测到 prebuilt 标记，使用预编译模块（跳过编译）"
-fi
-
 if [ "$SETUP_ONLY" -eq 1 ]; then
   echo "==> --setup-only：环境与依赖就绪，未启动。"
   exit 0
 fi
+
+# 正常启动由 launch_chffrplus.sh 构建 H7。只编译模式在这里执行同一份 SConstruct。
+if [ "$REBUILD" -eq 1 ]; then export ZHPILOT_REBUILD=1; fi
 if [ "$NO_LAUNCH" -eq 1 ]; then
+  if [ -f "$ROOT/SConstruct" ]; then scons; fi
   echo "==> --no-launch：编译/环境就绪，未启动。"
   exit 0
 fi

@@ -38,8 +38,8 @@ function launch {
 
   # start manager
   cd "$DIR/system/manager" || exit 1
-  if [ ! -f "$DIR/prebuilt" ]; then
-    ./build.py
+  if [ -f "$DIR/SConstruct" ] || [ ! -f "$DIR/prebuilt" ]; then
+    ./build.py || return 1
   fi
   ./manager.py
 

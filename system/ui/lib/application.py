@@ -3,6 +3,8 @@ import cffi
 import math
 import os
 import queue
+import select
+import struct
 import time
 import signal
 import sys
@@ -31,6 +33,24 @@ FPS_CRITICAL_THRESHOLD = 0.5  # Critical threshold for triggering strict actions
 MOUSE_THREAD_RATE = 140  # touch controller runs at 140Hz
 MAX_TOUCH_SLOTS = 2
 TOUCH_HISTORY_TIMEOUT = 3.0  # Seconds before touch points fade out
+C3X_TOUCH_COMPAT = not PC and HARDWARE.get_device_type() == "tizi"
+C3X_TOUCH_DEVICE = "/dev/input/event2"
+C3X_RAW_WIDTH = 1080
+C3X_RAW_HEIGHT = 2160
+C3X_UI_WIDTH = 2160
+C3X_UI_HEIGHT = 1080
+
+EV_SYN = 0
+EV_KEY = 1
+EV_ABS = 3
+SYN_REPORT = 0
+SYN_DROPPED = 3
+BTN_TOUCH = 330
+ABS_MT_SLOT = 47
+ABS_MT_POSITION_X = 53
+ABS_MT_POSITION_Y = 54
+ABS_MT_TRACKING_ID = 57
+INPUT_EVENT_STRUCT = struct.Struct("@llHHi")
 
 BIG_UI = os.getenv("BIG", "0") == "1"
 ENABLE_VSYNC = os.getenv("ENABLE_VSYNC", "0") == "1"
@@ -137,11 +157,192 @@ class MouseEvent(NamedTuple):
   t: float
 
 
+class C3XTouchEvent(NamedTuple):
+  pos: MousePos
+  slot: int
+  down: bool
+  t: float
+
+
+class C3XTouchReader:
+  """Read the C3X Samsung touch panel without relying on Raylib input."""
+
+  def __init__(self, device: str = C3X_TOUCH_DEVICE):
+    self._device = device
+    self._fd: int | None = None
+    self._buffer = bytearray()
+    self._next_open_time = 0.0
+    self._current_slot = 0
+    self._button_down = False
+    self._dropped = False
+    self._raw_slots: dict[int, dict[str, int | None]] = {}
+    self._tracking_to_ui: dict[int, int] = {}
+    self._slot_positions: list[MousePos | None] = [None] * MAX_TOUCH_SLOTS
+    self._slot_down = [False] * MAX_TOUCH_SLOTS
+
+  def start(self):
+    self._open()
+
+  def stop(self):
+    if self._fd is not None:
+      try:
+        os.close(self._fd)
+      except OSError:
+        pass
+      self._fd = None
+
+  def _open(self):
+    now = time.monotonic()
+    if self._fd is not None or now < self._next_open_time:
+      return
+
+    try:
+      self._fd = os.open(self._device, os.O_RDONLY | os.O_NONBLOCK)
+      self._buffer.clear()
+    except OSError as exc:
+      self._next_open_time = now + 5.0
+      cloudlog.warning(f"C3X touch reader cannot open {self._device}: {exc}")
+
+  def poll(self) -> list[C3XTouchEvent]:
+    self._open()
+    if self._fd is None:
+      return []
+
+    data = bytearray()
+    while True:
+      try:
+        readable, _, _ = select.select([self._fd], [], [], 0)
+      except (OSError, ValueError):
+        self.stop()
+        return []
+      if not readable:
+        break
+
+      try:
+        chunk = os.read(self._fd, INPUT_EVENT_STRUCT.size * 64)
+      except BlockingIOError:
+        break
+      except OSError as exc:
+        cloudlog.warning(f"C3X touch reader failed to read {self._device}: {exc}")
+        self.stop()
+        break
+      if not chunk:
+        self.stop()
+        break
+      data.extend(chunk)
+
+    return self._parse_events(bytes(data), time.monotonic())
+
+  def _parse_events(self, data: bytes, event_time: float) -> list[C3XTouchEvent]:
+    events: list[C3XTouchEvent] = []
+    self._buffer.extend(data)
+
+    while len(self._buffer) >= INPUT_EVENT_STRUCT.size:
+      _, _, event_type, code, value = INPUT_EVENT_STRUCT.unpack_from(self._buffer)
+      del self._buffer[:INPUT_EVENT_STRUCT.size]
+
+      if event_type == EV_SYN:
+        if code == SYN_REPORT:
+          if self._dropped:
+            self._dropped = False
+          else:
+            events.extend(self._sync(event_time))
+        elif code == SYN_DROPPED:
+          events.extend(self._release_all(event_time))
+          self._raw_slots.clear()
+          self._current_slot = 0
+          self._button_down = False
+          self._dropped = True
+        continue
+
+      if self._dropped:
+        continue
+
+      if event_type == EV_KEY and code == BTN_TOUCH:
+        self._button_down = value != 0
+      elif event_type == EV_ABS:
+        self._handle_abs_event(code, value)
+
+    return events
+
+  def _handle_abs_event(self, code: int, value: int):
+    if code == ABS_MT_SLOT:
+      self._current_slot = value
+      return
+
+    raw_slot = self._raw_slots.setdefault(self._current_slot, {})
+    if code == ABS_MT_TRACKING_ID:
+      raw_slot["tracking_id"] = value
+    elif code == ABS_MT_POSITION_X:
+      raw_slot["x"] = value
+    elif code == ABS_MT_POSITION_Y:
+      raw_slot["y"] = value
+
+  def _sync(self, event_time: float) -> list[C3XTouchEvent]:
+    events: list[C3XTouchEvent] = []
+    active: dict[int, MousePos] = {}
+
+    for raw_slot, state in self._raw_slots.items():
+      tracking_id = state.get("tracking_id")
+      raw_x = state.get("x")
+      raw_y = state.get("y")
+      if isinstance(tracking_id, int) and tracking_id >= 0 and raw_x is not None and raw_y is not None:
+        active[tracking_id] = self._map_position(raw_x, raw_y)
+
+    for tracking_id, ui_slot in list(self._tracking_to_ui.items()):
+      if tracking_id in active:
+        continue
+
+      position = self._slot_positions[ui_slot] or MousePos(0, 0)
+      if self._slot_down[ui_slot]:
+        events.append(C3XTouchEvent(position, ui_slot, False, event_time))
+      self._slot_down[ui_slot] = False
+      del self._tracking_to_ui[tracking_id]
+
+    for tracking_id, position in active.items():
+      ui_slot = self._tracking_to_ui.get(tracking_id)
+      if ui_slot is None:
+        used_slots = set(self._tracking_to_ui.values())
+        available_slots = [slot for slot in range(MAX_TOUCH_SLOTS) if slot not in used_slots]
+        if not available_slots:
+          continue
+        ui_slot = available_slots[0]
+        self._tracking_to_ui[tracking_id] = ui_slot
+
+      position_changed = self._slot_positions[ui_slot] != position
+      if not self._slot_down[ui_slot] or position_changed:
+        events.append(C3XTouchEvent(position, ui_slot, True, event_time))
+      self._slot_positions[ui_slot] = position
+      self._slot_down[ui_slot] = True
+
+    if not self._button_down:
+      events.extend(self._release_all(event_time))
+
+    return events
+
+  def _release_all(self, event_time: float) -> list[C3XTouchEvent]:
+    events: list[C3XTouchEvent] = []
+    for ui_slot in range(MAX_TOUCH_SLOTS):
+      if self._slot_down[ui_slot]:
+        position = self._slot_positions[ui_slot] or MousePos(0, 0)
+        events.append(C3XTouchEvent(position, ui_slot, False, event_time))
+        self._slot_down[ui_slot] = False
+    self._tracking_to_ui.clear()
+    return events
+
+  @staticmethod
+  def _map_position(raw_x: int, raw_y: int) -> MousePos:
+    x = min(max(float(raw_y), 0.0), C3X_UI_WIDTH - 1.0)
+    y = min(max(float(C3X_UI_HEIGHT - raw_x), 0.0), C3X_UI_HEIGHT - 1.0)
+    return MousePos(x, y)
+
+
 class MouseState:
   def __init__(self, scale: float = 1.0):
     self._scale = scale
     self._events: deque[MouseEvent] = deque(maxlen=MOUSE_THREAD_RATE)  # bound event list
     self._prev_mouse_event: list[MouseEvent | None] = [None] * MAX_TOUCH_SLOTS
+    self._c3x_touch_reader = C3XTouchReader() if C3X_TOUCH_COMPAT else None
 
     self._rk = Ratekeeper(MOUSE_THREAD_RATE, print_delay_threshold=None)
     self._lock = threading.Lock()
@@ -156,6 +357,8 @@ class MouseState:
 
   def start(self):
     self._exit_event.clear()
+    if self._c3x_touch_reader is not None:
+      self._c3x_touch_reader.start()
     if self._thread is None or not self._thread.is_alive():
       self._thread = threading.Thread(target=self._run_thread, daemon=True)
       self._thread.start()
@@ -164,6 +367,8 @@ class MouseState:
     self._exit_event.set()
     if self._thread is not None and self._thread.is_alive():
       self._thread.join()
+    if self._c3x_touch_reader is not None:
+      self._c3x_touch_reader.stop()
 
   def _run_thread(self):
     while not self._exit_event.is_set():
@@ -172,28 +377,51 @@ class MouseState:
       self._rk.keep_time()
 
   def _handle_mouse_event(self):
-    # TODO: read touch events from evdev directly to get real kernel timestamps.
-    #  Polling at 140Hz with time.monotonic() causes timing jitter that makes scroll
-    #  velocity oscillate (alternating high/low). Real timestamps would also let us
-    #  detect swipe-stop-lift via event gaps instead of the fragile decel heuristic.
+    if self._c3x_touch_reader is not None:
+      for touch_event in self._c3x_touch_reader.poll():
+        self._queue_c3x_event(touch_event)
+      return
+
     for slot in range(MAX_TOUCH_SLOTS):
       mouse_pos = rl.get_touch_position(slot)
       x = mouse_pos.x / self._scale if self._scale != 1.0 else mouse_pos.x
       y = mouse_pos.y / self._scale if self._scale != 1.0 else mouse_pos.y
+      prev = self._prev_mouse_event[slot]
+      left_pressed = rl.is_mouse_button_pressed(slot)  # noqa: TID251
+      left_released = rl.is_mouse_button_released(slot)  # noqa: TID251
+      left_down = rl.is_mouse_button_down(slot)
       ev = MouseEvent(
         MousePos(x, y),
         slot,
-        rl.is_mouse_button_pressed(slot),  # noqa: TID251
-        rl.is_mouse_button_released(slot),  # noqa: TID251
-        rl.is_mouse_button_down(slot),
+        left_pressed,
+        left_released,
+        left_down,
         time.monotonic(),
       )
       # Only add changes
-      prev = self._prev_mouse_event[slot]
       if prev is None or ev[:-1] != prev[:-1]:
         with self._lock:
           self._events.append(ev)
         self._prev_mouse_event[slot] = ev
+
+  def _queue_c3x_event(self, touch_event: C3XTouchEvent):
+    prev = self._prev_mouse_event[touch_event.slot]
+    left_pressed = touch_event.down and (prev is None or not prev.left_down)
+    left_released = not touch_event.down and prev is not None and prev.left_down
+    x = touch_event.pos.x / self._scale if self._scale != 1.0 else touch_event.pos.x
+    y = touch_event.pos.y / self._scale if self._scale != 1.0 else touch_event.pos.y
+    ev = MouseEvent(
+      MousePos(x, y),
+      touch_event.slot,
+      left_pressed,
+      left_released,
+      touch_event.down,
+      touch_event.t,
+    )
+    if prev is None or ev[:-1] != prev[:-1]:
+      with self._lock:
+        self._events.append(ev)
+      self._prev_mouse_event[touch_event.slot] = ev
 
 
 class GuiApplication(GuiApplicationExt):

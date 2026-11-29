@@ -92,6 +92,10 @@ class BookmarkIcon(Widget):
     if not ui_state.started:
       return
 
+    if mouse_event.cancelled and self._is_swiping:
+      self._is_swiping = self._is_swiping_left = False
+      self._state = BookmarkState.HIDDEN
+      return
     if mouse_event.left_pressed:
       # Store relative position within widget
       self._swipe_start_x = mouse_event.pos.x

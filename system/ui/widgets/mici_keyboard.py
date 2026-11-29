@@ -243,6 +243,11 @@ class MiciKeyboard(Widget):
 
   def _handle_mouse_event(self, mouse_event: MouseEvent) -> None:
     keyboard_pos_y = self._rect.y + self._rect.height - self._txt_bg.height
+    if mouse_event.cancelled:
+      self._dragging_on_keyboard = False
+      self._selected_key_t = None
+      self._closest_key = (None, float('inf'))
+      return
     if mouse_event.left_pressed:
       if mouse_event.pos.y > keyboard_pos_y:
         self._dragging_on_keyboard = True

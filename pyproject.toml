@@ -75,7 +75,7 @@ dependencies = [
   "zstandard",
 
   # ui
-  "raylib @ git+https://github.com/commaai/dependencies.git@release-raylib#subdirectory=raylib",
+  "raylib",
   "qrcode",
   "jeepney",
   "pillow",
@@ -239,6 +239,12 @@ invalid-argument-type = "ignore"  # many false positives from raylib, ctypes, nu
 call-non-callable = "ignore"  # false positives from dynamic types
 unsupported-operator = "ignore" # false positives from dynamic types
 not-subscriptable = "ignore" # false positives from dynamic types
+
+[tool.uv.sources]
+raylib = [
+  { path = "third_party/raylib_weston/raylib-6.0.0.0+zhpilot.1-py3-none-linux_aarch64.whl", marker = "sys_platform == 'linux' and platform_machine == 'aarch64'" },
+  { git = "https://github.com/commaai/dependencies.git", rev = "dbf05cd774c2f74a70a0ee9ebb80015ed70ce718", subdirectory = "raylib", marker = "sys_platform != 'linux' or platform_machine != 'aarch64'" },
+]
 
 [tool.uv]
 python-preference = "only-managed"

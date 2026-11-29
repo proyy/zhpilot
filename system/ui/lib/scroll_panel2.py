@@ -148,7 +148,7 @@ class GuiScrollPanel2:
 
     mouse_pos = self._get_mouse_pos(mouse_event)
 
-    if not self.enabled:
+    if not self.enabled or mouse_event.cancelled:
       # Reset state if not enabled
       self._state = ScrollState.STEADY
       self._velocity = 0.0

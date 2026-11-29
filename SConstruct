@@ -20,8 +20,10 @@ for p in [os.path.abspath("opendbc_repo")]:
 os.environ.setdefault("RELEASE", "")
 os.environ.setdefault("CERT", os.path.abspath("panda/board/certs/debug"))
 
-SetOption('num_jobs', max(1, int(os.cpu_count() / 2)))
-Decider('MD5-timestamp')
+SetOption('num_jobs', max(1, (os.cpu_count() or 1) // 2))
+Decider('MD5')
 
 # panda firmware (panda_h7 / jungle / body) + libpanda safety test library
 SConscript('panda/SConscript')
+if os.getenv("ZHPILOT_REBUILD") == "1":
+  AlwaysBuild("panda/board/obj/panda_h7/main.elf")

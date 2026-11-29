@@ -1,6 +1,10 @@
 version = 1
 revision = 3
 requires-python = ">=3.12.3, <3.13"
+resolution-markers = [
+    "platform_machine == 'aarch64' and sys_platform == 'linux'",
+    "platform_machine != 'aarch64' or sys_platform != 'linux'",
+]
 
 [[package]]
 name = "acados"
@@ -665,9 +669,9 @@ name = "metadrive-simulator"
 version = "0.4.2.3"
 source = { git = "https://github.com/commaai/metadrive.git?rev=minimal#2716f55a9c7b928ce957a497a15c2c19840c08bc" }
 dependencies = [
-    { name = "numpy" },
-    { name = "panda3d" },
-    { name = "panda3d-gltf" },
+    { name = "numpy", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+    { name = "panda3d", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+    { name = "panda3d-gltf", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
 ]
 
 [[package]]
@@ -786,7 +790,8 @@ dependencies = [
     { name = "pyserial" },
     { name = "pyzmq" },
     { name = "qrcode" },
-    { name = "raylib" },
+    { name = "raylib", version = "6.0.0.0", source = { git = "https://github.com/commaai/dependencies.git?subdirectory=raylib&rev=dbf05cd774c2f74a70a0ee9ebb80015ed70ce718#dbf05cd774c2f74a70a0ee9ebb80015ed70ce718" }, marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+    { name = "raylib", version = "6.0.0.0+zhpilot.1", source = { path = "third_party/raylib_weston/raylib-6.0.0.0+zhpilot.1-py3-none-linux_aarch64.whl" }, marker = "platform_machine == 'aarch64' and sys_platform == 'linux'" },
     { name = "requests" },
     { name = "scons" },
     { name = "sentry-sdk" },
@@ -880,7 +885,8 @@ requires-dist = [
     { name = "pytest-xdist", marker = "extra == 'testing'", git = "https://github.com/sshane/pytest-xdist?rev=2b4372bd62699fb412c4fe2f95bf9f01bd2018da" },
     { name = "pyzmq" },
     { name = "qrcode" },
-    { name = "raylib", git = "https://github.com/commaai/dependencies.git?subdirectory=raylib&rev=release-raylib" },
+    { name = "raylib", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'", git = "https://github.com/commaai/dependencies.git?subdirectory=raylib&rev=dbf05cd774c2f74a70a0ee9ebb80015ed70ce718" },
+    { name = "raylib", marker = "platform_machine == 'aarch64' and sys_platform == 'linux'", path = "third_party/raylib_weston/raylib-6.0.0.0+zhpilot.1-py3-none-linux_aarch64.whl" },
     { name = "requests" },
     { name = "ruff", marker = "extra == 'testing'" },
     { name = "scons" },
@@ -929,8 +935,8 @@ name = "panda3d-gltf"
 version = "0.13"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "panda3d" },
-    { name = "panda3d-simplepbr" },
+    { name = "panda3d", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+    { name = "panda3d-simplepbr", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/07/7f/9f18fc3fa843a080acb891af6bcc12262e7bdf1d194a530f7042bebfc81f/panda3d-gltf-0.13.tar.gz", hash = "sha256:d06d373bdd91cf530909b669f43080e599463bbf6d3ef00c3558bad6c6b19675", size = 25573, upload-time = "2021-05-21T05:46:32.738Z" }
 wheels = [
@@ -942,8 +948,8 @@ name = "panda3d-simplepbr"
 version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "panda3d" },
-    { name = "typing-extensions" },
+    { name = "panda3d", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+    { name = "typing-extensions", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/0d/be/c4d1ded04c22b357277cf6e6a44c1ab4abb285a700bd1991460460e05b99/panda3d_simplepbr-0.13.1.tar.gz", hash = "sha256:c83766d7c8f47499f365a07fe1dff078fc8b3054c2689bdc8dceabddfe7f1a35", size = 6216055, upload-time = "2025-03-30T16:57:41.087Z" }
 wheels = [
@@ -1304,10 +1310,30 @@ wheels = [
 [[package]]
 name = "raylib"
 version = "6.0.0.0"
-source = { git = "https://github.com/commaai/dependencies.git?subdirectory=raylib&rev=release-raylib#dbf05cd774c2f74a70a0ee9ebb80015ed70ce718" }
-dependencies = [
-    { name = "cffi" },
+source = { git = "https://github.com/commaai/dependencies.git?subdirectory=raylib&rev=dbf05cd774c2f74a70a0ee9ebb80015ed70ce718#dbf05cd774c2f74a70a0ee9ebb80015ed70ce718" }
+resolution-markers = [
+    "platform_machine != 'aarch64' or sys_platform != 'linux'",
 ]
+dependencies = [
+    { name = "cffi", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
+]
+
+[[package]]
+name = "raylib"
+version = "6.0.0.0+zhpilot.1"
+source = { path = "third_party/raylib_weston/raylib-6.0.0.0+zhpilot.1-py3-none-linux_aarch64.whl" }
+resolution-markers = [
+    "platform_machine == 'aarch64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "cffi", marker = "platform_machine == 'aarch64' and sys_platform == 'linux'" },
+]
+wheels = [
+    { filename = "raylib-6.0.0.0+zhpilot.1-py3-none-linux_aarch64.whl", hash = "sha256:a245e5d6f0879b4674bc848f81f2d854c3b2ca4ce2fe4dbb38ae3855ccf5e428" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cffi", specifier = ">=1.17.1" }]
 
 [[package]]
 name = "requests"
