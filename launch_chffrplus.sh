@@ -41,6 +41,9 @@ function launch {
   if [ -f "$DIR/SConstruct" ] || [ ! -f "$DIR/prebuilt" ]; then
     ./build.py || return 1
   fi
+  # manager.py skips any daemon in $BLOCK (and pandad if $NOBOARD is set). Clear
+  # them here too so panda detection works no matter how this launcher is invoked.
+  unset BLOCK NOBOARD
   ./manager.py
 
   # if broken, keep on screen error
