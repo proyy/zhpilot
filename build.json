@@ -1,0 +1,11 @@
+{
+  "channel": "gwm-v3.2.5-c3x-panda-fix1",
+  "openpilot": {
+    "version": "2026.002.004-gwm-v3.2.5-c3x-panda-fix1",
+    "release_notes": "V3.2.4 UI hotfix baseline. Restore Linux executable modes, retain the Raylib ownership fix, report SPI discovery errors, and retain the GWM cruise initialization change. V3.2.4 control tuning.",
+    "git_commit": "local-gwm-v3.2.5-c3x-panda-fix1",
+    "git_origin": "local/zhpilot-c3x",
+    "git_commit_date": "2026-12-01",
+    "build_style": "C3X source update; Panda H7 is built on device"
+  }
+}

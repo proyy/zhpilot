@@ -1,0 +1,50 @@
+--- a/src/platforms/rcore_desktop_sdl.c
++++ b/src/platforms/rcore_desktop_sdl.c
+@@ -578,7 +578,9 @@
+     }
+     if (FLAG_IS_SET(flags, FLAG_WINDOW_TOPMOST))
+     {
++#if defined(USING_VERSION_SDL3) || SDL_VERSION_ATLEAST(2, 0, 16)
+         SDL_SetWindowAlwaysOnTop(platform.window, SDL_FALSE);
++#endif
+     }
+     if (FLAG_IS_SET(flags, FLAG_WINDOW_ALWAYS_RUN))
+     {
+@@ -664,7 +666,9 @@
+     }
+     if (FLAG_IS_SET(flags, FLAG_WINDOW_TOPMOST))
+     {
++#if defined(USING_VERSION_SDL3) || SDL_VERSION_ATLEAST(2, 0, 16)
+         SDL_SetWindowAlwaysOnTop(platform.window, SDL_FALSE);
++#endif
+     }
+     if (FLAG_IS_SET(flags, FLAG_WINDOW_TRANSPARENT))
+     {
+@@ -1953,7 +1957,7 @@
+     // Initialize SDL internal global state, only required systems
+     // NOTE: Not all systems need to be initialized, SDL_INIT_AUDIO is not required, managed by miniaudio
+     int result = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
+-    if (result < 0) { TRACELOG(LOG_WARNING, "SDL: Failed to initialize SDL"); return -1; }
++    if (result < 0) { TRACELOG(LOG_WARNING, "SDL: Video initialization failed: %s", SDL_GetError()); return -1; }
+ 
+     // Initialize graphic device: display/window and graphic context
+     //----------------------------------------------------------------------------
+@@ -2050,7 +2054,7 @@
+     // Init OpenGL context
+     if (rlGetVersion() != RL_OPENGL_SOFTWARE)
+     {
+-        platform.glContext = SDL_GL_CreateContext(platform.window);
++        platform.glContext = platform.window ? SDL_GL_CreateContext(platform.window) : NULL;
+     }
+ 
+     if ((platform.window != NULL) && ((rlGetVersion() == RL_OPENGL_SOFTWARE) || (platform.glContext != NULL)))
+@@ -2234,7 +2238,8 @@
+ 
+ #else // SDL2
+ 
+-    CORE.Input.Touch.pointCount = SDL_GetNumTouchFingers(event.touchId);
++    int count = SDL_GetNumTouchFingers(event.touchId);
++    CORE.Input.Touch.pointCount = count < 0 ? 0 : (count > MAX_TOUCH_POINTS ? MAX_TOUCH_POINTS : count);
+ 
+     for (int i = 0; i < CORE.Input.Touch.pointCount; i++)
+     {
