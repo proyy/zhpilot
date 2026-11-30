@@ -107,6 +107,40 @@ else
   echo "==> --no-clean：跳过清理其他 op 进程"
 fi
 
+# C3X UI uses Weston on AGNOS 12. The raylib_weston wheel auto-configures the
+# Wayland env on import, but it needs the compositor socket to exist. Start Weston
+# and wait for the socket before launch so the UI does not hang on a missing display.
+if [[ "${AGNOS_VERSION:-}" == 12.* ]]; then
+  export XDG_RUNTIME_DIR="/var/tmp/weston"
+  export WAYLAND_DISPLAY="wayland-0"
+
+  if ! systemctl is-active --quiet weston.service; then
+    echo "==> 启动 Weston ..."
+    sudo -n systemctl reset-failed weston.service 2>/dev/null || true
+    sudo -n systemctl start weston.service
+  fi
+
+  for _ in $(seq 1 50); do
+    [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break
+    sleep 0.1
+  done
+  if ! systemctl is-active --quiet weston.service || [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
+    echo "!! Weston 启动失败，无法继续启动 UI" >&2
+    exit 1
+  fi
+
+  # weston-ready fixes socket ownership, GPU permissions, and backlight.
+  sudo -n systemctl restart weston-ready.service
+  python - "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" <<'PY'
+import socket
+import sys
+
+client = socket.socket(socket.AF_UNIX)
+client.connect(sys.argv[1])
+client.close()
+PY
+fi
+
 #    venv 已激活、launch_env 隔离已生效；PC 无 /AGNOS 时自动跳过 agnos_init。
 echo "==> 启动 zhpilot（launch_chffrplus.sh）..."
 cd "$ROOT"
