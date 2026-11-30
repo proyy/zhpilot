@@ -1,0 +1,113 @@
+--- a/src/video/wayland/SDL_waylandevents.c
++++ b/src/video/wayland/SDL_waylandevents.c
+@@ -123,6 +123,11 @@
+ 
+ static struct SDL_WaylandTouchPointList touch_points = {NULL, NULL};
+ 
++/* zhpilot: report every surface contact transition before SDL coalesces its state. */
++typedef void (*ZHTouchCallback)(int action, int id, float x, float y, unsigned int time_ms);
++static ZHTouchCallback zh_touch_callback;
++void ZhSetTouchCallback(ZHTouchCallback callback) { zh_touch_callback = callback; }
++
+ static void
+ touch_add(SDL_TouchID id, float x, float y, struct wl_surface *surface)
+ {
+@@ -293,6 +298,8 @@
+     if (input->pointer_focus) {
+         const int sx = wl_fixed_to_int(sx_w);
+         const int sy = wl_fixed_to_int(sy_w);
++        if (zh_touch_callback) zh_touch_callback(5, 0, (float)sx / window->sdlwindow->w,
++                                                 (float)sy / window->sdlwindow->h, time);
+         SDL_SendMouseMotion(window->sdlwindow, 0, 0, sx, sy);
+     }
+ }
+@@ -335,6 +342,7 @@
+     struct SDL_WaylandInput *input = data;
+ 
+     if (input->pointer_focus) {
++        if (zh_touch_callback) zh_touch_callback(7, 0, 0, 0, 0);
+         SDL_SetMouseFocus(NULL);
+         input->pointer_focus = NULL;
+     }
+@@ -430,6 +438,11 @@
+ 
+         Wayland_data_device_set_serial(input->data_device, serial);
+ 
++        if (zh_touch_callback && sdl_button == SDL_BUTTON_LEFT) {
++            zh_touch_callback(state == WL_POINTER_BUTTON_STATE_PRESSED ? 4 : 6, 0,
++                              (float)wl_fixed_to_double(input->sx_w) / window->sdlwindow->w,
++                              (float)wl_fixed_to_double(input->sy_w) / window->sdlwindow->h, time);
++        }
+         SDL_SendMouseButton(window->sdlwindow, 0,
+                             state ? SDL_PRESSED : SDL_RELEASED, sdl_button);
+     }
+@@ -582,6 +595,7 @@
+     const float y = dbly / window_data->sdlwindow->h;
+ 
+     touch_add(id, x, y, surface);
++    if (zh_touch_callback) zh_touch_callback(0, id, x, y, timestamp);
+ 
+     SDL_SendTouch(1, (SDL_FingerID)id, window_data->sdlwindow, SDL_TRUE, x, y, 1.0f);
+ }
+@@ -599,6 +613,7 @@
+     if (surface) {
+         SDL_WindowData *window_data = (SDL_WindowData *)wl_surface_get_user_data(surface);
+         window = window_data->sdlwindow;
++        if (zh_touch_callback) zh_touch_callback(2, id, x, y, timestamp);
+     }
+ 
+     SDL_SendTouch(1, (SDL_FingerID)id, window, SDL_FALSE, x, y, 0.0f);
+@@ -608,13 +623,16 @@
+ touch_handler_motion(void *data, struct wl_touch *touch, unsigned int timestamp,
+                      int id, wl_fixed_t fx, wl_fixed_t fy)
+ {
+-    SDL_WindowData *window_data = (SDL_WindowData *)wl_surface_get_user_data(touch_surface(id));
+-    const double dblx = wl_fixed_to_double(fx);
+-    const double dbly = wl_fixed_to_double(fy);
+-    const float x = dblx / window_data->sdlwindow->w;
+-    const float y = dbly / window_data->sdlwindow->h;
++    struct wl_surface *surface = touch_surface(id);
++    SDL_WindowData *window_data;
++    float x, y;
++    if (!surface) return;
++    window_data = (SDL_WindowData *)wl_surface_get_user_data(surface);
++    x = (float)wl_fixed_to_double(fx) / window_data->sdlwindow->w;
++    y = (float)wl_fixed_to_double(fy) / window_data->sdlwindow->h;
+ 
+     touch_update(id, x, y);
++    if (zh_touch_callback) zh_touch_callback(1, id, x, y, timestamp);
+     SDL_SendTouchMotion(1, (SDL_FingerID)id, window_data->sdlwindow, x, y, 1.0f);
+ }
+ 
+@@ -627,7 +645,14 @@
+ static void
+ touch_handler_cancel(void *data, struct wl_touch *touch)
+ {
+-
++    while (touch_points.head) {
++        const int id = touch_points.head->id;
++        float x, y;
++        struct wl_surface *surface;
++        touch_del(id, &x, &y, &surface);
++        if (zh_touch_callback) zh_touch_callback(3, id, x, y, 0);
++        SDL_SendTouch(1, id, NULL, SDL_FALSE, x, y, 0.0f);
++    }
+ }
+ 
+ static const struct wl_touch_listener touch_listener = {
+@@ -819,6 +844,7 @@
+         wl_touch_add_listener(input->touch, &touch_listener,
+                                  input);
+     } else if (!(caps & WL_SEAT_CAPABILITY_TOUCH) && input->touch) {
++        touch_handler_cancel(input, input->touch);
+         SDL_DelTouch(1);
+         wl_touch_destroy(input->touch);
+         input->touch = NULL;
+@@ -1153,6 +1179,7 @@
+         wl_pointer_destroy(input->pointer);
+ 
+     if (input->touch) {
++        touch_handler_cancel(input, input->touch);
+         SDL_DelTouch(1);
+         wl_touch_destroy(input->touch);
+     }
