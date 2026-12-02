@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -20,13 +21,11 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import com.jcraft.jsch.Channel;
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.ChannelSftp;
 import com.jcraft.jsch.HostKey;
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
-import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.Session;
 
 import org.json.JSONObject;
@@ -34,6 +33,10 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.File;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,18 +47,18 @@ public class MainActivity extends Activity {
   private static final int PICK_PACKAGE = 42;
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final Map<String, ParamSlider> sliders = new LinkedHashMap<>();
-  private final Map<String, Double> values = new LinkedHashMap<>();
+  private final Map<String, Double> edited = new LinkedHashMap<>();
 
   private EditText hostInput, portInput, userInput, passwordInput, privateKeyInput, gitRemoteInput;
   private TextView statusText, packageText;
   private CheckBox parkedCheck;
   private Switch visionSwitch;
   private Uri packageUri;
-  private Session activeSession;
-  private JSch activeJsch;
-  private String activeHost, activeUser, activePassword, activePrivateKey;
-  private int activePort;
-  private String remoteHome;
+  private volatile Session activeSession;
+  private volatile int generation;
+  private boolean applying, visionEdited, settingsBusy, visionWritable;
+  private Button saveButton;
+  private TextView paramNote;
 
   @Override
   public void onCreate(Bundle state) {
@@ -75,12 +78,12 @@ public class MainActivity extends Activity {
     page.addView(text("通过 SSH 管理 C3X：升级包上传、纵横向参数、Git SSH 注册。密码和私钥只保留在当前运行内存。", 14, false));
 
     section(page, "设备 SSH");
-    hostInput = edit("设备 IP 或主机名", "192.168.143.170", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+    hostInput = edit("设备 IP 或主机名", getPreferences(MODE_PRIVATE).getString("host", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
     page.addView(hostInput);
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
-    portInput = edit("端口", "22", InputType.TYPE_CLASS_NUMBER);
-    userInput = edit("SSH 用户", "comma", InputType.TYPE_CLASS_TEXT);
+    portInput = edit("端口", getPreferences(MODE_PRIVATE).getString("port", "22"), InputType.TYPE_CLASS_NUMBER);
+    userInput = edit("SSH 用户", getPreferences(MODE_PRIVATE).getString("user", "comma"), InputType.TYPE_CLASS_TEXT);
     row.addView(portInput, weight());
     row.addView(userInput, weight());
     page.addView(row);
@@ -89,6 +92,9 @@ public class MainActivity extends Activity {
     privateKeyInput = edit("可选：粘贴 SSH 私钥（不保存）", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     privateKeyInput.setMinLines(2);
     privateKeyInput.setGravity(Gravity.TOP | Gravity.START);
+    privateKeyInput.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
+    privateKeyInput.setSaveEnabled(false);
+    passwordInput.setSaveEnabled(false);
     page.addView(privateKeyInput);
     Button connect = button("连接并校验 SSH 主机指纹");
     page.addView(connect);
@@ -98,7 +104,8 @@ public class MainActivity extends Activity {
     page.addView(parkedCheck);
 
     section(page, "纵向 / 弯道参数");
-    page.addView(text("保存参数前需确认已驻车。候选固件会在允许范围内再次限幅。", 13, false));
+    paramNote = text("连接后读取设备支持的参数。", 13, false);
+    page.addView(paramNote);
     addSlider(page, "accelResponse", "跟车加速响应", 1.00, 1.25, 1.15, 0.01, "×");
     addSlider(page, "brakeResponse", "制动响应", 1.00, 1.15, 1.08, 0.01, "×");
     addSlider(page, "turnEntryLatAccel", "弯道提前减速阈值", 0.80, 1.60, 0.95, 0.05, " m/s²");
@@ -106,11 +113,14 @@ public class MainActivity extends Activity {
     addSlider(page, "turnMaxLatAccel", "弯道目标横向加速度", 1.40, 2.20, 1.70, 0.05, " m/s²");
     visionSwitch = new Switch(this);
     visionSwitch.setText("视觉弯道预测控制");
-    visionSwitch.setChecked(true);
+    visionSwitch.setOnCheckedChangeListener((view, checked) -> {
+      if (!applying) { visionEdited = true; saveButton.setEnabled(true); }
+    });
     page.addView(visionSwitch);
     LinearLayout paramButtons = new LinearLayout(this);
     paramButtons.addView(button("读取设备参数"), weight());
-    paramButtons.addView(button("保存参数"), weight());
+    saveButton = button("保存参数");
+    paramButtons.addView(saveButton, weight());
     page.addView(paramButtons);
     ((Button) paramButtons.getChildAt(0)).setOnClickListener(v -> readParams());
     ((Button) paramButtons.getChildAt(1)).setOnClickListener(v -> saveParams());
@@ -127,8 +137,8 @@ public class MainActivity extends Activity {
     upgrade.setOnClickListener(v -> upgradePackage());
 
     section(page, "Git SSH");
-    page.addView(text("生成的公钥只显示在本机；请手动添加到 Git 托管账户后再拉取。设备源码包若没有 .git，拉取会克隆到 /data/zhpilot-git，不会覆盖正在运行的版本。", 13, false));
-    gitRemoteInput = edit("Git SSH 仓库地址", "git@github.com:owner/repository.git", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+    page.addView(text("生成的公钥只显示在本机；请手动添加到 Git 托管账户后再拉取。固件通过压缩包安装时，Git 下载到独立目录；完成后会显示实际路径。", 13, false));
+    gitRemoteInput = edit("Git SSH 仓库地址", "git@github.com:proyy/zhpilot.git", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
     page.addView(gitRemoteInput);
     LinearLayout gitButtons = new LinearLayout(this);
     Button register = button("生成 / 显示设备公钥");
@@ -144,6 +154,7 @@ public class MainActivity extends Activity {
     statusText.setTextIsSelectable(true);
     page.addView(statusText);
     setContentView(scroll);
+    resetSettings();
   }
 
   private void addSlider(LinearLayout parent, String key, String label, double min, double max,
@@ -157,11 +168,14 @@ public class MainActivity extends Activity {
     seek.setProgress((int) Math.round((initial - min) / step));
     ParamSlider control = new ParamSlider(key, label, min, max, step, suffix, seek, valueText);
     sliders.put(key, control);
-    values.put(key, initial);
+    box.setVisibility(View.GONE);
     control.updateLabel();
     seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
       @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-        values.put(key, min + progress * step);
+        if (fromUser) {
+          edited.put(key, Math.round((min + progress * step) * 100.0) / 100.0);
+          saveButton.setEnabled(true);
+        }
         control.updateLabel();
       }
       @Override public void onStartTrackingTouch(SeekBar bar) { }
@@ -173,118 +187,138 @@ public class MainActivity extends Activity {
   }
 
   private void connect() {
-    if (activeSession != null) activeSession.disconnect();
-    activeSession = null;
     String host = hostInput.getText().toString().trim();
     String user = userInput.getText().toString().trim();
     String password = passwordInput.getText().toString();
-    String privateKey = privateKeyInput.getText().toString();
+    String privateKey = privateKeyInput.getText().toString().trim();
     int port;
     try { port = Integer.parseInt(portInput.getText().toString().trim()); }
-    catch (Exception e) { showStatus("SSH 端口无效"); return; }
+    catch (NumberFormatException e) { showStatus("SSH 端口无效"); return; }
     if (host.isEmpty() || user.isEmpty() || port < 1 || port > 65535) {
-      showStatus("请填写设备地址、SSH 用户和有效端口");
-      return;
+      showStatus("请填写设备地址、SSH 用户和有效端口"); return;
     }
-    showStatus("正在连接并校验 SSH 主机指纹…");
-    worker.execute(() -> probeHost(host, port, user, password, privateKey));
+    int attempt = ++generation;
+    Session previous = activeSession;
+    activeSession = null;
+    if (previous != null) previous.disconnect();
+    parkedCheck.setChecked(false);
+    resetSettings();
+    showStatus("正在校验 SSH 主机指纹…");
+    File store = new File(getFilesDir(), "known_hosts");
+    worker.execute(() -> {
+      try {
+        JSch client = SshTrust.load(store);
+        HostKey key = SshTrust.probe(client, user, host, port);
+        int trust = SshTrust.status(client, key);
+        if (trust == HostKeyRepository.CHANGED) throw new Exception("设备主机指纹已变化，请核实设备");
+        if (trust == HostKeyRepository.OK) {
+          authenticate(attempt, client, host, port, user, password, privateKey);
+        } else {
+          runOnUiThread(() -> {
+            if (generation != attempt) return;
+            new AlertDialog.Builder(this).setTitle("确认首次连接的设备")
+              .setMessage(user + "@" + host + ":" + port + "\nSSH 主机指纹：" + key.getFingerPrint(client))
+              .setNegativeButton("取消", (dialog, which) -> showStatus("已取消连接"))
+              .setPositiveButton("信任并连接", (dialog, which) -> worker.execute(() -> {
+                if (generation != attempt) return;
+                try {
+                  authenticate(attempt, SshTrust.confirm(store, key), host, port, user, password, privateKey);
+                } catch (Exception e) { showStatus(attempt, "连接失败：" + e.getMessage()); }
+              })).show();
+          });
+        }
+      } catch (Exception e) { showStatus(attempt, "SSH 连接失败：" + e.getMessage()); }
+    });
   }
 
-  private void probeHost(String host, int port, String user, String password, String privateKey) {
+  private void authenticate(int attempt, JSch client, String host, int port, String user,
+                            String password, String privateKey) throws Exception {
+    if (generation != attempt) return;
+    Session session = client.getSession(user, host, port);
+    session.setConfig("StrictHostKeyChecking", "yes");
+    session.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive");
+    session.setServerAliveInterval(15000);
+    if (!privateKey.isEmpty()) client.addIdentity("phone-key", privateKey.getBytes(StandardCharsets.UTF_8), null, null);
+    if (!password.isEmpty()) session.setPassword(password);
     try {
-      JSch jsch = new JSch();
-      String knownHosts = getFilesDir().getAbsolutePath() + "/known_hosts";
-      jsch.setKnownHosts(knownHosts);
-      Session probe = jsch.getSession(user, host, port);
-      probe.setConfig("PreferredAuthentications", "none");
-      probe.setConfig("StrictHostKeyChecking", "no");
-      try { probe.connect(8000); } catch (JSchException ignored) { }
-      HostKey received = probe.getHostKey();
-      probe.disconnect();
-      if (received == null) throw new Exception("未能取得 SSH 主机公钥");
-      String token = port == 22 ? host : "[" + host + "]:" + port;
-      byte[] keyBytes = java.util.Base64.getDecoder().decode(received.getKey());
-      int trustState = jsch.getHostKeyRepository().check(token, keyBytes);
-      if (trustState == HostKeyRepository.CHANGED) throw new Exception("设备主机指纹已变化，拒绝连接。请核实设备并清除旧指纹后再试。");
-      activeJsch = jsch;
-      activeHost = host;
-      activeUser = user;
-      activePassword = password;
-      activePrivateKey = privateKey;
-      activePort = port;
-      if (trustState == HostKeyRepository.NOT_INCLUDED) {
-        String fingerprint = received.getFingerPrint(jsch);
-        runOnUiThread(() -> new AlertDialog.Builder(this)
-          .setTitle("确认首次连接的设备")
-          .setMessage("SSH 主机指纹：\n" + fingerprint + "\n\n只在确认这是你的 C3X 后信任此指纹。")
-          .setNegativeButton("取消", (d, w) -> showStatus("已取消连接"))
-          .setPositiveButton("信任并连接", (d, w) -> worker.execute(() -> trustAndAuthenticate(jsch, received, token)))
-          .show());
-      } else {
-        authenticate(jsch);
+      session.connect(12000);
+    } catch (Exception e) {
+      session.disconnect();
+      throw e;
+    }
+    runOnUiThread(() -> {
+      if (generation != attempt || isDestroyed()) { session.disconnect(); return; }
+      activeSession = session;
+      getPreferences(MODE_PRIVATE).edit().putString("host", host).putString("port", Integer.toString(port))
+          .putString("user", user).apply();
+      readParams();
+    });
+  }
+
+  private void resetSettings() {
+    applying = true;
+    edited.clear();
+    visionEdited = false;
+    visionWritable = false;
+    settingsBusy = false;
+    for (ParamSlider slider : sliders.values()) ((View) slider.seek.getParent()).setVisibility(View.GONE);
+    visionSwitch.setChecked(false);
+    visionSwitch.setEnabled(false);
+    saveButton.setEnabled(false);
+    applying = false;
+    paramNote.setText("连接后读取设备支持的参数。");
+  }
+
+  private void displaySettings(String reply) {
+    try {
+      JSONObject result = new JSONObject(reply);
+      JSONObject data = result.getJSONObject("values");
+      resetSettings();
+      applying = true;
+      int visible = 0;
+      for (ParamSlider slider : sliders.values()) {
+        if (!data.has(slider.key)) continue;
+        ((View) slider.seek.getParent()).setVisibility(View.VISIBLE);
+        setSlider(slider.key, data.getDouble(slider.key));
+        visible++;
       }
-    } catch (Exception e) {
-      showStatus("SSH 连接失败：" + e.getMessage());
-    }
+      visionSwitch.setChecked(data.optBoolean("smartCruiseVision", false));
+      visionWritable = result.getBoolean("visionAvailable");
+      visionSwitch.setEnabled(visionWritable);
+      String note = visible == 0 ? "当前固件使用内置的加速、制动和弯道标定。" : "已读取设备支持的调节项。";
+      if (!visionWritable) note += " 视觉弯道开关需设备启用纵向控制或巡航按键管理。";
+      paramNote.setText(note);
+    } catch (Exception e) { throw new IllegalArgumentException("设备参数回复无效：" + e.getMessage(), e); }
+    finally { applying = false; }
   }
 
-  private void trustAndAuthenticate(JSch jsch, HostKey hostKey, String token) {
-    try {
-      byte[] keyBytes = java.util.Base64.getDecoder().decode(hostKey.getKey());
-      jsch.getHostKeyRepository().add(new HostKey(token, keyBytes), null);
-      authenticate(jsch);
-    } catch (Exception e) {
-      showStatus("保存 SSH 指纹失败：" + e.getMessage());
-    }
-  }
-
-  private void authenticate(JSch jsch) {
-    try {
-      Session s = jsch.getSession(activeUser, activeHost, activePort);
-      s.setConfig("StrictHostKeyChecking", "yes");
-      s.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive");
-      if (!activePrivateKey.trim().isEmpty()) {
-        jsch.addIdentity("phone-key", activePrivateKey.getBytes(StandardCharsets.UTF_8), null, null);
-      }
-      if (!activePassword.isEmpty()) s.setPassword(activePassword);
-      s.connect(10000);
-      activeSession = s;
-      ChannelSftp sftp = (ChannelSftp) s.openChannel("sftp");
-      sftp.connect(5000);
-      remoteHome = sftp.pwd();
-      sftp.disconnect();
-      showStatus("已连接 " + activeUser + "@" + activeHost + ":" + activePort + "\nSSH 指纹已校验。可读取参数或上传升级包。");
-    } catch (Exception e) {
-      showStatus("SSH 身份验证失败：" + e.getMessage());
-    }
+  private void setSettingsBusy(boolean busy) {
+    settingsBusy = busy;
+    for (ParamSlider slider : sliders.values()) slider.seek.setEnabled(!busy);
+    visionSwitch.setEnabled(!busy && visionWritable);
+    saveButton.setEnabled(!busy && (!edited.isEmpty() || visionEdited));
   }
 
   private void readParams() {
     runRemoteAction("get", new JSONObject(), reply -> {
-      try {
-        JSONObject result = new JSONObject(reply);
-        if (!result.optBoolean("ok")) throw new Exception(result.optString("error"));
-        JSONObject deviceValues = result.getJSONObject("values");
-        for (String key : sliders.keySet()) {
-          if (deviceValues.has(key)) setSlider(key, deviceValues.getDouble(key));
-        }
-        visionSwitch.setChecked(deviceValues.optBoolean("smartCruiseVision", true));
-        showStatus("参数已读取：\n" + deviceValues.toString(2));
-      } catch (Exception e) { showStatus("读取参数失败：" + e.getMessage() + "\n" + reply); }
+      displaySettings(reply);
+      showStatus("已连接，设备参数已读取。");
     });
   }
 
   private void saveParams() {
     if (!requireParked()) return;
     try {
-      JSONObject payload = new JSONObject();
       JSONObject params = new JSONObject();
-      for (Map.Entry<String, Double> e : values.entrySet()) params.put(e.getKey(), e.getValue());
-      params.put("smartCruiseVision", visionSwitch.isChecked());
-      payload.put("values", params);
-      payload.put("parkConfirmed", true);
-      runRemoteAction("set", payload, reply -> showStatus("设备回复：\n" + reply));
-    } catch (Exception e) { showStatus("参数序列化失败：" + e.getMessage()); }
+      for (Map.Entry<String, Double> entry : edited.entrySet()) params.put(entry.getKey(), entry.getValue());
+      if (visionEdited && visionSwitch.isEnabled()) params.put("smartCruiseVision", visionSwitch.isChecked());
+      if (params.length() == 0) return;
+      JSONObject payload = new JSONObject().put("parkConfirmed", true).put("values", params);
+      runRemoteAction("set", payload, reply -> {
+        displaySettings(reply);
+        showStatus("设备已保存并回读参数。");
+      });
+    } catch (Exception e) { showStatus("无法保存参数：" + e.getMessage()); }
   }
 
   private void registerGitKey() {
@@ -316,7 +350,13 @@ public class MainActivity extends Activity {
       payload.put("parkConfirmed", true);
       payload.put("remote", gitRemoteInput.getText().toString().trim());
     } catch (Exception ignored) { }
-    runRemoteAction("gitPull", payload, reply -> showStatus("Git 操作结果：\n" + reply));
+    runRemoteAction("gitPull", payload, reply -> {
+      try {
+        JSONObject result = new JSONObject(reply);
+        String path = result.getString("path");
+        showStatus("源码目录 " + path + "\n" + (path.equals("/data/zhpilot") ? "运行目录已更新。" : "已下载到独立目录。") + "\n" + result.optString("output"));
+      } catch (Exception e) { showStatus("Git 回复无效：" + e.getMessage()); }
+    });
   }
 
   private void pickPackage() {
@@ -337,74 +377,113 @@ public class MainActivity extends Activity {
 
   private void upgradePackage() {
     if (!requireParked()) return;
-    if (packageUri == null) { showStatus("请先选择 .tar.gz 升级包"); return; }
-    if (!isConnected()) { showStatus("请先连接 C3X SSH"); return; }
-    showStatus("正在上传升级包并准备切换版本，请保持手机和设备连接…");
+    Uri selected = packageUri;
+    if (selected == null) { showStatus("请先选择 .tar.gz 升级包"); return; }
+    Session session = activeSession;
+    if (session == null || !session.isConnected()) { showStatus("请先连接 C3X SSH"); return; }
+    int attempt = generation;
+    showStatus("正在上传并核对所选升级包…");
     worker.execute(() -> {
+      if (session != activeSession) return;
+      ChannelSftp sftp = null;
+      String directory = null;
       try {
-        String archivePath = remoteHome + "/zhpilot-c3x-candidate.tar.gz";
-        String scriptPath = remoteHome + "/zhpilot-phone-upgrade.sh";
-        ChannelSftp sftp = openSftp();
-        try (InputStream input = getContentResolver().openInputStream(packageUri)) {
-          if (input == null) throw new Exception("无法读取所选升级包");
-          sftp.put(input, archivePath);
+        sftp = (ChannelSftp) session.openChannel("sftp");
+        sftp.connect(15000);
+        String upload = sftp.pwd() + "/.zhpilot-update-" + UUID.randomUUID();
+        sftp.mkdir(upload);
+        directory = upload;
+        sftp.chmod(0700, directory);
+        String archive = directory + "/source.tar.gz";
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        try (InputStream file = getContentResolver().openInputStream(selected)) {
+          if (file == null) throw new Exception("无法读取所选升级包");
+          try (DigestInputStream input = new DigestInputStream(file, sha)) { sftp.put(input, archive); }
         }
-        try (InputStream script = getAssets().open("phone_upgrade.sh")) {
-          sftp.put(script, scriptPath);
+        StringBuilder hash = new StringBuilder();
+        for (byte value : sha.digest()) hash.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        showStatus(attempt, "上传完成，正在设备上校验、备份并安装…");
+        String command = "sudo -n -- /usr/bin/python3.12 -I -c " + shQuote(asset("phone_upgrade.py"))
+            + " " + shQuote(archive) + " " + hash;
+        String reply = exec(session, command, asset("c3x_install_default.sh"), 30 * 60_000L);
+        showStatus(attempt, reply + "\n请手动重启 C3X 以启用新版本。");
+      } catch (Exception e) { showStatus(attempt, "升级未确认完成：" + e.getMessage()); }
+      finally {
+        if (sftp != null) {
+          if (directory != null && sftp.isConnected()) {
+            try { sftp.rm(directory + "/source.tar.gz"); } catch (Exception ignored) { }
+            try { sftp.rmdir(directory); } catch (Exception ignored) { }
+          }
+          sftp.disconnect();
         }
-        sftp.disconnect();
-        String reply = exec("sudo -n bash " + shQuote(scriptPath) + " " + shQuote(archivePath), "");
-        showStatus("升级包已处理：\n" + reply + "\n\n如需启动新版本，请按设备维护流程手动重启。未执行重启。 ");
-      } catch (Exception e) { showStatus("升级失败：" + e.getMessage()); }
+      }
     });
+  }
+
+  private String asset(String name) throws Exception {
+    try (InputStream input = getAssets().open(name); ByteArrayOutputStream data = new ByteArrayOutputStream()) {
+      byte[] buffer = new byte[4096];
+      int length;
+      while ((length = input.read(buffer)) != -1) data.write(buffer, 0, length);
+      return data.toString("UTF-8");
+    }
   }
 
   private interface ReplyHandler { void accept(String reply); }
 
   private void runRemoteAction(String action, JSONObject payload, ReplyHandler handler) {
-    if (!isConnected()) { showStatus("请先连接 C3X SSH"); return; }
+    Session session = activeSession;
+    if (session == null || !session.isConnected()) { showStatus("请先连接 C3X SSH"); return; }
+    int attempt = generation;
+    boolean params = action.equals("get") || action.equals("set");
+    if (params && settingsBusy) return;
     try { payload.put("action", action); }
-    catch (Exception ignored) { }
-    showStatus("正在通过 SSH 执行：" + action + "…");
+    catch (Exception e) { showStatus(e.getMessage()); return; }
+    if (params) setSettingsBusy(true);
+    showStatus("设备正在处理 " + action + "…");
     worker.execute(() -> {
+      if (session != activeSession) return;
       try {
-        String scriptPath = remoteHome + "/zhpilot-phone-remote.py";
-        ChannelSftp sftp = openSftp();
-        try (InputStream script = getAssets().open("remote_control.py")) { sftp.put(script, scriptPath); }
-        sftp.disconnect();
-        String command = "sudo -n env OPENPILOT_PREFIX=zhpilot /data/zhpilot/.venv/bin/python " + shQuote(scriptPath);
-        String reply = exec(command, payload.toString());
-        runOnUiThread(() -> handler.accept(reply));
-      } catch (Exception e) { showStatus("SSH 操作失败：" + e.getMessage()); }
+        String runner = params
+            ? "if [ \"$(id -un)\" = comma ]; then set --; else set -- sudo -n -u comma --; fi; "
+              + "exec \"$@\" /data/zhpilot/.venv/bin/python -I -c "
+            : "sudo -n -- /usr/bin/python3.12 -I -c ";
+        String reply = exec(session, runner + shQuote(asset("remote_control.py")), payload.toString(), 4 * 60_000L);
+        JSONObject response = new JSONObject(reply);
+        if (!response.getBoolean("ok")) throw new Exception(response.optString("error"));
+        runOnUiThread(() -> {
+          if (generation != attempt || isDestroyed()) return;
+          try { handler.accept(reply); }
+          catch (Exception invalid) { showStatus("设备回复无效：" + invalid.getMessage()); }
+        });
+      } catch (Exception e) { showStatus(attempt, "SSH 操作失败：" + e.getMessage()); }
+      finally {
+        if (params) runOnUiThread(() -> { if (generation == attempt && !isDestroyed()) setSettingsBusy(false); });
+      }
     });
   }
 
-  private ChannelSftp openSftp() throws Exception {
-    if (!isConnected()) throw new Exception("SSH 会话已断开");
-    Channel channel = activeSession.openChannel("sftp");
-    channel.connect(5000);
-    return (ChannelSftp) channel;
-  }
-
-  private String exec(String command, String stdin) throws Exception {
-    if (!isConnected()) throw new Exception("SSH 会话已断开");
-    ChannelExec channel = (ChannelExec) activeSession.openChannel("exec");
+  private String exec(Session session, String command, String stdin, long timeout) throws Exception {
+    ChannelExec channel = (ChannelExec) session.openChannel("exec");
     ByteArrayOutputStream stdout = new ByteArrayOutputStream();
     ByteArrayOutputStream stderr = new ByteArrayOutputStream();
-    channel.setCommand(command);
-    channel.setInputStream(new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)));
-    channel.setOutputStream(stdout);
-    channel.setErrStream(stderr);
-    channel.connect(5000);
-    long deadline = System.currentTimeMillis() + 180000;
-    while (!channel.isClosed() && System.currentTimeMillis() < deadline) Thread.sleep(100);
-    if (!channel.isClosed()) { channel.disconnect(); throw new Exception("远程命令超时"); }
-    int exit = channel.getExitStatus();
-    channel.disconnect();
-    String out = new String(stdout.toByteArray(), StandardCharsets.UTF_8);
-    String err = new String(stderr.toByteArray(), StandardCharsets.UTF_8);
-    if (exit != 0) throw new Exception("远程命令退出码 " + exit + ": " + (out + "\n" + err).trim());
-    return out.trim();
+    try {
+      channel.setCommand(command);
+      channel.setInputStream(new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)));
+      channel.setOutputStream(stdout);
+      channel.setErrStream(stderr);
+      channel.connect(15000);
+      long deadline = SystemClock.elapsedRealtime() + timeout;
+      while (!channel.isClosed() && SystemClock.elapsedRealtime() < deadline) Thread.sleep(100);
+      if (!channel.isClosed()) throw new Exception("等待设备回复超时");
+      String out = stdout.toString("UTF-8").trim();
+      if (channel.getExitStatus() != 0) {
+        String detail = (out + "\n" + stderr.toString("UTF-8")).trim();
+        try { detail = new JSONObject(out).getString("error"); } catch (Exception ignored) { }
+        throw new Exception(detail.isEmpty() ? "SSH 通道中断或远程命令失败" : detail);
+      }
+      return out;
+    } finally { channel.disconnect(); }
   }
 
   private boolean requireParked() {
@@ -413,18 +492,19 @@ public class MainActivity extends Activity {
     return false;
   }
 
-  private boolean isConnected() { return activeSession != null && activeSession.isConnected(); }
-
   private void setSlider(String key, double value) {
     ParamSlider control = sliders.get(key);
     if (control == null) return;
     double safe = Math.max(control.min, Math.min(control.max, value));
-    values.put(key, safe);
     control.seek.setProgress((int) Math.round((safe - control.min) / control.step));
     control.updateLabel();
   }
 
   private String shQuote(String value) { return "'" + value.replace("'", "'\\''") + "'"; }
+
+  private void showStatus(int attempt, String text) {
+    runOnUiThread(() -> { if (generation == attempt && !isDestroyed()) statusText.setText(text); });
+  }
 
   private void showStatus(String text) {
     runOnUiThread(() -> { if (statusText != null) statusText.setText(text); });
@@ -469,6 +549,7 @@ public class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    generation++;
     super.onDestroy();
     if (activeSession != null) activeSession.disconnect();
     worker.shutdownNow();

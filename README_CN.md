@@ -1,14 +1,26 @@
 # 智驾远程管理 Android App
 
-Android 8.0+。通过 SSH/SFTP 连接 C3X，可读取/写入 V3.2.5 的限定参数、上传源码升级包、生成设备 Git SSH 公钥并执行 Git clone/pull。
+Android 8.0 及以上。通过 SSH/SFTP 连接 C3X，管理 zhpilot 参数、源码升级包和设备 Git 公钥。
 
-## 安全与使用
+## v1.0.1 与 zhpilot v3.2.5
 
-- 首次连接会显示 SSH 主机指纹；仅在确认是自己的 C3X 后点“信任并连接”。指纹保存在 App 私有目录；指纹变化时拒绝连接。
-- 设备 SSH 密码和可选私钥不写入磁盘。Git 私钥在设备 `/data/zhpilot/.ssh/id_ed25519` 生成；App 只显示公钥，不会代替用户上传到 Git 托管网站。
-- 升级、参数修改和 Git 操作都要求手动勾选“已停稳并挂入 P 档”。升级会保留设备 `.venv` 和 C3X Raylib 兼容目录，备份旧源码，不自动重启设备。
-- APK 用 Gradle debug 签名。请仅在自己的手机和 C3X 上安装；源码包、参数取值范围和远程命令 helper 与固件候选一并归档。
+- 首次连接时，核对设备的 SSH 主机指纹并确认。之后应用按保存的指纹连接。密码与登录私钥只在内存中使用。
+- 连接后，应用从设备的 zhpilot 参数库读取支持的设置。实测发布版 `gwm-v3.2.5-c3x-panda-fix1` 使用内置加速、制动及弯道标定。其视觉弯道开关与车机保持相同的纵向控制或巡航按键管理条件。保存时仅提交本次修改的值，设备写入后回读。
+- 在车辆停稳、挂入 P 档后，选择源码 `.tar.gz`。支持平铺包与带一层目录的发布包。手机及设备分别计算 SHA-256，设备以 `comma` 解包，保留本机 `.venv`、`.c3x-compat` 和 `.ssh`，再使用 APK 随附的 v3.2.5 开机安装脚本写入启动入口。上一版保留在 `/data/zhpilot.previous.*`。安装失败会恢复原目录和开机入口。完成后手动重启。
+- 设备 Git 公钥由设备生成，请将显示的公钥添加到 Git 托管账户。已有 Git 工作区使用其当前分支快进拉取。压缩包安装的设备下载到独立目录，完成后显示实际路径。设备管理器负责填写运行版本的 `GitRemote`。
 
-## 构建
+## 安装与签名
 
-Android SDK Platform 35、Build Tools 34+、JDK 17、Gradle 9.6，执行 `gradle assembleDebug`。
+`releases/` 存放配套 APK。已装协作者 v1.0.0 的手机，使用带 `coexist` 的包，可同时保留旧应用和数据。新版名称为「智驾远程管理（新版）」，首次连接需重新核对设备指纹。全新安装可使用标准包。独立包名分别为 `cn.zhpilot.remote.companion` 和 `cn.zhpilot.remote`，后续覆盖安装使用与对应已安装版本相同的签名。
+
+## 构建与回归
+
+使用 Android SDK Platform 35、Build Tools 34+、JDK 17 或兼容 JDK、Gradle 8.9 或兼容版本。本次发布使用 Gradle 9.2.1。
+
+```sh
+gradle :app:assembleDebug
+gradle -Pcoexist=true :app:assembleDebug
+python3.12 -m unittest discover -s tests -v
+```
+
+两个 Gradle 命令的默认输出位置均为 `app/build/outputs/apk/debug/app-debug.apk`，归档每个构建后再切换包名。
