@@ -31,6 +31,8 @@ class CarState(CarStateBase):
     self.speed_down_prev = 0
     self.gap_up_prev = 0
     self.gap_down_prev = 0
+    self.ap_enable_armed = False
+    self.ap_enable_release = False
 
   def update(self, can_parsers) -> tuple[structs.CarState, structs.CarStateSP]:
     cp = can_parsers[Bus.pt]
@@ -101,6 +103,19 @@ class CarState(CarStateBase):
     speed_down = int(stalk["AP_DECREASE_SPEED_COMMAND"])
     gap_up = int(stalk["AP_INCREASE_DISTANCE_COMMAND"])
     gap_down = int(stalk["AP_REDUCE_DISTANCE_COMMAND"])
+
+    if cancel_btn or ret.brakePressed:
+      self.ap_enable_armed = False
+    elif enable_btn and not self.enable_btn_prev:
+      self.ap_enable_armed = True
+
+    # AP enable is momentary. Only a clean press/release may engage openpilot;
+    # set-speed buttons remain speed adjustments and cannot arm control.
+    self.ap_enable_release = bool(self.enable_btn_prev and not enable_btn and
+                                  self.ap_enable_armed and not cancel_btn and not ret.brakePressed)
+    if self.ap_enable_release:
+      self.ap_enable_armed = False
+
     ret.buttonEvents = [
       *create_button_events(enable_btn, self.enable_btn_prev, {1: ButtonType.mainCruise}),
       *create_button_events(cancel_btn, self.cancel_btn_prev, {1: ButtonType.cancel}),
@@ -129,11 +144,9 @@ class CarState(CarStateBase):
     return ret, ret_sp
 
   def update_button_enable(self, buttonEvents):
-    # The GWM AP enable button is momentary. Engage on release, matching the
-    # set-speed button behavior on non-PCM cruise cars.
-    if any(b.type == ButtonType.mainCruise and not b.pressed for b in buttonEvents):
-      return True
-    return super().update_button_enable(buttonEvents)
+    enabled = self.ap_enable_release
+    self.ap_enable_release = False
+    return enabled
 
   @staticmethod
   def get_can_parsers(CP, CP_SP):

@@ -1,15 +1,8 @@
-zhpilot-gwm-v3.2.5-c3x-panda-fix1
-基于 V3.2.4 UI hotfix1。保留其横纵向标定、H7 与安全检查。修复原生程序执行权限，记录 SPI 探测异常，保留 GWM 巡航初始化优化。
+zhpilot-gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1
+适配车型为长城坦克 500 和 2023–2024 款哈弗猛龙，面向 C3X 前视和广角配置，使用独立 zhpilot 参数目录与项目内 Python 环境。
 
-适配车型为长城坦克 500 和 2023–2024 款哈弗猛龙。适配目标为 C3X 的前视和广角配置，使用独立 zhpilot 参数目录与项目内 Python 环境。
-
-本版修正转向六位校验、反向扭矩字段、猛龙 EPS 侧 CRC、重复计数、驻车指纹、挡位，以及跟车制动和原车起步保持的交还。
-panda 固件不做预打包：启动时由根 SConstruct 自动编译（含当前 GWM 安全代码），pandad 按签名自动刷入。bootstub 以 ALLOW_DEBUG 构建，故接受仓库开发（debug）密钥签名的固件；此为台架/开发配置。道路执行效果与原设备对开发签名的接受情况需实机验证。
-
-V3.2.2 合并：AP 拨杆松开启用控制（巡航可用由 D 挡判定，不再依赖原车 ACC 瞬时 enabled）；油门仅让出纵向并保留转向，刹车仍立即退出；panda 支持 AP/定速按键重新接管、油门拦截纵向报文；新增 GWM 退出事件诊断；默认简体中文并补齐翻译。猛龙主机纵向采用原车相机帧形态（acc_mode/long_state 0、STANDSTILL_2 4），由 panda 校验该形态。
-
-V3.2.4 合并已在 C3X/AGNOS 12 上验证的 UI 启动处理：Raylib 6 在该系统上崩溃时自动切换到设备自带 Raylib 5.5.0.2，启动前准备并检查 Weston；保留 V3.2.3 的原生触摸输入路径。新增默认开机安装脚本，将 /data/continue.sh 备份后指向 /data/zhpilot/start_zhpilot.sh，可用恢复脚本回滚。
-
-V3.2.3 合并上游 sunnypilot v2026.002.004（release-tizi-staging @ 9d3f6be9b）：modeld_v2 相机偏移改为 load_offset 读取并校验 CameraOffset（超出 ±0.35m 或旧版厘米值归零）。坦克 AP 拨杆→Panda 授权按松开沿判定（匹配 CarState），校验拨杆 CRC/计数器。
-
-C3X AGNOS 12 优先使用设备自带 Raylib 5.5.0.2 与 Weston，避免 Raylib 6 后端导致 UI 崩溃；触屏沿用 C3X 原生事件读取。默认开机入口由 install_default_startup.sh 安装，旧入口保存在 /data/continue.sh.pre-zhpilot-v3.2.4。版本、构建方式及两车 DBC 摘要见归档根目录 build.json。
+基于 V3.2.7 C3X 候选。GWM 通过 CAN 指纹识别，启动时跳过无用 VIN/ECU 查询；C3X Panda 固件拒绝 OBD CAN2 引脚复用请求，避免在 GWM 安全模式选择前触发 CAN2 中断风暴。GWM 纵向目标、跟车、停车、起步和横向轨迹仍由 OP 规划并决定，车辆执行器执行请求。
+本版修复 alpha_long 未真正启用 OP 纵向及安全标志的问题；AP 启用改为只接受一次干净的 0xA1 按下/释放；Panda 新增 0xA1 的 bus 0、8 字节、100 Hz RxCheck；踏板第二 CRC 块、OEM ACC 保持帧完整性、GWM cancel 刷屏和油门误释放横向等问题已修正。
+Panda 保留 controls_allowed、报文 CRC/计数器校验、方向/油门/制动限幅、驾驶员接管、CAN 超时回退和故障阻断；未降低 interruptRateCan2 阈值，也未绕过故障保护。
+保留 V3.2.7 的 UI、默认启动入口、升级器和 Panda 自动构建/刷写启动方式。Panda H7 固件由随包 SCons 源码构建，pandad 按签名自动刷入。
+这是离线候选包。车辆层测试与 Python 编译检查通过；安全层测试已更新，但本机缺少 C 编译器，未能执行。尚未在 C3X 台架或实车验证，不能据此保证车辆执行器已正常响应；CAN2 健康验收和受控场地执行器验证通过前不得道路测试。

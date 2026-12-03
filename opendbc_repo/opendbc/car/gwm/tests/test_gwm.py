@@ -97,7 +97,7 @@ class TestTank500(unittest.TestCase):
       cs, _ = self.interface.update([(1, [frame])])
       self.assertEqual(cs.standstill, stopped)
 
-  def test_factory_hold_and_steering_handoff(self):
+  def test_host_owner_longitudinal_and_steering_handoff(self):
     cc, cc_sp = structs.CarControl(), structs.CarControlSP()
     cc.enabled = True
     self.interface.update([])
@@ -106,8 +106,8 @@ class TestTank500(unittest.TestCase):
     cc.longActive = True
     cc.actuators.accel = -1.0
     for domain, state, steer, want_steer, want_long in (
-      (13, 3, True, True, True), (20, 5, False, True, False), (25, 6, False, False, False),
-      (25, 7, False, False, False), (12, 3, False, False, True),
+      (13, 3, True, True, True), (20, 5, False, True, True), (25, 6, False, False, True),
+      (25, 7, False, False, True), (12, 3, False, False, True),
     ):
       cs.acc_stock_values.update({"BRAKE_OR_GAS_REQ": domain, "LONG_STATE": state})
       cc.latActive = steer
@@ -118,6 +118,19 @@ class TestTank500(unittest.TestCase):
       self.assertNotIn(0x23D, ids)
       self.assertEqual(output.brake > 0, want_long)
       self.interface.CC.update(cc, cc_sp, cs, 0)
+
+  def test_ap_stalk_is_only_enable_source(self):
+    def update(counter, **kwargs):
+      _, data, _ = gwmcan.create_buttons_command(self.packer, CanBus, {}, counter, **kwargs)
+      cs, _ = self.interface.update([(1 + counter * 10_000_000, [(0xA1, data, CanBus.main)])])
+      return cs
+
+    self.assertFalse(update(0, resume=True).buttonEnable)
+    self.assertTrue(update(1).buttonEnable)
+    self.assertFalse(update(2, speed_up=True).buttonEnable)
+    self.assertFalse(update(3).buttonEnable)
+    self.assertFalse(update(4, speed_down=True).buttonEnable)
+    self.assertFalse(update(5).buttonEnable)
 
   def test_driver_torque_at_threshold(self):
     frame = self.packer.make_can_msg("RX_STEER_RELATED", CanBus.main, {"B_RX_DRIVER_TORQUE": -80})
@@ -286,6 +299,12 @@ class TestGwmProfiles(unittest.TestCase):
       cc = structs.CarControl(enabled=True, latActive=True, longActive=True)
       _, frames = ci.apply(cc, structs.CarControlSP(), 1)
       self.assertEqual([a for a, _, _ in frames], [0x12B])
+
+  def test_alpha_long_sets_safety_flags(self):
+    for model in CAR:
+      cp = CarInterface.get_params(model, {}, [], True, False, False)
+      self.assertTrue(cp.openpilotLongitudinalControl)
+      self.assertEqual(cp.safetyConfigs[0].safetyParam & 7, 7)
 
   def test_asleep_raptor_fingerprint(self):
     from itertools import cycle

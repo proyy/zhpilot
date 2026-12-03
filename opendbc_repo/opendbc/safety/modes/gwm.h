@@ -60,16 +60,15 @@ static const TorqueSteeringLimits GWM_STEER_LIMITS = {
 
 static bool gwm_longitudinal = false;
 static bool gwm_long_keep = false;
-static uint8_t gwm_stalk_buttons_prev = 0U;
-static uint8_t gwm_stalk_buttons_cancelled = 0U;
-static bool gwm_stalk_cancel_pressed = false;
+static bool gwm_ap_enable_prev = false;
+static bool gwm_ap_enable_armed = false;
 static bool gwm_acc_tx_active = false;
 static uint32_t gwm_acc_last_tx_us = 0U;
 static bool gwm_steer_tx_active = false;
 static uint32_t gwm_steer_last_tx_us = 0U;
 static bool gwm_stock_holds_control = false;
+static bool gwm_long_state_owner = false;
 #define GWM_TX_TIMEOUT_US 40000U  // two 50 Hz command intervals
-#define GWM_STALK_CRC_XOR 0x2DU
 
 static uint8_t gwm_crc_lut[256];
 
@@ -82,16 +81,15 @@ typedef struct {
 
 // Each selected block covers the measured signals and its rolling counter.
 static GwmRxBlocks gwm_rx_blocks(int addr) {
-  GwmRxBlocks blocks = {8U, 0x95U, 8U, 0x95U};  // pedals
-  if (addr == GWM_ADDR_WHEEL_SPEEDS) {
+  GwmRxBlocks blocks = {8U, 0x95U, 16U, 0xAEU};  // pedals
+  if (addr == GWM_ADDR_STALK) {
+    blocks = (GwmRxBlocks){0U, 0x2DU, 0U, 0x2DU};
+  } else if (addr == GWM_ADDR_WHEEL_SPEEDS) {
     blocks = (GwmRxBlocks){0U, 0x7FU, 40U, 0x1AU};
   } else if (addr == GWM_ADDR_STEER_RELATED) {
     blocks = (GwmRxBlocks){0U, 0xCEU, 8U, 0x61U};
   } else if (addr == GWM_ADDR_ACC) {
     blocks = (GwmRxBlocks){8U, 0x25U, 16U, 0x40U};
-  } else if (addr == GWM_ADDR_STALK) {
-    // The eight-byte stalk, like the pedal signal, has a single protected block.
-    blocks = (GwmRxBlocks){0U, GWM_STALK_CRC_XOR, 0U, GWM_STALK_CRC_XOR};
   }
   return blocks;
 }
@@ -149,38 +147,46 @@ static bool gwm_counters_valid(const CANPacket_t *msg) {
 }
 
 static void gwm_observe_fwd(const CANPacket_t *msg) {
-  if ((msg->bus == GWM_CAM_BUS) && (msg->addr == GWM_ADDR_ACC_CMD) && (GET_LEN(msg) == 64U)) {
-    const uint8_t counter = msg->data[15] & 0xFU;
-    if ((counter < 15U) && (counter == (msg->data[23] & 0xFU)) &&
-        (msg->data[8] == gwm_block_checksum(msg, 8U, 0xEFU)) &&
-        (msg->data[16] == gwm_block_checksum(msg, 16U, 0x8AU))) {
-      int domain = msg->data[9] & 0x1FU;
-      int state = msg->data[19] >> 4U;
-      // Factory transition, brake hold, or settled hold. The camera owns this sequence.
-      if (gwm_raptor) {
-        gwm_stock_holds_control = (state == 0) && ((domain == 20) || (domain == 21) || (domain == 25));
-      } else {
-        gwm_stock_holds_control = ((domain == 20) && (state == 5)) || ((domain == 25) && ((state == 6) || (state == 7)));
-      }
-      if (gwm_stock_holds_control) {
-        gwm_acc_tx_active = false;
-      }
+  if ((msg->bus == GWM_CAM_BUS) && (msg->addr == GWM_ADDR_ACC_CMD) && (GET_LEN(msg) == 64U) &&
+      gwm_command_integrity(msg)) {
+    int domain = msg->data[9] & 0x1FU;
+    int state = msg->data[19] >> 4U;
+    // Factory transition, brake hold, or settled hold. The camera owns this sequence.
+    if (gwm_raptor) {
+      gwm_stock_holds_control = (state == 0) && ((domain == 20) || (domain == 21) || (domain == 25));
+    } else {
+      gwm_stock_holds_control = ((domain == 20) && (state == 5)) || ((domain == 25) && ((state == 6) || (state == 7)));
+    }
+    // In the legacy handoff mode the factory camera owns hold transitions.
+    // Host-owner mode keeps the host command latch active and lets the TX
+    // hook arbitrate by forwarding only one ACC_CMD source at a time.
+    if (gwm_stock_holds_control && !gwm_long_state_owner) {
+      gwm_acc_tx_active = false;
     }
   }
 }
 
 static void gwm_rx_hook(const CANPacket_t *msg) {
   if (msg->bus == GWM_MAIN_BUS) {
+    // The momentary AP enable stalk arms host control. Cancel always disarms.
     if (msg->addr == GWM_ADDR_STALK) {
-      // Match CarState.buttonEnable on release of AP, SET or RES.
-      const uint8_t buttons = (msg->data[5] & 0x80U) | (msg->data[6] & 0x0CU);
-      const uint8_t released = gwm_stalk_buttons_prev & (uint8_t)~buttons;
-      if ((released & (uint8_t)~gwm_stalk_buttons_cancelled) != 0U) {
+      bool ap_cancel = GET_BIT(msg, 46U);
+      bool ap_enable = GET_BIT(msg, 47U);
+      if (ap_cancel) {
+        controls_allowed = false;
+        gwm_ap_enable_armed = false;
+      } else if (brake_pressed) {
+        gwm_ap_enable_armed = false;
+      } else if (ap_enable) {
+        if (!gwm_ap_enable_prev) {
+          gwm_ap_enable_armed = true;
+        }
+      } else if (gwm_ap_enable_prev && gwm_ap_enable_armed) {
+        // AP enable is momentary; engage only after a clean press/release.
         controls_allowed = true;
+        gwm_ap_enable_armed = false;
       }
-      gwm_stalk_buttons_prev = buttons;
-      gwm_stalk_buttons_cancelled &= buttons;
-      gwm_stalk_cancel_pressed = GET_BIT(msg, 46U);
+      gwm_ap_enable_prev = ap_enable;
     }
 
     // driver torque (0x147, 11-bit signed at b9/b10)
@@ -212,21 +218,18 @@ static void gwm_rx_hook(const CANPacket_t *msg) {
   if ((msg->bus == GWM_CAM_BUS) && (msg->addr == GWM_ADDR_ACC)) {
     int cruise_state = (msg->data[18] >> 3U) & 0x7U;   // CRUISE_STATE_2
     bool cruise_engaged = (cruise_state == 3) || (cruise_state == 5);
-    // generic cruise state check (engaged edge -> controls_allowed when appropriate)
-    if (cruise_engaged && !cruise_engaged_prev) {
-      controls_allowed = true;
-    }
+    // Stock ACC is not an engagement source; the AP stalk owns that transition.
     if (!cruise_engaged && cruise_engaged_prev && !gwm_long_keep) {
       controls_allowed = false;
     }
     cruise_engaged_prev = cruise_engaged;
   }
 
-  // driver override disengage
-  if (gwm_stalk_cancel_pressed || brake_pressed || (gas_pressed && !gwm_long_keep)) {
+  // Driver override: brake releases both axes. Accelerator only releases the
+  // longitudinal command so lateral control can remain engaged.
+  if (brake_pressed) {
     controls_allowed = false;
-    // Releasing a button held through a brake or cancel must not re-engage.
-    gwm_stalk_buttons_cancelled = gwm_stalk_buttons_prev;
+    gwm_ap_enable_armed = false;
   }
   if (gas_pressed) {
     // Hand throttle authority back to the driver without dropping steering.
@@ -290,7 +293,8 @@ static bool gwm_tx_hook(const CANPacket_t *msg) {
     violation |= longitudinal_gas_checks(gas_raw, limits);
     bool valid_acc_mode = gwm_raptor ? (acc_mode == 0) : (acc_mode == 2);
     allowed = valid_acc_mode && (demand || release) && (brake_magnitude >= 0) && !violation &&
-              controls_allowed && gwm_longitudinal && !gwm_stock_holds_control && !gas_pressed;
+              controls_allowed && gwm_longitudinal &&
+              (gwm_long_state_owner || !gwm_stock_holds_control) && !gas_pressed;
     if (allowed) {
       gwm_acc_last_tx_us = microsecond_timer_get();
       gwm_acc_tx_active = demand;
@@ -302,7 +306,7 @@ static bool gwm_tx_hook(const CANPacket_t *msg) {
     bool cancel = GET_BIT(msg, 46U);
     bool resume = GET_BIT(msg, 47U);
     allowed = ((cancel && !resume) || (resume && !cancel && controls_allowed && !vehicle_moving)) &&
-              ((msg->data[7] & 0xFU) < 15U) && (msg->data[0] == gwm_block_checksum(msg, 0U, GWM_STALK_CRC_XOR));
+              ((msg->data[7] & 0xFU) < 15U) && (msg->data[0] == gwm_block_checksum(msg, 0U, 0x2DU));
   }
 
   return allowed;
@@ -334,9 +338,9 @@ static safety_config gwm_init(uint16_t param) {
   bool tank = (profile == 0U) || (profile == ((12U << 8U) | 181U));
   gwm_longitudinal = ((param & GWM_LONG_CONTROL) != 0U) && (tank || gwm_raptor);
   gwm_long_keep = (param & GWM_LONG_KEEP) != 0U;
-  gwm_stalk_buttons_prev = 0U;
-  gwm_stalk_buttons_cancelled = 0U;
-  gwm_stalk_cancel_pressed = false;
+  gwm_long_state_owner = ((param & GWM_LONG_STATE_OWNER) != 0U) && gwm_longitudinal;
+  gwm_ap_enable_prev = false;
+  gwm_ap_enable_armed = false;
   gwm_brake_neutral = gwm_raptor ? 140U : 181U;
   gwm_gas_neutral = gwm_raptor ? 0U : 192U;
   gwm_acc_tx_active = false;
@@ -347,12 +351,11 @@ static safety_config gwm_init(uint16_t param) {
 
   gen_crc_lookup_table_8(0x1DU, gwm_crc_lut);
   static RxCheck gwm_rx_checks[] = {
+    {.msg = {{GWM_ADDR_STALK, GWM_MAIN_BUS, 8, 100U, .max_counter = 14U}, {0}, {0}}},
     {.msg = {{GWM_ADDR_WHEEL_SPEEDS, GWM_MAIN_BUS, 64, 50U, .max_counter = 14U}, {0}, {0}}},
     {.msg = {{GWM_ADDR_STEER_RELATED, GWM_MAIN_BUS, 64, 50U, .max_counter = 14U}, {0}, {0}}},
     {.msg = {{GWM_ADDR_OVERALL, GWM_MAIN_BUS, 64, 100U, .max_counter = 14U}, {0}, {0}}},
     {.msg = {{GWM_ADDR_ACC, GWM_CAM_BUS, 64, 10U, .max_counter = 14U}, {0}, {0}}},
-    // Last entry is selected only for Tank AP engagement with host longitudinal.
-    {.msg = {{GWM_ADDR_STALK, GWM_MAIN_BUS, 8, 100U, .max_counter = 14U}, {0}, {0}}},
   };
 
   static CanMsg gwm_tx_msgs[] = {
@@ -362,9 +365,6 @@ static safety_config gwm_init(uint16_t param) {
   };
 
   safety_config cfg = BUILD_SAFETY_CFG(gwm_rx_checks, gwm_tx_msgs);
-  if (!(tank && gwm_longitudinal && gwm_long_keep)) {
-    cfg.rx_checks_len--;
-  }
   return cfg;
 }
 

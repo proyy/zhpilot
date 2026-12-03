@@ -70,11 +70,21 @@ void set_safety_mode(uint16_t mode, uint16_t param) {
       // Clear any pending messages in the can core (i.e. sending while comma power is unplugged)
       // TODO: rewrite using hardware queues rather than fifo to cancel specific messages
       can_clear_send(CANIF_FROM_CAN_NUM(1), 1);
+#ifdef ZHPILOT_C3X_GWM
+      // This C3X GWM build identifies the car from its CAN fingerprint and
+      // does not use OBD VIN/ECU queries. Keep CAN routing stable if a host
+      // sends a stale or generic OBD-multiplexing request.
+      if (param == 0U) {
+        print("C3X GWM: ignoring OBD CAN2 multiplex request\n");
+      }
+      current_board->set_can_mode(CAN_MODE_NORMAL);
+#else
       if (param == 0U) {
         current_board->set_can_mode(CAN_MODE_OBD_CAN2);
       } else {
         current_board->set_can_mode(CAN_MODE_NORMAL);
       }
+#endif
       can_silent = false;
       break;
     default:

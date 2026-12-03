@@ -10,6 +10,7 @@ import cereal.messaging as messaging
 from cereal import custom
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
+from openpilot.common.zhpilot_app_params import get_control_params
 from openpilot.selfdrive.car.cruise import V_CRUISE_UNSET
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control import MIN_V
@@ -52,8 +53,10 @@ class SmartCruiseControlVision:
   output_v_target: float = V_CRUISE_UNSET
   output_a_target: float = 0.
 
-  def __init__(self):
+  def __init__(self, CP=None):
     self.params = Params()
+    self.is_gwm = CP is not None and CP.brand == "gwm"
+    self.control_params = get_control_params() if self.is_gwm else None
     self.frame = -1
     self.long_enabled = False
     self.long_override = False
@@ -78,6 +81,8 @@ class SmartCruiseControlVision:
   def _update_params(self) -> None:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
       self.enabled = self.params.get_bool("SmartCruiseControlVision")
+      if self.is_gwm:
+        self.control_params = get_control_params()
 
   def _update_calculations(self, sm: messaging.SubMaster) -> None:
     if not self.long_enabled:
@@ -97,10 +102,13 @@ class SmartCruiseControlVision:
       max_curve = self.max_pred_lat_acc / (v_ego**2)
 
       # Get the target velocity for the maximum curve
-      self.v_target = (_A_LAT_REG_MAX / max_curve) ** 0.5
+      max_lat_accel = self.control_params["turnMaxLatAccel"] if self.is_gwm else _A_LAT_REG_MAX
+      self.v_target = (max_lat_accel / max_curve) ** 0.5
 
   def _update_state_machine(self) -> tuple[bool, bool]:
     # ENABLED, ENTERING, TURNING, LEAVING, OVERRIDING
+    enter_threshold = self.control_params["turnEntryLatAccel"] if self.is_gwm else _ENTERING_PRED_LAT_ACC_TH
+    abort_threshold = max(0.0, enter_threshold - 0.2) if self.is_gwm else _ABORT_ENTERING_PRED_LAT_ACC_TH
     if self.state != VisionState.disabled:
       # longitudinal and feature disable always have priority in a non-disabled state
       if not self.long_enabled or not self.enabled:
@@ -115,7 +123,7 @@ class SmartCruiseControlVision:
           if self.v_ego <= MIN_V:
             pass
           # If significant lateral acceleration is predicted ahead, then move to Entering turn state.
-          elif self.max_pred_lat_acc >= _ENTERING_PRED_LAT_ACC_TH:
+          elif self.max_pred_lat_acc >= enter_threshold:
             self.state = VisionState.entering
 
         # OVERRIDING
@@ -129,7 +137,7 @@ class SmartCruiseControlVision:
           if self.current_lat_acc >= _TURNING_LAT_ACC_TH:
             self.state = VisionState.turning
           # Abort if the predicted lateral acceleration drops
-          elif self.max_pred_lat_acc < _ABORT_ENTERING_PRED_LAT_ACC_TH:
+          elif self.max_pred_lat_acc < abort_threshold:
             self.state = VisionState.enabled
 
         # TURNING
@@ -169,7 +177,12 @@ class SmartCruiseControlVision:
     # ENTERING
     elif self.state == VisionState.entering:
       # when not overshooting, target a smooth deceleration in preparation for a sharp turn to come.
-      a_target = np.interp(self.max_pred_lat_acc, _ENTERING_SMOOTH_DECEL_BP, _ENTERING_SMOOTH_DECEL_V)
+      if self.is_gwm:
+        entry_threshold = self.control_params["turnEntryLatAccel"]
+        entry_decel = self.control_params["turnEntryDecel"]
+        a_target = np.interp(self.max_pred_lat_acc, [entry_threshold, max(3.0, entry_threshold + 1.7)], [-0.2, -entry_decel])
+      else:
+        a_target = np.interp(self.max_pred_lat_acc, _ENTERING_SMOOTH_DECEL_BP, _ENTERING_SMOOTH_DECEL_V)
     # TURNING
     elif self.state == VisionState.turning:
       # When turning, we provide a target acceleration that is comfortable for the lateral acceleration felt.

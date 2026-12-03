@@ -3,7 +3,7 @@ from opendbc.can import CANPacker
 from opendbc.can.parser import get_raw_value
 from opendbc.car import Bus, structs
 from opendbc.car.gwm import gwmcan
-from opendbc.car.gwm.values import CarControllerParams, CanBus
+from opendbc.car.gwm.values import CarControllerParams, CanBus, GwmSafetyFlags
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.lateral import apply_driver_steer_torque_limits
 
@@ -16,6 +16,8 @@ class CarController(CarControllerBase):
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.params = CarControllerParams(CP)
     self.CAN = CanBus
+    self.long_state_owner = bool(CP.openpilotLongitudinalControl and CP.safetyConfigs and
+                                 (CP.safetyConfigs[-1].safetyParam & GwmSafetyFlags.LONG_STATE_OWNER.value))
 
     self.long_counter = 0
     self.long_was_active = False
@@ -39,8 +41,11 @@ class CarController(CarControllerBase):
     # input overrides longitudinal control only; braking still releases both axes.
     controls_available = not CS.out.brakePressed
     engaged = CC.enabled and controls_available
+    # V3.2.6 test mode: when Panda is configured for host state ownership, OP
+    # remains the longitudinal authority through OEM launch/hold state codes.
+    # Panda still validates the command, pedals, limits, and control permission.
     long_active = (self.CP.openpilotLongitudinalControl and engaged and CC.longActive and
-                   not CS.out.gasPressed and not stock_holds_control)
+                   not CS.out.gasPressed and (self.long_state_owner or not stock_holds_control))
     lat_active = engaged and CC.latActive
     raptor_longitudinal = self.packer.dbc.name == gwmcan.RAPTOR_DBC_NAME
 
@@ -90,7 +95,9 @@ class CarController(CarControllerBase):
     if self.frame % self.params.BUTTONS_STEP == 0:
       stock_stalk = dict(getattr(CS, "stalk_stock_values", {}))
       cancel = CC.cruiseControl.cancel
-      resume = CC.cruiseControl.resume
+      # In host-owner mode, OP's longitudinal controller issues the launch
+      # request. Do not ask the factory camera to resume its ACC state machine.
+      resume = CC.cruiseControl.resume and not self.long_state_owner
       if (cancel or resume) and stock_stalk:
         counter = (int(stock_stalk["COUNTER"]) + 1) % gwmcan.COUNTER_MOD
         can_sends.append(gwmcan.create_buttons_command(

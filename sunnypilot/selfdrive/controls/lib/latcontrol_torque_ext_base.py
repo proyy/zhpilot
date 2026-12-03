@@ -14,10 +14,6 @@ from openpilot.selfdrive.modeld.constants import ModelConstants
 LAT_PLAN_MIN_IDX = 5
 LATERAL_LAG_MOD = 0.0  # seconds, modifies how far in the future we look ahead for the lateral plan
 
-KP = 1.0
-KI = 0.3
-
-
 def get_predicted_lateral_jerk(lat_accels, t_diffs):
   # compute finite difference between subsequent model_v2.acceleration.y values
   # this is just two calls of np.diff followed by an element-wise division
@@ -61,7 +57,10 @@ class LatControlTorqueExtBase:
     self.torque_params = lac_torque.torque_params
 
     self._ff = 0.0
-    self._pid = PIDController(KP, KI)
+    # CarParams names these legacy scalar gains with a DEPRECATED suffix.
+    # Feedforward is supplied through PIDController.update(..., feedforward=...).
+    self._pid = PIDController(self.torque_params.kpDEPRECATED,
+                              self.torque_params.kiDEPRECATED)
     self._pid_log = None
     self._setpoint = 0.0
     self._measurement = 0.0

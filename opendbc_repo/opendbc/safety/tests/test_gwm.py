@@ -3,6 +3,7 @@ import unittest
 from opendbc.can import CANPacker
 from opendbc.car import structs
 from opendbc.car.gwm import gwmcan
+from opendbc.car.gwm.checksums import BLOCK_XOR
 from opendbc.car.gwm.values import CanBus, CarControllerParams, CAR
 from opendbc.safety.tests.libsafety import libsafety_py
 
@@ -13,21 +14,55 @@ def _params(car):
   return CarControllerParams(cp)
 
 
+def _pack_crc(packer, name, bus, values):
+  addr, data, _ = packer.make_can_msg(name, bus, values)
+  data = bytearray(data)
+  for start, xorout in BLOCK_XOR.get(addr, {}).items():
+    data[start] = gwmcan.crc8(bytes(data[start + 1:start + 8]), xorout)
+  return addr, bytes(data), bus
+
+
+def _stalk_packet(packer, counter, bus=CanBus.main, **values):
+  values = dict(values)
+  values["COUNTER"] = counter
+  addr, data, bus = _pack_crc(packer, "STEER_AND_AP_STALK", bus, values)
+  return libsafety_py.make_CANPacket(addr, bus, data)
+
+
+def _stock_acc_packet(packer, counter, domain, state, raptor=False):
+  values = {
+    "COUNTER_BRAKE": counter, "COUNTER_MID": counter, "COUNTER_ACC": counter,
+    "BRAKE_OR_GAS_REQ": domain, "LONG_STATE": state,
+    "ACC_MODE": 0 if raptor else 2,
+  }
+  addr, data, bus = _pack_crc(packer, "ACC_CMD", CanBus.camera, values)
+  return libsafety_py.make_CANPacket(addr, bus, data)
+
+
 class TestGwmReceive(unittest.TestCase):
   def test_pedal_counter_wrap_and_checksum(self):
     safety = libsafety_py.libsafety
-    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7), 0)
-    # The four pedal blocks span counters 13, 14, 0 and 1 in the Nov 20 capture.
-    for block in ("070034b00000008d", "200034b00000008e", "860034b000000080", "9b0034b000000081"):
-      data = bytearray(64)
-      data[8:16] = bytes.fromhex(block)
-      self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x60, 0, data)))
-    data[9] ^= 1
-    self.assertFalse(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x60, 0, data)))
+    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 3), 0)
+    packer = CANPacker("gwm_tank_500_pt")
+    # The first two pedal blocks each carry the same rolling counter.
+    for counter in (13, 14, 0, 1):
+      addr, data, bus = _pack_crc(packer, "CAR_OVERALL_SIGNALS2", CanBus.main,
+                                  {"COUNTER": counter, "COUNTER_2": counter})
+      self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(addr, bus, data)))
+    damaged = bytearray(data)
+    damaged[17] ^= 1  # block 16 CRC/quality
+    self.assertFalse(safety.safety_rx_hook(libsafety_py.make_CANPacket(addr, bus, damaged)))
     self.assertFalse(safety.get_controls_allowed())
     self.assertEqual(safety.safety_fwd_hook(2, 0x143), 0)
     self.assertEqual(safety.safety_fwd_hook(0, 0x147), 2)
     self.assertEqual(safety.safety_fwd_hook(0, 0x0A1), 2)
+
+  def test_stock_acc_does_not_engage(self):
+    safety = libsafety_py.libsafety
+    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 3), 0)
+    acc = bytes.fromhex("00a00000000c0000fe000c7fff8c000400801a8200612804e600000080000004db50000142500004b6500001650a3004003c7879e000000003a89ab1af192dfb")
+    self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x2AB, CanBus.camera, acc)))
+    self.assertFalse(safety.get_controls_allowed())
 
   def test_moving_on_rear_wheel(self):
     safety = libsafety_py.libsafety
@@ -40,30 +75,46 @@ class TestGwmReceive(unittest.TestCase):
 
   def test_factory_priority_and_command_timeout(self):
     safety = libsafety_py.libsafety
-    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7), 0)
-
-    # OEM camera payload blocks from the Nov 13 route.
-    def camera(addr, blocks):
-      return libsafety_py.make_CANPacket(addr, CanBus.camera, bytes(8) + bytes.fromhex(blocks) + bytes(40))
-
-    self.assertTrue(safety.safety_rx_hook(camera(0x2AB, "bf00047fff00000957801a8000622309")))
-    self.assertTrue(safety.get_controls_allowed())
+    # Exercise the legacy handoff profile (LONG_CONTROL | LONG_KEEP), without
+    # host ACC-state ownership. The current owner profile is covered separately.
+    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 3), 0)
+    self.assertTrue(safety.safety_rx_hook(_stalk_packet(CANPacker("gwm_tank_500_pt"), 0, AP_ENABLE_COMMAND=1)))
     packer = CANPacker("gwm_tank_500_pt")
+    self.assertTrue(safety.safety_rx_hook(_stalk_packet(packer, 1)))
+    self.assertTrue(safety.get_controls_allowed())
 
     def host(msg):
       addr, data, bus = msg
       return safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, bus, data))
 
     demand = gwmcan.create_longitudinal_command(packer, CanBus, {}, 0, -0.5, True, False, _params(CAR.GWM_TANK_500))
-    normal = camera(0x143, "e80c7fff80b51e093f20003000000009")
-    for blocks in ("e8147fff80b51f0a462000500000000a", "92197fff20811e07e820006000000007",
-                   "8b197fff20641e070620007000000007"):
-      self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
-      self.assertTrue(host(demand))
-      self.assertEqual(safety.safety_fwd_packet(normal), -1)
-      self.assertEqual(safety.safety_fwd_packet(camera(0x143, blocks)), CanBus.main)
-      self.assertFalse(host(demand))
+    normal = _stock_acc_packet(packer, 0, 13, 3)
     self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
+    self.assertTrue(host(demand))
+    self.assertEqual(safety.safety_fwd_packet(normal), -1)
+
+    for counter, domain, state in ((1, 20, 5), (2, 25, 6), (3, 25, 7)):
+      stock_hold = _stock_acc_packet(packer, counter, domain, state)
+      self.assertEqual(safety.safety_fwd_packet(stock_hold), CanBus.main)
+      self.assertFalse(host(demand))
+
+    normal = _stock_acc_packet(packer, 4, 13, 3)
+    self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
+    self.assertTrue(host(demand))
+
+    # A partially corrupted OEM hold frame must not steal authority. Blocks 8
+    # and 16 can remain valid while block 24 is damaged.
+    addr, damaged, bus = _pack_crc(packer, "ACC_CMD", CanBus.camera,
+                                   {"COUNTER_BRAKE": 5, "COUNTER_MID": 5, "COUNTER_ACC": 5,
+                                    "BRAKE_OR_GAS_REQ": 20, "LONG_STATE": 5, "ACC_MODE": 2})
+    damaged = bytearray(damaged)
+    damaged[24] ^= 1
+    self.assertEqual(safety.safety_fwd_packet(libsafety_py.make_CANPacket(addr, bus, damaged)), -1)
+    self.assertTrue(host(demand))
+
+    normal = _stock_acc_packet(packer, 6, 13, 3)
+    self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
+    self.assertTrue(host(demand))
     for msg in (demand, gwmcan.create_steer_command(packer, CanBus, {}, 0, 0, True)):
       addr = msg[0]
       safety.set_timer(100000)
@@ -95,50 +146,74 @@ class TestGwmTankStalk(unittest.TestCase):
   def setUp(self):
     self.safety = libsafety_py.libsafety
     self.packer = CANPacker("gwm_tank_500_pt")
+    self.counters = {}
     self.select(self.tank_profile | 7)
 
   def select(self, param):
+    self.counters = {}
     self.assertEqual(self.safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, param), 0)
 
+  def _next_counter(self, message):
+    counter = self.counters.get(message, 0)
+    self.counters[message] = (counter + 1) % 15
+    return counter
+
   def receive(self, message, bus=CanBus.main, **values):
-    addr, data, _ = self.packer.make_can_msg(message, bus, values)
+    values = dict(values)
+    if message == "STEER_AND_AP_STALK":
+      if "COUNTER" not in values:
+        values["COUNTER"] = self._next_counter(message)
+    elif message in ("CAR_OVERALL_SIGNALS2", "ACC"):
+      if "COUNTER" not in values and "COUNTER_2" not in values:
+        counter = self._next_counter(message)
+        values["COUNTER"] = counter
+        values["COUNTER_2"] = counter
+    addr, data, bus = _pack_crc(self.packer, message, bus, values)
     return self.safety.safety_rx_hook(libsafety_py.make_CANPacket(addr, bus, data))
 
   def test_release_and_driver_takeover(self):
     addr, data, bus = gwmcan.create_longitudinal_command(self.packer, CanBus, {}, 0, -0.5, True, False, _params(CAR.GWM_TANK_500))
     brake_request = libsafety_py.make_CANPacket(addr, bus, data)
     stalk = "STEER_AND_AP_STALK"
-    for button in ("AP_ENABLE_COMMAND", "AP_INCREASE_SPEED_COMMAND", "AP_DECREASE_SPEED_COMMAND"):
+
+    # Set-speed buttons are not engagement sources.
+    for button in ("AP_INCREASE_SPEED_COMMAND", "AP_DECREASE_SPEED_COMMAND"):
       with self.subTest(button=button):
+        self.select(self.tank_profile | 7)
         self.assertTrue(self.receive(stalk, **{button: 1}))
         self.assertFalse(self.safety.get_controls_allowed())
-        self.assertFalse(self.safety.safety_tx_hook(brake_request))
-        self.assertTrue(self.receive(stalk))
-        self.assertTrue(self.safety.get_controls_allowed())
-        self.assertTrue(self.safety.safety_tx_hook(brake_request))
-        self.assertTrue(self.receive(stalk, AP_CANCEL_COMMAND=1))
-        self.assertFalse(self.safety.get_controls_allowed())
-        self.assertFalse(self.safety.safety_tx_hook(brake_request))
-        self.assertTrue(self.receive(stalk))
-
-    for override in ("brake", "cancel"):
-      with self.subTest(override=override):
-        self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
-        if override == "brake":
-          self.assertTrue(self.receive("CAR_OVERALL_SIGNALS2", BRAKE_PRESSED=1))
-          self.assertTrue(self.receive("CAR_OVERALL_SIGNALS2", BRAKE_PRESSED=0))
-        else:
-          self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1, AP_CANCEL_COMMAND=1))
-          self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
         self.assertTrue(self.receive(stalk))
         self.assertFalse(self.safety.get_controls_allowed())
+        self.assertFalse(self.safety.safety_tx_hook(brake_request))
 
+    # Clean AP press/release engages.
+    self.select(self.tank_profile | 7)
+    self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
+    self.assertFalse(self.safety.get_controls_allowed())
+    self.assertTrue(self.receive(stalk))
+    self.assertTrue(self.safety.get_controls_allowed())
+    self.assertTrue(self.safety.safety_tx_hook(brake_request))
+
+    # Cancel disarms immediately.
+    self.assertTrue(self.receive(stalk, AP_CANCEL_COMMAND=1))
+    self.assertFalse(self.safety.get_controls_allowed())
+    self.assertFalse(self.safety.safety_tx_hook(brake_request))
+
+    # A clean AP press/release re-engages; brake then releases both axes.
+    self.select(self.tank_profile | 7)
     self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
     self.assertTrue(self.receive(stalk))
     self.assertTrue(self.safety.safety_tx_hook(brake_request))
     self.assertTrue(self.receive("CAR_OVERALL_SIGNALS2", BRAKE_PRESSED=1))
+    self.assertTrue(self.receive("CAR_OVERALL_SIGNALS2", BRAKE_PRESSED=0))
     self.assertFalse(self.safety.get_controls_allowed())
     self.assertFalse(self.safety.safety_tx_hook(brake_request))
+
+    # Cancel during the AP press must prevent the release edge from engaging.
+    self.select(self.tank_profile | 7)
+    self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1, AP_CANCEL_COMMAND=1))
+    self.assertTrue(self.receive(stalk))
+    self.assertFalse(self.safety.get_controls_allowed())
 
   def test_stalk_integrity_and_profile_selection(self):
     stalk = "STEER_AND_AP_STALK"
@@ -154,9 +229,24 @@ class TestGwmTankStalk(unittest.TestCase):
     for param in (self.tank_profile, (140 << 4) | 7, 7):
       with self.subTest(param=param):
         self.select(param)
-        self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1, COUNTER=14))
-        self.assertTrue(self.receive(stalk, COUNTER=0))
-        self.assertEqual(self.safety.get_controls_allowed(), param == 7)  # legacy Tank host-long profile
+        self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
+        self.assertFalse(self.safety.get_controls_allowed())
+        self.assertTrue(self.receive(stalk))
+        self.assertTrue(self.safety.get_controls_allowed())
+
+  def test_accelerator_releases_only_longitudinal(self):
+    stalk = "STEER_AND_AP_STALK"
+    self.select(self.tank_profile | 7)
+    self.assertTrue(self.receive(stalk, AP_ENABLE_COMMAND=1))
+    self.assertTrue(self.receive(stalk))
+    self.assertTrue(self.safety.get_controls_allowed())
+    self.assertTrue(self.receive("CAR_OVERALL_SIGNALS2", GAS_POSITION=5))
+    self.assertTrue(self.safety.get_controls_allowed())
+    _, brake_data, brake_bus = gwmcan.create_longitudinal_command(
+      self.packer, CanBus, {}, 0, -0.5, True, False, _params(CAR.GWM_TANK_500))
+    self.assertFalse(self.safety.safety_tx_hook(libsafety_py.make_CANPacket(0x143, brake_bus, brake_data)))
+    _, steer_data, steer_bus = gwmcan.create_steer_command(self.packer, CanBus, {}, 0, 0, True)
+    self.assertTrue(self.safety.safety_tx_hook(libsafety_py.make_CANPacket(0x12B, steer_bus, steer_data)))
 
 
 class TestGwmRaptorLongitudinal(unittest.TestCase):
@@ -176,8 +266,11 @@ class TestGwmRaptorLongitudinal(unittest.TestCase):
     self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x060, 0, overall)))
     self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x147, 0, steerrel)))
     self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(0x2AB, 2, acc)))
-    self.assertTrue(safety.get_controls_allowed())
+    self.assertFalse(safety.get_controls_allowed())
     packer = CANPacker("gwm_haval_raptor_pt")
+    self.assertTrue(safety.safety_rx_hook(_stalk_packet(packer, 0, AP_ENABLE_COMMAND=1)))
+    self.assertTrue(safety.safety_rx_hook(_stalk_packet(packer, 1)))
+    self.assertTrue(safety.get_controls_allowed())
     raptor_params = _params(CAR.GWM_HAVAL_RAPTOR_23_24)
     _, brake, _ = gwmcan.create_longitudinal_command(packer, CanBus, {}, 0, -1.0, True, False, raptor_params)
     self.assertEqual(brake[13], 123)  # Raptor brake byte for ~-12% (per-car brake ladder)
@@ -185,17 +278,19 @@ class TestGwmRaptorLongitudinal(unittest.TestCase):
     _, gas, _ = gwmcan.create_longitudinal_command(packer, CanBus, {}, 0, 1.0, True, False, raptor_params)
     self.assertTrue(safety.safety_tx_hook(libsafety_py.make_CANPacket(0x143, 0, gas)))
 
-  def test_raptor_transition_priority(self):
+  def test_raptor_transition_priority_by_profile(self):
     safety = libsafety_py.libsafety
-    safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7 | (140 << 4))
-    safety.set_controls_allowed(True)
     packer = CANPacker("gwm_haval_raptor_pt")
     _, data, _ = gwmcan.create_longitudinal_command(packer, CanBus, {}, 0, -1.0, True, False, _params(CAR.GWM_HAVAL_RAPTOR_23_24))
     command = libsafety_py.make_CANPacket(0x143, 0, data)
-    normal = bytes.fromhex("050d7fff008838019700000000000001b900008000000001")
-    for block in ("b5549dbd808c3805e300000000000005b20000802e800005", "51157fff005c380c160000000000000c380000800000000c",
-                  "99997fff206b380e2c0000000000000e020000800000000e"):
-      safety.safety_fwd_packet(libsafety_py.make_CANPacket(0x143, 2, bytes(8) + normal + bytes(32)))
-      self.assertTrue(safety.safety_tx_hook(command))
-      self.assertEqual(safety.safety_fwd_packet(libsafety_py.make_CANPacket(0x143, 2, bytes(8) + bytes.fromhex(block) + bytes(32))), 0)
-      self.assertFalse(safety.safety_tx_hook(command))
+    normal = _stock_acc_packet(packer, 0, 13, 0, raptor=True)
+    hold = _stock_acc_packet(packer, 1, 20, 0, raptor=True)
+    for param, owner in ((3 | (140 << 4), False), (7 | (140 << 4), True)):
+      with self.subTest(owner=owner):
+        self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, param), 0)
+        safety.set_controls_allowed(True)
+        self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
+        self.assertTrue(safety.safety_tx_hook(command))
+        # Host owner keeps the command latch active through OEM hold states.
+        self.assertEqual(safety.safety_fwd_packet(hold), -1 if owner else CanBus.main)
+        self.assertEqual(safety.safety_tx_hook(command), owner)

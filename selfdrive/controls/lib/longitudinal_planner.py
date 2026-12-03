@@ -16,6 +16,8 @@ from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
+from openpilot.sunnypilot.selfdrive.controls.lib.stop_margin import StopMargin
+from openpilot.sunnypilot.selfdrive.controls.lib.turn_guard import TurnGuard
 
 A_CRUISE_MAX_VALS = [1.6, 1.2, 0.8, 0.6]
 A_CRUISE_MAX_BP = [0., 10.0, 25., 40.]
@@ -65,6 +67,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
+    self.stop_margin = StopMargin(dt=self.dt)
+    self.turn_guard = TurnGuard(CP, dt=self.dt)
 
   @staticmethod
   def parse_model(model_msg):
@@ -168,6 +172,29 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     else:
       output_a_target = output_a_target_mpc
       self.output_should_stop = output_should_stop_mpc
+
+    # Sunnypilot stop-margin correction: only adds bounded, jerk-limited
+    # deceleration when the blended model already plans to stop.
+    try:
+      model = sm['modelV2']
+      lead = sm['radarState'].leadOne
+      output_a_target = self.stop_margin.update(
+        v_ego, model.velocity.x, model.position.x, output_a_target,
+        blended=self.is_e2e(sm), long_active=sm['carControl'].longActive,
+        lead_status=lead.status, lead_d=lead.dRel)
+    except Exception:
+      cloudlog.exception("stop_margin failed, fallback to model")
+
+    # Sunnypilot turn guard: cap positive acceleration around sharp turns when
+    # there is no lead or the lead was just lost. Disabled unless its param is set.
+    try:
+      cs = sm['carState']
+      steer = cs.steeringAngleDeg - sm['liveParameters'].angleOffsetDeg
+      output_a_target = self.turn_guard.update(
+        v_ego, output_a_target, steer, sm['radarState'].leadOne, sm['modelV2'],
+        sm['carControl'].longActive, cs.gasPressed)
+    except Exception:
+      cloudlog.exception("turn_guard failed")
 
     for idx in range(2):
       accel_clip[idx] = np.clip(accel_clip[idx], self.prev_accel_clip[idx] - 0.05, self.prev_accel_clip[idx] + 0.05)

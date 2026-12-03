@@ -1,11 +1,11 @@
 {
-  "channel": "gwm-v3.2.5-c3x-panda-fix1",
+  "channel": "gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
   "openpilot": {
-    "version": "2026.002.004-gwm-v3.2.5-c3x-panda-fix1",
-    "release_notes": "V3.2.4 UI hotfix baseline. Restore Linux executable modes, retain the Raylib ownership fix, report SPI discovery errors, and retain the GWM cruise initialization change. V3.2.4 control tuning.",
-    "git_commit": "local-gwm-v3.2.5-c3x-panda-fix1",
+    "version": "2026.002.005-gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
+    "release_notes": "Offline V3.2.8 safety/control-consistency candidate based on V3.2.7. Honor alpha longitudinal and its safety flags, require a clean AP-enable press/release, validate the 0xA1 stalk path and both pedal CRC blocks, reject partial OEM ACC hold frames, avoid GWM cancel spam while engaged, and keep lateral control during accelerator override. Preserve all Panda safety checks, limits, driver brake/cancel overrides, timeout fallback, and fault blocking. Panda H7 firmware is built from the included source and auto-flashed by pandad. Hardware response is unverified.",
+    "git_commit": "local-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
     "git_origin": "local/zhpilot-c3x",
-    "git_commit_date": "2026-12-01",
-    "build_style": "C3X source update; Panda H7 is built on device"
+    "git_commit_date": "2026-12-02",
+    "build_style": "C3X source update; Panda H7 is built on device from the included Panda SCons source"
   }
 }
