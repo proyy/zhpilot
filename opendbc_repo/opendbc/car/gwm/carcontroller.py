@@ -34,18 +34,17 @@ class CarController(CarControllerBase):
     # stock camera frames to preserve LIVE_TAIL / pass-through bytes
     stock_acc = dict(getattr(CS, "acc_stock_values", {}))
     stock_steer = dict(getattr(CS, "steer_stock_values", {}))
+    stock_stalk = getattr(CS, "stalk_stock_values", {})
 
     actuators = CC.actuators
     stock_holds_control = (stock_acc.get("BRAKE_OR_GAS_REQ"), stock_acc.get("LONG_STATE")) in self.params.STOCK_LONG_STATES
     # The AP stalk engages host control independently of factory ACC. Accelerator
-    # input overrides longitudinal control only; braking still releases both axes.
-    controls_available = not CS.out.brakePressed
+    # input overrides longitudinal control only. A physical cancel or brake releases both axes.
+    controls_available = not (CS.out.brakePressed or stock_stalk.get("AP_CANCEL_COMMAND", 0))
+    long_available = controls_available and not CS.out.gasPressed
     engaged = CC.enabled and controls_available
-    # V3.2.6 test mode: when Panda is configured for host state ownership, OP
-    # remains the longitudinal authority through OEM launch/hold state codes.
-    # Panda still validates the command, pedals, limits, and control permission.
-    long_active = (self.CP.openpilotLongitudinalControl and engaged and CC.longActive and
-                   not CS.out.gasPressed and (self.long_state_owner or not stock_holds_control))
+    long_active = (self.CP.openpilotLongitudinalControl and CC.enabled and CC.longActive and
+                   long_available and (self.long_state_owner or not stock_holds_control))
     lat_active = engaged and CC.latActive
     raptor_longitudinal = self.packer.dbc.name == gwmcan.RAPTOR_DBC_NAME
 
@@ -54,7 +53,7 @@ class CarController(CarControllerBase):
       accel = float(actuators.accel) if long_active else 0.0
       accel = max(self.params.ACCEL_MIN, min(self.params.ACCEL_MAX, accel))
       stopping = actuators.longControlState == LongCtrlState.stopping
-      release_long = (self.long_was_active and controls_available and
+      release_long = (self.long_was_active and long_available and
                       not stock_holds_control and not raptor_longitudinal)
       if long_active or release_long:
         if not self.long_was_active and "COUNTER_BRAKE" in stock_acc:
@@ -93,7 +92,6 @@ class CarController(CarControllerBase):
 
     # ---- cruise stalk buttons (20 Hz) ----
     if self.frame % self.params.BUTTONS_STEP == 0:
-      stock_stalk = dict(getattr(CS, "stalk_stock_values", {}))
       cancel = CC.cruiseControl.cancel
       # In host-owner mode, OP's longitudinal controller issues the launch
       # request. Do not ask the factory camera to resume its ACC state machine.
