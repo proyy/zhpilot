@@ -106,11 +106,11 @@ public class MainActivity extends Activity {
     section(page, "纵向 / 弯道参数");
     paramNote = text("连接后读取设备支持的参数。", 13, false);
     page.addView(paramNote);
-    addSlider(page, "accelResponse", "跟车加速响应", 1.00, 1.25, 1.15, 0.01, "×");
-    addSlider(page, "brakeResponse", "制动响应", 1.00, 1.15, 1.08, 0.01, "×");
-    addSlider(page, "turnEntryLatAccel", "弯道提前减速阈值", 0.80, 1.60, 0.95, 0.05, " m/s²");
-    addSlider(page, "turnEntryDecel", "弯道准备减速度", 0.40, 1.30, 1.00, 0.05, " m/s²");
-    addSlider(page, "turnMaxLatAccel", "弯道目标横向加速度", 1.40, 2.20, 1.70, 0.05, " m/s²");
+    addSlider(page, "accelResponse", "跟车加速响应", 0.01, "×");
+    addSlider(page, "brakeResponse", "制动响应", 0.01, "×");
+    addSlider(page, "turnEntryLatAccel", "弯道提前减速阈值", 0.05, " m/s²");
+    addSlider(page, "turnEntryDecel", "弯道准备减速度", 0.05, " m/s²");
+    addSlider(page, "turnMaxLatAccel", "弯道目标横向加速度", 0.05, " m/s²");
     visionSwitch = new Switch(this);
     visionSwitch.setText("视觉弯道预测控制");
     visionSwitch.setOnCheckedChangeListener((view, checked) -> {
@@ -157,23 +157,19 @@ public class MainActivity extends Activity {
     resetSettings();
   }
 
-  private void addSlider(LinearLayout parent, String key, String label, double min, double max,
-                         double initial, double step, String suffix) {
+  private void addSlider(LinearLayout parent, String key, String label, double step, String suffix) {
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
     TextView valueText = text("", 14, false);
     SeekBar seek = new SeekBar(this);
-    int maxProgress = (int) Math.round((max - min) / step);
-    seek.setMax(maxProgress);
-    seek.setProgress((int) Math.round((initial - min) / step));
-    ParamSlider control = new ParamSlider(key, label, min, max, step, suffix, seek, valueText);
+    ParamSlider control = new ParamSlider(key, label, step, suffix, seek, valueText);
     sliders.put(key, control);
     box.setVisibility(View.GONE);
     control.updateLabel();
     seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
       @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
         if (fromUser) {
-          edited.put(key, Math.round((min + progress * step) * 100.0) / 100.0);
+          edited.put(key, control.value());
           saveButton.setEnabled(true);
         }
         control.updateLabel();
@@ -273,11 +269,14 @@ public class MainActivity extends Activity {
     try {
       JSONObject result = new JSONObject(reply);
       JSONObject data = result.getJSONObject("values");
+      JSONObject ranges = result.getJSONObject("ranges");
       resetSettings();
       applying = true;
       int visible = 0;
       for (ParamSlider slider : sliders.values()) {
         if (!data.has(slider.key)) continue;
+        org.json.JSONArray bounds = ranges.getJSONArray(slider.key);
+        slider.setRange(bounds.getDouble(0), bounds.getDouble(1));
         ((View) slider.seek.getParent()).setVisibility(View.VISIBLE);
         setSlider(slider.key, data.getDouble(slider.key));
         visible++;
@@ -557,17 +556,25 @@ public class MainActivity extends Activity {
 
   private static class ParamSlider {
     final String key, label, suffix;
-    final double min, max, step;
+    final double step;
+    double min, max;
     final SeekBar seek;
     final TextView valueText;
-    ParamSlider(String key, String label, double min, double max, double step, String suffix,
+    ParamSlider(String key, String label, double step, String suffix,
                 SeekBar seek, TextView valueText) {
-      this.key = key; this.label = label; this.min = min; this.max = max; this.step = step;
+      this.key = key; this.label = label; this.step = step;
       this.suffix = suffix; this.seek = seek; this.valueText = valueText;
     }
+    void setRange(double lower, double upper) {
+      min = lower;
+      max = upper;
+      seek.setMax((int) Math.round((max - min) / step));
+    }
+    double value() {
+      return Math.round((min + seek.getProgress() * step) * 100.0) / 100.0;
+    }
     void updateLabel() {
-      double value = min + seek.getProgress() * step;
-      valueText.setText(label + "：" + String.format(java.util.Locale.US, "%.2f", value) + suffix);
+      valueText.setText(label + "：" + String.format(java.util.Locale.US, "%.2f", value()) + suffix);
     }
   }
 }

@@ -64,6 +64,16 @@ class ParameterTests(unittest.TestCase):
         remote.set_params(db, {"smartCruiseVision": True, "accelResponse": 1.2})
     self.assertEqual(db.values, {"SmartCruiseControlVision": False, "ZhPilotAccelResponseScale": 1.0})
 
+  def test_firmware_range_applies_to_whole_batch(self):
+    db = FirmwareParams(ZhPilotAccelResponseScale=1.0, ZhPilotTurnMaxLatAccel=1.8)
+    limits = {"ZhPilotAccelResponseScale": (1.0, 1.25), "ZhPilotTurnMaxLatAccel": (1.4, 2.0)}
+    with patch.object(db, "get_float_bounds", side_effect=limits.get, create=True):
+      self.assertEqual(remote.read_params(db)["ranges"]["turnMaxLatAccel"], (1.4, 2.0))
+      with self.assertRaises(ValueError):
+        remote.set_params(db, {"accelResponse": 1.2, "turnMaxLatAccel": 2.05})
+      self.assertEqual(db.writes, [])
+      self.assertEqual(remote.set_params(db, {"turnMaxLatAccel": 2.0})["values"]["turnMaxLatAccel"], 2.0)
+
   def test_vehicle_capability_and_park_confirmation(self):
     db = FirmwareParams(SmartCruiseControlVision=False)
     with patch.object(remote, "vision_available", return_value=False), self.assertRaises(ValueError):

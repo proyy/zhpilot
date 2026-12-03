@@ -44,14 +44,17 @@ def vision_available(params):
 def read_params(params):
   keys = {key.decode() if isinstance(key, bytes) else key for key in params.all_keys()}
   values = {}
-  for name, (key, _, _) in PARAMS.items():
+  ranges = {}
+  get_bounds = getattr(params, "get_float_bounds", None)
+  for name, (key, lower, upper) in PARAMS.items():
     if key in keys:
       value = params.get(key, return_default=True)
       if value is not None:
         values[name] = value
+        ranges[name] = (get_bounds(key) if get_bounds else None) or (lower, upper)
   if VISION in keys:
     values["smartCruiseVision"] = params.get_bool(VISION)
-  return {"values": values, "visionAvailable": VISION in keys and vision_available(params)}
+  return {"values": values, "ranges": ranges, "visionAvailable": VISION in keys and vision_available(params)}
 
 
 def set_params(params, requested):
@@ -67,8 +70,9 @@ def set_params(params, requested):
         raise ValueError("当前车型配置未启用视觉弯道控制所需的纵向控制或巡航按键管理")
       writes[name] = (VISION, value)
     else:
-      key, lower, upper = PARAMS[name]
-      if type(value) not in (float, int) or not math.isfinite(value) or not lower <= value <= upper:
+      key = PARAMS[name][0]
+      lower, upper = current["ranges"][name]
+      if type(value) not in (float, int) or not lower <= value <= upper:
         raise ValueError(f"{name} 超出允许范围 {lower}–{upper}")
       writes[name] = (key, float(value))
   touched = []
