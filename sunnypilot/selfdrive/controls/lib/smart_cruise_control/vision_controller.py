@@ -87,23 +87,20 @@ class SmartCruiseControlVision:
   def _update_calculations(self, sm: messaging.SubMaster) -> None:
     if not self.long_enabled:
       return
-    else:
-      rate_plan = np.array(np.abs(sm['modelV2'].orientationRate.z))
-      vel_plan = np.array(sm['modelV2'].velocity.x)
 
-      self.current_lat_acc = self.v_ego ** 2 * abs(sm['controlsState'].curvature)
+    model = sm['modelV2']
+    rates, speeds = np.asarray(model.orientationRate.z), np.asarray(model.velocity.x)
+    self.current_lat_acc = self.v_ego ** 2 * abs(sm['controlsState'].curvature)
+    if rates.size == 0 or rates.size != speeds.size or not (np.isfinite(rates).all() and np.isfinite(speeds).all()):
+      self.max_pred_lat_acc = 0.
+      self.v_target = V_CRUISE_UNSET
+      self.state = VisionState.disabled
+      return
 
-      # get the maximum lat accel from the model
-      predicted_lat_accels = rate_plan * vel_plan
-      self.max_pred_lat_acc = np.percentile(predicted_lat_accels, 97)
-
-      # get the maximum curve based on the current velocity
-      v_ego = max(self.v_ego, 0.1)  # ensure a value greater than 0 for calculations
-      max_curve = self.max_pred_lat_acc / (v_ego**2)
-
-      # Get the target velocity for the maximum curve
-      max_lat_accel = self.control_params["turnMaxLatAccel"] if self.is_gwm else _A_LAT_REG_MAX
-      self.v_target = (max_lat_accel / max_curve) ** 0.5
+    self.max_pred_lat_acc = np.percentile(np.abs(rates) * speeds, 97)
+    max_curve = self.max_pred_lat_acc / max(self.v_ego, 0.1) ** 2
+    max_lat_accel = self.control_params["turnMaxLatAccel"] if self.is_gwm else _A_LAT_REG_MAX
+    self.v_target = (max_lat_accel / max_curve) ** 0.5 if max_curve > 0. else V_CRUISE_UNSET
 
   def _update_state_machine(self) -> tuple[bool, bool]:
     # ENABLED, ENTERING, TURNING, LEAVING, OVERRIDING

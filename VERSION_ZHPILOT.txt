@@ -1,8 +1,8 @@
-zhpilot-gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1
+zhpilot-gwm-v3.2.8-c3x-reviewfix1
 适配车型为长城坦克 500 和 2023–2024 款哈弗猛龙，面向 C3X 前视和广角配置，使用独立 zhpilot 参数目录与项目内 Python 环境。
 
 基于 V3.2.7 C3X 候选。GWM 通过 CAN 指纹识别，启动时跳过无用 VIN/ECU 查询；C3X Panda 固件拒绝 OBD CAN2 引脚复用请求，避免在 GWM 安全模式选择前触发 CAN2 中断风暴。GWM 纵向目标、跟车、停车、起步和横向轨迹仍由 OP 规划并决定，车辆执行器执行请求。
 本版修复 alpha_long 未真正启用 OP 纵向及安全标志的问题；AP 启用改为只接受一次干净的 0xA1 按下/释放；Panda 新增 0xA1 的 bus 0、8 字节、100 Hz RxCheck；踏板第二 CRC 块、OEM ACC 保持帧完整性、GWM cancel 刷屏和油门误释放横向等问题已修正。
 Panda 保留 controls_allowed、报文 CRC/计数器校验、方向/油门/制动限幅、驾驶员接管、CAN 超时回退和故障阻断；未降低 interruptRateCan2 阈值，也未绕过故障保护。
 保留 V3.2.7 的 UI、默认启动入口、升级器和 Panda 自动构建/刷写启动方式。Panda H7 固件由随包 SCons 源码构建，pandad 按签名自动刷入。
-这是离线候选包。车辆层测试与 Python 编译检查通过；安全层测试已更新，但本机缺少 C 编译器，未能执行。尚未在 C3X 台架或实车验证，不能据此保证车辆执行器已正常响应；CAN2 健康验收和受控场地执行器验证通过前不得道路测试。
+reviewfix1 保留更强的跟车制动目标，加速和制动响应倍率在规划限幅前生效。视觉弯道控制遇到缺失或无效轨迹时回到巡航。手机与规划器共用五个持久参数，首次启动逐项迁移旧版标定。C3X H7 构建跟踪签名输入，并记录源码提交。此修订在离线环境验证，实车执行效果待验证。

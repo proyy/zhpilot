@@ -26,12 +26,6 @@ fi
 # 强制固定为 12.4（忽略外部环境变量），与设备 /VERSION 一致，从而不触发 AGNOS 更新。
 export AGNOS_VERSION="12.4"
 
-# GWM on C3X is identified from its vehicle CAN fingerprint. The platform has
-# no firmware-query requests, and the generic VIN/ECU probe remuxes Panda CAN2
-# through the OBD pins. The 2026-12-02 capture shows that this path can trigger
-# interruptRateCan2 before the GWM safety model is selected.
-export SKIP_FW_QUERY="1"
-
 # These GWM devices use the road and wide-road cameras.
 # camerad reads this flag when constructing the native stream configuration.
 export DISABLE_DRIVER=1

@@ -7,6 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 import json
 
 from openpilot.common.swaglog import cloudlog
+from openpilot.common.zhpilot_app_params import migrate_legacy_control_params
 from openpilot.sunnypilot.selfdrive.car.sync_sunnylink_params import CAR_LIST_JSON_OUT
 
 ONROAD_BRIGHTNESS_MIGRATION_VERSION: str = "1.0"
@@ -80,3 +81,4 @@ def run_migration(_params):
       cloudlog.exception(f"Error migrating OnroadScreenOffTimer: {e}")
 
   _migrate_car_platform_bundle(_params)
+  migrate_legacy_control_params(_params)

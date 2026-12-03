@@ -6,7 +6,6 @@ from cereal import car, log
 import cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
-from openpilot.common.zhpilot_app_params import get_control_params
 from openpilot.common.realtime import config_realtime_process, DT_CTRL, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE
@@ -133,15 +132,7 @@ class Controls(ControlsExt):
 
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, self.CP_SP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
-    accel_target = long_plan.aTarget
-    if self.CP.brand == 'gwm' and self.CP.openpilotLongitudinalControl:
-      response = get_control_params()
-      if accel_target > 0.0:
-        accel_target *= response['accelResponse']
-      elif accel_target < 0.0:
-        accel_target *= response['brakeResponse']
-      accel_target = min(max(accel_target, pid_accel_limits[0]), pid_accel_limits[1])
-    actuators.accel = float(self.LoC.update(CC.longActive, CS, accel_target, long_plan.shouldStop, pid_accel_limits))
+    actuators.accel = float(self.LoC.update(CC.longActive, CS, long_plan.aTarget, long_plan.shouldStop, pid_accel_limits))
 
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage

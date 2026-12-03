@@ -129,6 +129,10 @@ std::optional<std::string> Params::getKeyDefaultValue(const std::string &key) {
   return keys[key].default_value;
 }
 
+std::optional<std::pair<double, double>> Params::getFloatBounds(const std::string &key) const {
+  return keys.at(key).float_bounds;
+}
+
 int Params::put(const char* key, const char* value, size_t value_size) {
   // Information about safely and atomically writing a file: https://lwn.net/Articles/457667/
   // 1) Create temp file

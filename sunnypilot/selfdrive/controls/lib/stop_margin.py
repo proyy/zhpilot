@@ -15,6 +15,9 @@
 
 开关：/data/params/stop_margin_sp/Meters  提前量（米），0 = 关；文件不存在时用缺省 2.0
 """
+import math
+
+
 PARAM_FILE = '/data/params/stop_margin_sp/Meters'
 DEFAULT_MARGIN = 2.0
 MAX_MARGIN = 4.0
@@ -33,7 +36,7 @@ CONFIRM_T = 0.3         # 模型连续这么久都计划停车才生效
 def planned_stop(vx, px):
   """模型计划的停车位置（米）。轨迹末端没停住返回 None。"""
   n = min(len(vx), len(px))
-  if n < 2 or vx[n - 1] >= V_STOP:
+  if n < 2 or not math.isfinite(vx[n - 1]) or vx[n - 1] >= V_STOP:
     return None
   i = n - 1
   while i > 0 and vx[i - 1] < V_STOP:
@@ -47,7 +50,8 @@ def planned_stop(vx, px):
 def read_margin(path=PARAM_FILE):
   try:
     with open(path) as f:
-      return min(max(float(f.read().strip()), 0.), MAX_MARGIN)
+      value = float(f.read().strip())
+      return min(max(value, 0.), MAX_MARGIN) if math.isfinite(value) else DEFAULT_MARGIN
   except (OSError, ValueError):
     return DEFAULT_MARGIN
 
@@ -72,9 +76,13 @@ class StopMargin:
       self.margin = read_margin(self.param_file)
     self.active = False
     self.a_req = None
-    self.d_stop = d = planned_stop(model_vx, model_px) if long_active and blended and self.margin > 0. else None
+    if not long_active or not blended or self.margin <= 0.:
+      self.d_stop = None
+      self._confirm = self.extra = 0.
+      return a_target
+    self.d_stop = d = planned_stop(model_vx, model_px)
     want = 0.
-    if (d is None or d > D_MAX or v_ego > V_MAX or v_ego < V_STOP or
+    if (d is None or not (0. <= d <= D_MAX) or not (V_STOP <= v_ego <= V_MAX) or
         (lead_status and lead_d is not None and lead_d < d + LEAD_GAP)):
       self._confirm = 0.
     else:
@@ -86,7 +94,7 @@ class StopMargin:
     # 多减量慢加慢放（不在原逻辑上叠出急刹，也不突然松开）
     step = JERK * self.dt
     self.extra = min(max(want, self.extra - step), self.extra + step)
-    if self.extra < -1e-3:
-      self.active = True
-      return max(a_target + self.extra, A_MIN) if a_target + self.extra < a_target else a_target
-    return a_target
+    # A_MIN bounds only this correction. Always preserve stronger MPC/model braking.
+    adjusted = min(a_target, max(a_target + self.extra, A_MIN))
+    self.active = adjusted < a_target - 1e-3
+    return adjusted

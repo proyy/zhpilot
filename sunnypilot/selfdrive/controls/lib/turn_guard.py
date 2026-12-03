@@ -14,10 +14,8 @@
 开关：/data/params/turn_guard_sp/Enabled  1 开，其他或文件不存在 = 关（缺省关）；巡航页“转弯限速保护”
 """
 import math
-try:
-  from openpilot.common.realtime import DT_MDL
-except ImportError:  # 单独跑测试时
-  DT_MDL = 0.05
+from openpilot.common.realtime import DT_MDL
+from openpilot.selfdrive.modeld.constants import ModelConstants
 
 PARAM_FILE = '/data/params/turn_guard_sp/Enabled'
 ANGLE_ON = 30.0       # 度（方向盘）
@@ -76,23 +74,21 @@ class TurnGuard:
 
   def planned_angle(self, model, v_ego):
     """模型未来 PLAN_T 秒内最急的转弯，换算成方向盘转角（度，取绝对值）"""
-    try:
-      t = list(model.orientationRate.t) if len(model.orientationRate.t) else None
-      yr = list(model.orientationRate.z); vx = list(model.velocity.x)
-      n = min(len(yr), len(vx))
-      T = t if t else [10.0 * (i / 32) ** 2 for i in range(33)]
-      k = 0.0
-      for i in range(n):
-        if T[i] > PLAN_T: break
-        k = max(k, abs(yr[i]) / max(vx[i], 2.0))
-      return self._curv_to_angle(k), k
-    except Exception:
+    if model is None:
       return 0.0, 0.0
+    times = model.orientationRate.t if len(model.orientationRate.t) else ModelConstants.T_IDXS
+    k = 0.0
+    for t, yaw_rate, speed in zip(times, model.orientationRate.z, model.velocity.x, strict=False):
+      if t > PLAN_T:
+        break
+      if math.isfinite(t) and math.isfinite(yaw_rate) and math.isfinite(speed):
+        k = max(k, abs(yaw_rate) / max(speed, 2.0))
+    return self._curv_to_angle(k), k
 
   def update(self, v_ego, a_target, steer_deg, lead, model, long_active, gas_pressed):
     self._read_param()
     if not self.enabled or not long_active or gas_pressed:
-      self._reset_soft(a_target)
+      self._reset_soft()
       return a_target
     # 前车跟踪 / 丢失
     ls = bool(lead is not None and lead.status)
@@ -149,8 +145,12 @@ class TurnGuard:
     self.active = out < a_target - 1e-3
     return out
 
-  def _reset_soft(self, a_target):
+  def _reset_soft(self):
     self.cap = None
     self.active = False
     self.turn = False
     self.hist = []
+    self.off_t = self.lead_t = 0.
+    self.lead_d = None
+    self.loss_t = 99.
+    self.reason = ''

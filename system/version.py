@@ -191,7 +191,12 @@ def get_build_metadata(path: str = BASEDIR) -> BuildMetadata:
 
   if build_metadata_path.exists():
     build_metadata = json.loads(build_metadata_path.read_text())
-    return build_metadata_from_dict(build_metadata)
+    metadata = build_metadata_from_dict(build_metadata)
+    if metadata.openpilot.git_commit.startswith("local-") and (build_metadata_path.parent / ".git").exists():
+      metadata.openpilot.git_commit = get_commit(path) or metadata.openpilot.git_commit
+      metadata.openpilot.git_commit_date = get_commit_date(path) or metadata.openpilot.git_commit_date
+      metadata.openpilot.is_dirty = is_dirty(path)
+    return metadata
 
   git_folder = pathlib.Path(path) / ".git"
 

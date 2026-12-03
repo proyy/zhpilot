@@ -1,7 +1,10 @@
 import os
 import hashlib
+import json
 import opendbc
+import re
 import subprocess
+from pathlib import Path
 
 PREFIX = "arm-none-eabi-"
 BUILDER = "DEV"
@@ -25,11 +28,20 @@ def objcopy(source, target, env, for_signature):
     return '$OBJCOPY -O binary %s %s' % (source[0], target[0])
 
 def get_version(builder, build_type):
-  try:
-    git = subprocess.check_output(["git", "rev-parse", "--short=8", "HEAD"], encoding='utf8').strip()
-  except subprocess.CalledProcessError:
-    git = "unknown"
-  return f"{builder}-{git}-{build_type}"
+  panda_dir = Path(Dir(".").srcnode().abspath)
+  root = panda_dir.parent
+  commit = ""
+  if (panda_dir / ".git").exists() or (root / ".git").exists():
+    try:
+      commit = subprocess.check_output(["git", "-C", str(panda_dir), "rev-parse", "HEAD"],
+                                       text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+      pass
+  metadata = root / "build.json"
+  if not commit and metadata.is_file():
+    commit = json.loads(metadata.read_text()).get("openpilot", {}).get("git_commit", "")
+  revision = commit[:8] if re.fullmatch(r"[0-9a-f]{40}", commit) else "unknown"
+  return f"{builder}-{revision}-{build_type}"
 
 def get_key_header(name):
   from Crypto.PublicKey import RSA
@@ -118,8 +130,9 @@ def build_project(project_name, project, main, extra_flags):
     main
   ], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
   main_bin = env.Objcopy(f"{project_dir}/main.bin", main_elf)
-  sign_py = File(f"./board/crypto/sign.py").srcnode().relpath
-  env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {sign_py} $SOURCE $TARGET {cert_fn}")
+  signer = File("./board/crypto/sign.py").srcnode()
+  signed = env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {signer.relpath} $SOURCE $TARGET {cert_fn}")
+  env.Depends(signed, [signer, File(cert_fn) if os.path.isabs(cert_fn) else File("#/" + cert_fn)])
 
 
 
@@ -144,7 +157,7 @@ with open("board/obj/gitversion.h", "w") as f:
   f.write(f'const uint8_t gitversion[{len(version)+1}] = "{version}";\n')
 
 with open("board/obj/version", "w") as f:
-  f.write(f'{get_version(BUILDER, BUILD_TYPE)}')
+  f.write(version)
 
 certs = [get_key_header(n) for n in ["debug", "release"]]
 with open("board/obj/cert.h", "w") as f:
@@ -161,7 +174,8 @@ common_flags += [f"-DHEALTH_PACKET_VERSION=0x{hh:08X}U", f"-DCAN_PACKET_VERSION_
                  f"-DJUNGLE_HEALTH_PACKET_VERSION=0x{jh:08X}U"]
 
 # panda fw
-build_project("panda_h7", base_project_h7, "./board/main.c", ["-DZHPILOT_C3X_GWM"])
+gwm_flags = ["-DZHPILOT_C3X_GWM"] if os.getenv("ZHPILOT_C3X_GWM") == "1" else []
+build_project("panda_h7", base_project_h7, "./board/main.c", gwm_flags)
 
 # panda jungle fw
 flags = [

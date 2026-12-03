@@ -124,6 +124,17 @@ class TestSmartCruiseControlVision:
     assert self.scc_v.output_v_target == V_CRUISE_UNSET
     assert self.scc_v.output_a_target == 0.
 
+  @pytest.mark.parametrize(("rates", "speeds"), [([], []), ([0.2, 0.1], [20.]), ([float("nan")], [20.]), ([0.], [20.])])
+  def test_missing_or_straight_prediction_has_no_turn_speed_target(self, rates, speeds):
+    model = self.sm["modelV2"]
+    model.orientationRate.z, model.velocity.x = rates, speeds
+    self.scc_v.state = VisionState.entering
+    self.sm['controlsState'].curvature = 0.
+    self.scc_v.update(self.sm, True, False, 20., 0., 25.)
+    assert not self.scc_v.is_active
+    assert self.scc_v.output_v_target == V_CRUISE_UNSET
+    assert self.scc_v.max_pred_lat_acc == 0.
+
   def test_system_disabled(self):
     self.params.put_bool("SmartCruiseControlVision", False, block=True)
     self.scc_v.enabled = self.params.get_bool("SmartCruiseControlVision")
