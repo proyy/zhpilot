@@ -77,12 +77,17 @@ class TurnGuard:
     if model is None:
       return 0.0, 0.0
     times = model.orientationRate.t if len(model.orientationRate.t) else ModelConstants.T_IDXS
+    yaw, speed = model.orientationRate.z, model.velocity.x
+    n = len(yaw)
+    if (n < 2 or len(speed) != n or len(times) < n or
+        not all(math.isfinite(v) for v in (*yaw, *speed, *times)) or
+        any(times[i] <= times[i - 1] for i in range(1, n))):
+      return 0.0, 0.0
     k = 0.0
-    for t, yaw_rate, speed in zip(times, model.orientationRate.z, model.velocity.x, strict=False):
+    for t, yaw_rate, velocity in zip(times, yaw, speed, strict=False):
       if t > PLAN_T:
         break
-      if math.isfinite(t) and math.isfinite(yaw_rate) and math.isfinite(speed):
-        k = max(k, abs(yaw_rate) / max(speed, 2.0))
+      k = max(k, abs(yaw_rate) / max(velocity, 2.0))
     return self._curv_to_angle(k), k
 
   def update(self, v_ego, a_target, steer_deg, lead, model, long_active, gas_pressed):

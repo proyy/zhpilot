@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from openpilot.common.params import Params, ParamKeyFlag
-from openpilot.common.zhpilot_app_params import CONTROL_KEYS, migrate_legacy_control_params
+from openpilot.common.zhpilot_app_params import CONTROL_KEYS, migrate_legacy_control_params, read_control_values
+from openpilot.common.zhpilot_tuning import read_values, write_control_values
 
 
 def test_legacy_migration_is_independent_and_repeatable(tmp_path):
@@ -37,3 +38,16 @@ def test_vehicle_float_bounds(tmp_path):
   Path(params.get_param_path(key)).write_text("nan")
   assert params.get(key) is None
   assert params.get(key, return_default=True) == upper
+
+
+def test_329_tuning_and_installed_companion_share_settings(tmp_path):
+  params = Params(str(tmp_path / "params"))
+  write_control_values(params, {"accelResponse": 1.2, "followStopDistanceMeters": 5.5, "laneCenterAssist": False})
+  assert params.get(CONTROL_KEYS["accelResponse"]) == 1.2
+  params.put(CONTROL_KEYS["accelResponse"], 1.1, block=True)
+  write_control_values(params, {"turnEntryDecel": 0.8})
+  for values in (read_control_values(params), read_values(params)):
+    assert values["accelResponse"] == 1.1
+    assert values["turnEntryDecel"] == 0.8
+    assert values["followStopDistanceMeters"] == 5.5
+    assert values["laneCenterAssist"] is False

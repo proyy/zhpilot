@@ -170,6 +170,12 @@ class DeveloperUiRenderer(Widget):
     total_element_width = sum(element_widths)
     num_gaps = len(elements) + 1
     available_width = rect.width
+    # Chinese labels and units occupy more width than the original abbreviations.
+    while total_element_width > available_width - num_gaps * 8 and font_size > 18:
+      font_size -= 1
+      for element in elements:
+        element.measure(self._font_bold, font_size)
+      total_element_width = sum(element.total_width for element in elements)
     gap_width = (available_width - total_element_width) / num_gaps
 
     center_y = y + bar_height // 2
@@ -177,11 +183,10 @@ class DeveloperUiRenderer(Widget):
 
     for i, element in enumerate(elements):
       element_center_x = int(current_x + element_widths[i] / 2)
-      self._draw_bottom_dev_ui_element(element_center_x, center_y, element)
+      self._draw_bottom_dev_ui_element(element_center_x, center_y, element, font_size)
       current_x += element_widths[i] + gap_width
 
-  def _draw_bottom_dev_ui_element(self, center_x: int, y: int, element: UiElement) -> None:
-    font_size = 38
+  def _draw_bottom_dev_ui_element(self, center_x: int, y: int, element: UiElement, font_size: int = 38) -> None:
     start_x = center_x - element.total_width / 2
 
     rl.draw_text_ex(self._font_bold, element.label_text, rl.Vector2(start_x, y - font_size // 2), font_size, 0, rl.WHITE)

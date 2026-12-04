@@ -103,6 +103,11 @@ def generate_controlsState():
   return controls_state
 
 
+class ModelMessages(dict):
+  def all_checks(self, service_list):
+    return all(service in self for service in service_list)
+
+
 class TestSmartCruiseControlVision:
 
   def setup_method(self):
@@ -113,7 +118,7 @@ class TestSmartCruiseControlVision:
     mdl = generate_modelV2()
     cs = generate_carState()
     controls_state = generate_controlsState()
-    self.sm = {'modelV2': mdl.modelV2, 'carState': cs.carState, 'controlsState': controls_state.controlsState}
+    self.sm = ModelMessages(modelV2=mdl.modelV2, carState=cs.carState, controlsState=controls_state.controlsState)
 
   def reset_params(self):
     self.params.put_bool("SmartCruiseControlVision", True, block=True)

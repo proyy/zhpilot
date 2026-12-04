@@ -1,11 +1,11 @@
 {
-  "channel": "gwm-v3.2.8-c3x-reviewfix2",
+  "channel": "gwm-v3.2.9-c3x-offline-candidate2",
   "openpilot": {
-    "version": "2026.002.005-gwm-v3.2.8-c3x-reviewfix2",
-    "release_notes": "GWM v3.2.8 reviewfix2 preserves stronger braking and planner limits. Driver accelerator override ends longitudinal transmission and physical cancel ends both axes. Phone and planner share five persistent parameters. The C3X Panda build tracks signing inputs and records the source revision.",
-    "git_commit": "local-v3.2.8-c3x-reviewfix2",
+    "version": "2026.002.005-gwm-v3.2.9-c3x-offline-candidate2",
+    "release_notes": "V3.2.9 离线候选2：转向控制参数优化，保留原车ACC状态与OP主机独立控制。记录EPS故障、原车ACC退出和控制参数。未进行实车道路验证。",
+    "git_commit": "local-v3.2.9-c3x-offline-candidate2",
     "git_origin": "local/zhpilot-c3x",
-    "git_commit_date": "2026-12-03",
+    "git_commit_date": "2026-12-04",
     "build_style": "C3X source update; Panda H7 is built on device from the included Panda SCons source"
   }
 }

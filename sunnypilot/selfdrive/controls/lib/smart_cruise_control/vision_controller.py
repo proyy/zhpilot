@@ -11,6 +11,7 @@ from cereal import custom
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.zhpilot_app_params import get_control_params
+from openpilot.common.zhpilot_driving import curve_speed_envelope
 from openpilot.selfdrive.car.cruise import V_CRUISE_UNSET
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control import MIN_V
@@ -74,6 +75,8 @@ class SmartCruiseControlVision:
 
   def get_v_target_from_control(self) -> float:
     if self.is_active:
+      if self.is_gwm:
+        return max(0., min(self.v_target, self.v_cruise_setpoint))
       return max(self.v_target, MIN_V) + self.a_target * _NO_OVERSHOOT_TIME_HORIZON
 
     return V_CRUISE_UNSET
@@ -82,25 +85,51 @@ class SmartCruiseControlVision:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
       self.enabled = self.params.get_bool("SmartCruiseControlVision")
       if self.is_gwm:
-        self.control_params = get_control_params()
+        self.control_params = get_control_params('vision')
 
-  def _update_calculations(self, sm: messaging.SubMaster) -> None:
+  def _update_calculations(self, sm: messaging.SubMaster) -> bool:
     if not self.long_enabled:
-      return
+      return False
+    else:
+      if not sm.all_checks(['modelV2', 'controlsState']):
+        return False
+      rate_plan = np.array(np.abs(sm['modelV2'].orientationRate.z))
+      vel_plan = np.array(sm['modelV2'].velocity.x)
 
-    model = sm['modelV2']
-    rates, speeds = np.asarray(model.orientationRate.z), np.asarray(model.velocity.x)
-    self.current_lat_acc = self.v_ego ** 2 * abs(sm['controlsState'].curvature)
-    if rates.size == 0 or rates.size != speeds.size or not (np.isfinite(rates).all() and np.isfinite(speeds).all()):
-      self.max_pred_lat_acc = 0.
-      self.v_target = V_CRUISE_UNSET
-      self.state = VisionState.disabled
-      return
+      if (rate_plan.ndim != 1 or vel_plan.ndim != 1 or len(rate_plan) < 2 or
+          len(rate_plan) != len(vel_plan) or not np.all(np.isfinite(rate_plan)) or
+          not np.all(np.isfinite(vel_plan)) or np.any(vel_plan < 0) or
+          not np.isfinite(sm['controlsState'].curvature) or not np.isfinite(self.v_ego)):
+        return False
 
-    self.max_pred_lat_acc = np.percentile(np.abs(rates) * speeds, 97)
-    max_curve = self.max_pred_lat_acc / max(self.v_ego, 0.1) ** 2
-    max_lat_accel = self.control_params["turnMaxLatAccel"] if self.is_gwm else _A_LAT_REG_MAX
-    self.v_target = (max_lat_accel / max_curve) ** 0.5 if max_curve > 0. else V_CRUISE_UNSET
+      self.current_lat_acc = self.v_ego ** 2 * abs(sm['controlsState'].curvature)
+      if self.is_gwm:
+        envelope = curve_speed_envelope(self.v_ego, vel_plan, rate_plan, sm['modelV2'].position.x,
+          self.control_params['turnMaxLatAccel'], self.control_params['turnEntryDecel'])
+        if envelope is None:
+          return False
+        speed, predicted = envelope
+        actual_curvature=abs(sm['controlsState'].curvature)
+        current_curve_speed=(self.control_params['turnMaxLatAccel']/actual_curvature)**.5 if actual_curvature>1e-6 else V_CRUISE_UNSET
+        self.v_target = min(speed, current_curve_speed, V_CRUISE_UNSET)
+        self.max_pred_lat_acc = max(predicted, self.current_lat_acc)
+        return True
+
+      # get the maximum lat accel from the model
+      with np.errstate(over='ignore', invalid='ignore'):
+        predicted_lat_accels = rate_plan * vel_plan
+      if not np.all(np.isfinite(predicted_lat_accels)):
+        return False
+      self.max_pred_lat_acc = np.percentile(predicted_lat_accels, 97)
+
+      # get the maximum curve based on the current velocity
+      v_ego = max(self.v_ego, 0.1)  # ensure a value greater than 0 for calculations
+      max_curve = self.max_pred_lat_acc / (v_ego**2)
+
+      # Get the target velocity for the maximum curve
+      max_lat_accel = self.control_params["turnMaxLatAccel"] if self.is_gwm else _A_LAT_REG_MAX
+      self.v_target = min(float((max_lat_accel / max_curve) ** 0.5), V_CRUISE_UNSET) if max_curve > 1e-9 else V_CRUISE_UNSET
+      return True
 
   def _update_state_machine(self) -> tuple[bool, bool]:
     # ENABLED, ENTERING, TURNING, LEAVING, OVERRIDING
@@ -202,7 +231,12 @@ class SmartCruiseControlVision:
     self.v_cruise_setpoint = v_cruise_setpoint
 
     self._update_params()
-    self._update_calculations(sm)
+    valid_prediction = self._update_calculations(sm)
+    if self.long_enabled and not valid_prediction:
+      # Do not retain an old curve target or let invalid model arrays stop plannerd.
+      self.long_enabled = False
+      self.current_lat_acc = self.max_pred_lat_acc = 0.
+      self.v_target = V_CRUISE_UNSET
 
     self.is_enabled, self.is_active = self._update_state_machine()
     self.a_target = self._update_solution()

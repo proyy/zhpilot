@@ -26,6 +26,17 @@ class UiElement:
   unit_width: float = 0.0
   total_width: float = 0.0
 
+  def __post_init__(self):
+    self.label = {"REL DIST":"相对距离", "REL SPEED":"相对车速", "REAL STEER":"实际转角", "DESIRED STEER":"目标转角",
+                  "ACTUAL L.A.":"实际横向加速度", "DESIRED L.A.":"目标横向加速度", "ACC.":"加速度", "L.S.":"前车速度",
+                  "FRIC.":"摩擦补偿", "L.A.F.":"横向加速度因子", "E.T.":"转向扭矩", "B.D.":"航向", "ALT.":"海拔"}.get(self.label, self.label)
+    self.unit = {"m":"米", "km/h":"公里/小时", "mph":"英里/小时", "m/s^2":"米/秒²", "N·dm":"牛顿·分米"}.get(self.unit, self.unit)
+    for source, target in (("OFF", "无数据"), ("NE", "东北"), ("SE", "东南"), ("SW", "西南"), ("NW", "西北"),
+                           ("N", "北"), ("E", "东"), ("S", "南"), ("W", "西")):
+      if self.value == source or self.value.startswith(source + " |"):
+        self.value = target + self.value[len(source):]
+        break
+
   def measure(self, font, font_size: int):
     self.label_text = f"{self.label} "
     self.val_text = self.value

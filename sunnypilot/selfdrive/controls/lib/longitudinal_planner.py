@@ -49,7 +49,8 @@ class LongitudinalPlannerSP:
 
     return experimental_mode and self.dec.mode() == "blended"
 
-  def adjust_accel_target(self, sm: messaging.SubMaster, a_target: float, blended: bool) -> float:
+  def adjust_accel_target(self, sm: messaging.SubMaster, a_target: float, blended: bool, *,
+                          tuning=None, model_stop_assist=False) -> float:
     if not self.gwm_longitudinal:
       return a_target
 
@@ -57,8 +58,11 @@ class LongitudinalPlannerSP:
     model = sm['modelV2']
     lead = sm['radarState'].leadOne
     active = sm['carControl'].longActive
-    response = get_control_params()
-    a_target *= response['brakeResponse'] if a_target < 0 else response['accelResponse']
+    response = get_control_params() if tuning is None else tuning
+    if a_target < 0:
+      a_target *= response['brakeResponse']
+    elif not (self.scc.vision.is_active or self.scc.map.is_active or model_stop_assist):
+      a_target *= response['accelResponse']
     a_target = self.stop_margin.update(cs.vEgo, model.velocity.x, model.position.x, a_target,
                                        blended=blended, long_active=active, lead_status=lead.status, lead_d=lead.dRel)
     steer = cs.steeringAngleDeg - sm['liveParameters'].angleOffsetDeg

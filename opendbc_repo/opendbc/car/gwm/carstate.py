@@ -33,6 +33,12 @@ class CarState(CarStateBase):
     self.gap_down_prev = 0
     self.ap_enable_armed = False
     self.ap_enable_release = False
+    self.acc_stock_timestamp = 0
+    self.steer_stock_timestamp = 0
+    self.eps_stock_timestamp = 0
+    self.eps_stock_data = None
+    self.acc_state_stock_data = None
+    self.can_input_timestamp = 0
 
   def update(self, can_parsers) -> tuple[structs.CarState, structs.CarStateSP]:
     cp = can_parsers[Bus.pt]
@@ -89,8 +95,12 @@ class CarState(CarStateBase):
       50, lights["LEFT_TURN_SIGNAL"] == 1, lights["RIGHT_TURN_SIGNAL"] == 1)
     if self.CP.enableBsm:
       bsm = cp.vl["RADAR_BEHIND"]
-      ret.leftBlindspot = bool(int(bsm["BSM_LEFT"]) & 1)
-      ret.rightBlindspot = bool(int(bsm["BSM_RIGHT"]) & 2)
+      bsm_time = min(cp.ts_nanos["RADAR_BEHIND"]["BSM_LEFT"], cp.ts_nanos["RADAR_BEHIND"]["BSM_RIGHT"])
+      chassis_time = cp.ts_nanos["WHEEL_SPEEDS"]["FRONT_LEFT_WHEEL_SPEED"]
+      # Missing/stale optional BSM data must never be interpreted as clear.
+      bsm_stale = bsm_time == 0 or chassis_time - bsm_time > 500_000_000
+      ret.leftBlindspot = bsm_stale or bool(int(bsm["BSM_LEFT"]) & 1)
+      ret.rightBlindspot = bsm_stale or bool(int(bsm["BSM_RIGHT"]) & 2)
     doors = cp.vl["DOOR_DRIVER"]
     ret.doorOpen = any(doors[k] == 1 for k in ("DOOR_DRIVER_OPEN", "DOOR_FRONT_RIGHT_OPEN",
                                                "DOOR_REAR_LEFT_OPEN", "DOOR_REAR_RIGHT_OPEN"))
@@ -140,6 +150,12 @@ class CarState(CarStateBase):
     self.acc_stock_data = cp_cam.message_states[0x143].last_data
     self.steer_stock_data = cp_cam.message_states[0x12B].last_data
     self.stalk_stock_data = cp.message_states[0x0A1].last_data
+    self.acc_stock_timestamp = cp_cam.ts_nanos["ACC_CMD"]["COUNTER_BRAKE"]
+    self.steer_stock_timestamp = cp_cam.ts_nanos["STEER_CMD"]["COUNTER"]
+    self.eps_stock_timestamp = cp.ts_nanos["RX_STEER_RELATED"]["A_COUNTER"]
+    self.eps_stock_data = cp.message_states[0x147].last_data
+    self.acc_state_stock_data = cp_cam.message_states[0x2AB].last_data
+    self.can_input_timestamp = max(cp._last_update_nanos, cp_cam._last_update_nanos)
 
     return ret, ret_sp
 

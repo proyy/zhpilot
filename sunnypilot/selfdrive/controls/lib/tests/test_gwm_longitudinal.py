@@ -4,6 +4,7 @@ import pytest
 from cereal import messaging
 from opendbc.car import structs
 from opendbc.car.gwm.interface import CarInterface
+from opendbc.car.gwm.tests.test_gwm import fresh_inputs
 from opendbc.car.gwm.values import CAR
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl, LongCtrlState
@@ -45,6 +46,7 @@ def test_stop_margin_releases_without_reducing_tank_braking(monkeypatch):
   cc = structs.CarControl(enabled=True, longActive=True)
   cs_out = interface.CS
   interface.update([])
+  fresh_inputs(interface)
   cs_out.out.cruiseState.enabled = True
   brake_bytes = []
   for _ in range(12):

@@ -98,8 +98,8 @@ class SmartCruiseControlRenderer(Widget):
 
     if self.vision_enabled:
       alpha = self._vision_fade.alpha if self.vision_active else 1.0
-      self._draw_icon(rect.x + rect.width / 2, rect.height, x_offset, y_scc_v, "SCC-V", alpha)
+      self._draw_icon(rect.x + rect.width / 2, rect.height, x_offset, y_scc_v, "视觉弯道", alpha)
 
     if self.map_enabled:
       alpha = self._map_fade.alpha if self.map_active else 1.0
-      self._draw_icon(rect.x + rect.width / 2, rect.height, x_offset, y_scc_m, "SCC-M", alpha)
+      self._draw_icon(rect.x + rect.width / 2, rect.height, x_offset, y_scc_m, "地图弯道", alpha)

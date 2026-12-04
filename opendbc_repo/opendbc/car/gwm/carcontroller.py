@@ -3,6 +3,7 @@ from opendbc.can import CANPacker
 from opendbc.can.parser import get_raw_value
 from opendbc.car import Bus, structs
 from opendbc.car.gwm import gwmcan
+from opendbc.car.gwm.protocol import ProtocolRecorder, TemplateFreshness, raptor_neutral_torque
 from opendbc.car.gwm.values import CarControllerParams, CanBus, GwmSafetyFlags
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.lateral import apply_driver_steer_torque_limits
@@ -27,6 +28,12 @@ class CarController(CarControllerBase):
     self.accel_last = 0.0
     self.gas_last = 0.0
     self.brake_last = 0.0
+    self.protocol_recorder = ProtocolRecorder()
+    self.last_sent_acc = b''
+    self.last_sent_steer = b''
+    self.acc_template_guard = TemplateFreshness()
+    self.steer_template_guard = TemplateFreshness()
+    self.eps_template_guard = TemplateFreshness()
 
   def update(self, CC: structs.CarControl, CC_SP: structs.CarControlSP, CS, now_nanos: int):
     can_sends = []
@@ -34,18 +41,27 @@ class CarController(CarControllerBase):
     # stock camera frames to preserve LIVE_TAIL / pass-through bytes
     stock_acc = dict(getattr(CS, "acc_stock_values", {}))
     stock_steer = dict(getattr(CS, "steer_stock_values", {}))
-    stock_stalk = getattr(CS, "stalk_stock_values", {})
 
+    stock_stalk = getattr(CS, "stalk_stock_values", {})
     actuators = CC.actuators
     stock_holds_control = (stock_acc.get("BRAKE_OR_GAS_REQ"), stock_acc.get("LONG_STATE")) in self.params.STOCK_LONG_STATES
     # The AP stalk engages host control independently of factory ACC. Accelerator
-    # input overrides longitudinal control only. A physical cancel or brake releases both axes.
-    controls_available = not (CS.out.brakePressed or stock_stalk.get("AP_CANCEL_COMMAND", 0))
-    long_available = controls_available and not CS.out.gasPressed
+    # input overrides longitudinal control only; braking still releases both axes.
+    controls_available = CS.out.canValid and not (CS.out.brakePressed or stock_stalk.get("AP_CANCEL_COMMAND", 0))
     engaged = CC.enabled and controls_available
-    long_active = (self.CP.openpilotLongitudinalControl and CC.enabled and CC.longActive and
-                   long_available and (self.long_state_owner or not stock_holds_control))
-    lat_active = engaged and CC.latActive
+    acc_fresh = self.acc_template_guard.update(CS.acc_stock_data, CS.acc_stock_timestamp, CS.can_input_timestamp, now_nanos)
+    steer_fresh = self.steer_template_guard.update(CS.steer_stock_data, CS.steer_stock_timestamp, CS.can_input_timestamp, now_nanos)
+    eps_fresh = self.eps_template_guard.update(CS.eps_stock_data, CS.eps_stock_timestamp, CS.can_input_timestamp, now_nanos)
+    # V3.2.6 test mode: when Panda is configured for host state ownership, OP
+    # remains the longitudinal authority through OEM launch/hold state codes.
+    # Panda still validates the command, pedals, limits, and control permission.
+    long_active = (self.CP.openpilotLongitudinalControl and engaged and CC.longActive and
+                   not CS.out.gasPressed and not CS.out.steerFaultPermanent and acc_fresh and
+                   (self.long_state_owner or not stock_holds_control))
+    # card can see the new CAN fault before controlsd's next carControl update.
+    # Do not actuate an older latActive request through that race window.
+    lat_active = (engaged and CC.latActive and steer_fresh and eps_fresh and
+                  not CS.out.steerFaultPermanent and not CS.out.steerFaultTemporary)
     raptor_longitudinal = self.packer.dbc.name == gwmcan.RAPTOR_DBC_NAME
 
     # ---- longitudinal (ACC_CMD, 50 Hz) ----
@@ -53,15 +69,16 @@ class CarController(CarControllerBase):
       accel = float(actuators.accel) if long_active else 0.0
       accel = max(self.params.ACCEL_MIN, min(self.params.ACCEL_MAX, accel))
       stopping = actuators.longControlState == LongCtrlState.stopping
-      release_long = (self.long_was_active and long_available and
+      release_long = (self.long_was_active and controls_available and not CS.out.gasPressed and
                       not stock_holds_control and not raptor_longitudinal)
-      if long_active or release_long:
+      if acc_fresh and (long_active or release_long):
         if not self.long_was_active and "COUNTER_BRAKE" in stock_acc:
           self.long_counter = (int(stock_acc["COUNTER_BRAKE"]) + 1) % gwmcan.COUNTER_MOD
         command = gwmcan.create_longitudinal_command(
           self.packer, self.CAN, stock_acc, self.long_counter,
           accel, long_active, stopping and long_active, self.params, base=CS.acc_stock_data)
         can_sends.append(command)
+        self.last_sent_acc = command[1]
         signals = self.packer.dbc.addr_to_msg[command[0]].sigs
         gas, brake = signals["GAS_CMD"], signals["BRAKE_CMD"]
         self.gas_last = max(0.0, (get_raw_value(command[1], gas) * gas.factor + gas.offset) / 100)
@@ -78,14 +95,18 @@ class CarController(CarControllerBase):
         apply_torque = int(round(float(actuators.torque) * self.params.STEER_MAX))
         apply_torque = apply_driver_steer_torque_limits(
           apply_torque, self.apply_torque_last, CS.out.steeringTorque, self.params)
+        if raptor_longitudinal:
+          apply_torque = raptor_neutral_torque(apply_torque, self.apply_torque_last, self.params)
       else:
         apply_torque = 0
-      if lat_active or (self.steer_was_active and controls_available):
+      if steer_fresh and (lat_active or (self.steer_was_active and controls_available)):
         if not self.steer_was_active and "COUNTER" in stock_steer:
           self.steer_counter = (int(stock_steer["COUNTER"]) + 1) % gwmcan.COUNTER_MOD
-        can_sends.append(gwmcan.create_steer_command(
+        command = gwmcan.create_steer_command(
           self.packer, self.CAN, stock_steer, self.steer_counter,
-          apply_torque, lat_active, base=CS.steer_stock_data))
+          apply_torque, lat_active, base=CS.steer_stock_data)
+        can_sends.append(command)
+        self.last_sent_steer = command[1]
         self.steer_counter = (self.steer_counter + 1) % gwmcan.COUNTER_MOD
       self.steer_was_active = lat_active
       self.apply_torque_last = apply_torque
@@ -102,6 +123,19 @@ class CarController(CarControllerBase):
           self.packer, self.CAN, stock_stalk, counter,
           cancel=cancel, resume=resume, base=CS.stalk_stock_data))
 
+    self.protocol_recorder.update(dict(
+      mono_ns=now_nanos, host_enabled=bool(CC.enabled), factory_acc=bool(CS.out.cruiseState.enabled),
+      eps_fault=bool(CS.out.steerFaultPermanent), eps_temporary=bool(CS.out.steerFaultTemporary),
+      lat_requested=bool(CC.latActive), long_requested=bool(CC.longActive),
+      lat_output_active=bool(lat_active), long_output_active=bool(long_active),
+      input_inhibited=not controls_available or not acc_fresh or not steer_fresh or not eps_fresh,
+      can_valid=bool(CS.out.canValid), brake=bool(CS.out.brakePressed), gas=bool(CS.out.gasPressed),
+      speed=float(CS.out.vEgo), driver_torque=float(CS.out.steeringTorque), torque=self.apply_torque_last,
+      acc_timestamp=CS.acc_stock_timestamp, steer_timestamp=CS.steer_stock_timestamp,
+      eps_timestamp=CS.eps_stock_timestamp, can_input_timestamp=CS.can_input_timestamp,
+      eps=(CS.eps_stock_data or b'').hex(), factory_acc_frame=(CS.acc_state_stock_data or b'').hex(),
+      camera_acc=(CS.acc_stock_data or b'').hex(), camera_steer=(CS.steer_stock_data or b'').hex(),
+      last_tx_acc=self.last_sent_acc.hex(), last_tx_steer=self.last_sent_steer.hex()))
     self.frame += 1
 
     new_actuators = structs.CarControl.Actuators()

@@ -5,7 +5,7 @@ from cereal import messaging, log
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.hardware import TICI
 from openpilot.system.ui.lib.application import gui_app, FontWeight
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.multilang import tr, tr_dynamic
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import Label
@@ -44,6 +44,10 @@ class Alert:
   text2: str = ""
   size: int = 0
   status: int = 0
+
+  def __post_init__(self):
+    self.text1 = tr_dynamic(self.text1)
+    self.text2 = tr_dynamic(self.text2)
 
 
 # Pre-defined alert instances

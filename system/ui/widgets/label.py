@@ -11,6 +11,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.utils import GuiStyleContext
 from openpilot.system.ui.lib.emoji import find_emoji, emoji_tex
 from openpilot.system.ui.lib.wrap_text import wrap_text
+from openpilot.system.ui.lib.multilang import tr
 
 ICON_PADDING = 15
 
@@ -18,8 +19,8 @@ ICON_PADDING = 15
 # TODO: make this common
 def _resolve_value(value, default=""):
   if callable(value):
-    return value()
-  return value if value is not None else default
+    return tr(value())
+  return tr(value if value is not None else default)
 
 
 class ScrollState(IntEnum):
@@ -38,6 +39,7 @@ def gui_label(
   alignment_vertical: int = rl.GuiTextAlignmentVertical.TEXT_ALIGN_MIDDLE,
   elide_right: bool = True
 ):
+  text = tr(text)
   font = gui_app.font(font_weight)
   text_size = measure_text_cached(font, text, font_size)
   display_text = text

@@ -22,9 +22,9 @@ if [ -S /var/tmp/weston/wayland-0 ]; then
   export WAYLAND_DISPLAY="wayland-0"
 fi
 
-# zhpilot: GWM Tank 500 设备锁定 AGNOS 12.4，禁止升级设备系统。
-# 强制固定为 12.4（忽略外部环境变量），与设备 /VERSION 一致，从而不触发 AGNOS 更新。
-export AGNOS_VERSION="12.4"
+# zhpilot: GWM Tank 500 设备锁定 AGNOS 20.1，禁止升级设备系统。
+# 强制固定为 20.1（忽略外部环境变量），与设备 /VERSION 一致，从而不触发 AGNOS 更新。
+export AGNOS_VERSION="20.1"
 
 # These GWM devices use the road and wide-road cameras.
 # camerad reads this flag when constructing the native stream configuration.

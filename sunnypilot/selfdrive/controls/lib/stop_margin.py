@@ -36,7 +36,8 @@ CONFIRM_T = 0.3         # 模型连续这么久都计划停车才生效
 def planned_stop(vx, px):
   """模型计划的停车位置（米）。轨迹末端没停住返回 None。"""
   n = min(len(vx), len(px))
-  if n < 2 or not math.isfinite(vx[n - 1]) or vx[n - 1] >= V_STOP:
+  if (n < 2 or len(vx) != len(px) or not all(math.isfinite(v) for v in (*vx, *px)) or
+      any(px[i] < px[i - 1] for i in range(1, n)) or vx[n - 1] >= V_STOP):
     return None
   i = n - 1
   while i > 0 and vx[i - 1] < V_STOP:

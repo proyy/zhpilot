@@ -65,9 +65,10 @@ class LongControl:
     self.pid.neg_limit = accel_limits[0]
     self.pid.pos_limit = accel_limits[1]
 
+    host_longitudinal = self.CP.brand == 'gwm' and self.CP.openpilotLongitudinalControl
     self.long_control_state = long_control_state_trans(self.CP, self.CP_SP, active, self.long_control_state, CS.vEgo,
                                                        should_stop, CS.brakePressed,
-                                                       CS.cruiseState.standstill)
+                                                       CS.cruiseState.standstill and not host_longitudinal)
     if self.long_control_state == LongCtrlState.off:
       self.reset()
       output_accel = 0.
@@ -80,7 +81,13 @@ class LongControl:
       self.reset()
 
     elif self.long_control_state == LongCtrlState.starting:
-      output_accel = self.CP.startAccel
+      if host_longitudinal:
+        # Follow the planner, including app response and lead/curve restrictions.
+        # Slew-limit release rather than holding a fixed launch acceleration.
+        target = np.clip(a_target, 0., accel_limits[1])
+        output_accel = np.clip(target, self.last_output_accel - DT_CTRL, self.last_output_accel + DT_CTRL)
+      else:
+        output_accel = self.CP.startAccel
       self.reset()
 
     else:  # LongCtrlState.pid
