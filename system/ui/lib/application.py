@@ -123,6 +123,7 @@ class FontWeight(StrEnum):
   BOLD = "Inter-Bold.fnt"
   SEMI_BOLD = "Inter-SemiBold.fnt"
   UNIFONT = "unifont.fnt"
+  CHINESE = "MicrosoftYaHei.fnt"
   AUDIOWIDE = "Audiowide-Regular.fnt"
 
   # Small UI fonts
@@ -134,7 +135,7 @@ class FontWeight(StrEnum):
 def font_fallback(font: rl.Font) -> rl.Font:
   """Fall back to unifont for languages that require it."""
   if multilang.requires_unifont():
-    return gui_app.font(FontWeight.UNIFONT)
+    return gui_app.font(FontWeight.CHINESE if multilang.language.startswith('zh') else FontWeight.UNIFONT)
   return font
 
 
@@ -938,6 +939,8 @@ class GuiApplication(GuiApplicationExt):
       pass
 
   def font(self, font_weight: FontWeight = FontWeight.NORMAL) -> rl.Font:
+    if multilang.language.startswith('zh') and FontWeight.CHINESE in self._fonts:
+      return self._fonts[FontWeight.CHINESE]
     return self._fonts[font_weight]
 
   @property
@@ -957,7 +960,7 @@ class GuiApplication(GuiApplicationExt):
           rl.gen_texture_mipmaps(font.texture)
           rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_TRILINEAR)
         self._fonts[font_weight_file] = font
-    rl.gui_set_font(self._fonts[FontWeight.NORMAL])
+    rl.gui_set_font(self.font(FontWeight.NORMAL))
 
   def _set_styles(self):
     rl.gui_set_style(rl.GuiControl.DEFAULT, rl.GuiControlProperty.BORDER_WIDTH, 0)

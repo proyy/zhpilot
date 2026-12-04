@@ -1,11 +1,11 @@
 {
-  "channel": "gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
+  "channel": "gwm-v3.2.9-c3x-offline-candidate2",
   "openpilot": {
-    "version": "2026.002.005-gwm-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
-    "release_notes": "Offline V3.2.8 safety/control-consistency candidate based on V3.2.7. Honor alpha longitudinal and its safety flags, require a clean AP-enable press/release, validate the 0xA1 stalk path and both pedal CRC blocks, reject partial OEM ACC hold frames, avoid GWM cancel spam while engaged, and keep lateral control during accelerator override. Preserve all Panda safety checks, limits, driver brake/cancel overrides, timeout fallback, and fault blocking. Panda H7 firmware is built from the included source and auto-flashed by pandad. Hardware response is unverified.",
-    "git_commit": "local-v3.2.8-c3x-op-authority-panda-can2-safetyfix1",
+    "version": "2026.002.005-gwm-v3.2.9-c3x-offline-candidate2",
+    "release_notes": "V3.2.9 离线候选2：转向控制参数优化，保留原车ACC状态与OP主机独立控制。记录EPS故障、原车ACC退出和控制参数。未进行实车道路验证。",
+    "git_commit": "local-v3.2.9-c3x-offline-candidate2",
     "git_origin": "local/zhpilot-c3x",
-    "git_commit_date": "2026-12-02",
+    "git_commit_date": "2026-12-04",
     "build_style": "C3X source update; Panda H7 is built on device from the included Panda SCons source"
   }
 }

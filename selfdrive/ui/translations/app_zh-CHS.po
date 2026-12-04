@@ -871,3 +871,2327 @@ msgstr "✓ 已订阅"
 msgid "🔥 Firehose Mode 🔥"
 msgstr "🔥 Firehose 模式 🔥"
 
+
+# zhpilot C3X Chinese coverage
+msgid "CLOUD"
+msgstr "云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "ADB (Android Debug Bridge) allows connecting to your device over USB or over the network. See https://docs.comma.ai/how-to/connect-to-comma for more info."
+msgstr "安卓调试桥（ADB）支持通过 USB 或网络连接设备。详情见 https://docs.comma.ai/how-to/connect-to-comma。"
+
+# zhpilot C3X Chinese coverage
+msgid "Warning: This grants SSH access to all public keys in your GitHub settings. Never enter a GitHub username other than your own. A comma employee will NEVER ask you to add their GitHub username."
+msgstr "警告：这会向您 GitHub 设置中的全部公钥授予 SSH 访问权限。请只输入您自己的 GitHub 用户名。comma 员工绝不会要求您添加他们的用户名。"
+
+# zhpilot C3X Chinese coverage
+msgid "<b>WARNING: sunnypilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>On this car, sunnypilot defaults to the car's built-in ACC instead of sunnypilot's longitudinal control. Enable this to switch to sunnypilot longitudinal control. Enabling Experimental mode is recommended when enabling sunnypilot longitudinal control alpha. Changing this setting will restart sunnypilot if the car is powered on."
+msgstr "<b>警告：本车型的纵向控制仍为早期测试功能，可能使自动紧急制动（AEB）失效。</b><br><br>本车型默认使用原车自适应巡航。开启此项可切换到系统纵向控制，建议同时启用实验模式。车辆通电时更改此项会重启驾驶程序。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot is continuously calibrating, resetting is rarely required. Resetting calibration will restart sunnypilot if the car is powered on."
+msgstr "系统会持续自动校准，通常无需重置。车辆通电时重置校准会重启驾驶程序。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr "系统通过观察人类驾驶来学习。\n\n大量数据上传模式可增加训练数据上传量，帮助改进驾驶模型。更多数据支持更大的模型和更好的实验模式。"
+
+# zhpilot C3X Chinese coverage
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card.\n\n\nFrequently Asked Questions\n\nDoes it matter how or where I drive? Nope, just drive as you normally would.\n\nDo all of my segments get pulled in Firehose Mode? No, we selectively pull a subset of your segments.\n\nWhat's a good USB-C adapter? Any fast phone or laptop charger should be fine.\n\nDoes it matter which software I run? Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr "为提高上传效率，建议每周将设备带到室内，连接可靠的 USB-C 电源及无线网络。\n\n使用热点或不限流量的电话卡时，也可以在行驶中上传。\n\n常见问题\n\n驾驶方式或地点有要求吗？没有，请正常驾驶。\n\n会上传全部行驶分段吗？不会，系统会选择部分分段。\n\n应使用什么 USB-C 电源？支持快充的手机或笔记本电源通常即可。\n\n软件版本有要求吗？有，只有官方上游版本及特定分支的数据可用于训练。"
+
+# zhpilot C3X Chinese coverage
+msgid "Use the sunnypilot system for adaptive cruise control and lane keep driver assistance. Your attention is required at all times to use this feature."
+msgstr "启用系统的自适应巡航和车道保持辅助。使用此功能时，驾驶员必须始终专注驾驶。"
+
+# zhpilot C3X Chinese coverage
+msgid "Standard is recommended. In aggressive mode, sunnypilot will follow lead cars closer and be more aggressive with the gas and brake. In relaxed mode sunnypilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr "建议使用标准模式。积极模式跟车更近，加减速更积极；舒缓模式跟车更远。支持的车型可通过方向盘车距键切换。"
+
+# zhpilot C3X Chinese coverage
+msgid "Receive alerts to steer back into the lane when your vehicle drifts over a detected lane line without a turn signal activated while driving over 31 mph (50 km/h)."
+msgstr "车速超过每小时 50 公里，未打转向灯而偏离检测到的车道线时，提示驾驶员转回车道。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot defaults to driving in chill mode. Experimental mode enables alpha-level features that aren't ready for chill mode. Experimental features are listed below:<br><h4>End-to-End Longitudinal Control</h4><br>Let the driving model control the gas and brakes. sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs. Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; mistakes should be expected.<br><h4>New Driving Visualization</h4><br>The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. The Experimental mode logo will also be shown in the top right corner."
+msgstr "系统默认使用舒适模式。实验模式提供尚未达到舒适模式成熟度的早期功能：<br><h4>端到端纵向控制</h4><br>驾驶模型控制油门和刹车，尝试按照人类驾驶习惯行驶，包括在红灯和停车标志前停车。模型决定车速，设定巡航速度仅作为上限。此功能仍处于早期阶段，可能出现错误。<br><h4>新的驾驶可视化</h4><br>低速时切换到广角道路摄像头，更好地显示转弯；右上角显示实验模式图标。"
+
+# zhpilot C3X Chinese coverage
+msgid "An alpha version of sunnypilot longitudinal control can be tested, along with Experimental mode, on non-release branches."
+msgstr "非正式发布分支可以测试早期纵向控制及实验模式。"
+
+# zhpilot C3X Chinese coverage
+msgid "no alerts"
+msgstr "无警报"
+
+# zhpilot C3X Chinese coverage
+msgid "Please connect to Wi-Fi to complete initial pairing."
+msgstr "请连接无线网络，完成首次配对。"
+
+# zhpilot C3X Chinese coverage
+msgid "Please connect to Wi-Fi to update."
+msgstr "请连接无线网络以更新。"
+
+# zhpilot C3X Chinese coverage
+msgid "Device must be registered with the comma.ai backend to pair."
+msgstr "设备必须先在 comma.ai 后台注册，才能配对。"
+
+# zhpilot C3X Chinese coverage
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr "为提高上传效率，建议每周将设备带到室内，连接可靠的 USB-C 电源和无线网络。\n\n连接热点或不限流量的电话卡后，也可在驾驶时上传。"
+
+# zhpilot C3X Chinese coverage
+msgid "Frequently Asked Questions"
+msgstr "常见问题"
+
+# zhpilot C3X Chinese coverage
+msgid "Does it matter how or where I drive?"
+msgstr "驾驶方式或地点有要求吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Nope, just drive as you normally would."
+msgstr "没有，请正常驾驶。"
+
+# zhpilot C3X Chinese coverage
+msgid "Do all of my segments get pulled in Firehose Mode?"
+msgstr "会上传全部行驶分段吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "No, we selectively pull a subset of your segments."
+msgstr "不会，系统会选择部分分段。"
+
+# zhpilot C3X Chinese coverage
+msgid "What's a good USB-C adapter?"
+msgstr "应使用什么 USB-C 电源？"
+
+# zhpilot C3X Chinese coverage
+msgid "Any fast phone or laptop charger should be fine."
+msgstr "支持快充的手机或笔记本电源通常即可。"
+
+# zhpilot C3X Chinese coverage
+msgid "Does it matter which software I run?"
+msgstr "软件版本有要求吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr "有，只有官方上游版本及特定分支的数据可用于训练。"
+
+# zhpilot C3X Chinese coverage
+msgid "ACTIVE"
+msgstr "已启用"
+
+# zhpilot C3X Chinese coverage
+msgid "INACTIVE: connect to an unmetered network"
+msgstr "未启用：请连接非计费网络"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink"
+msgstr "远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink enables secured remote access to your comma device from anywhere, including settings management, remote monitoring, real-time dashboard, etc."
+msgstr "远程云服务支持安全访问设备，包括设置管理、远程监控和实时仪表板等。"
+
+# zhpilot C3X Chinese coverage
+msgid "Disable"
+msgstr "停用"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink is designed to be enabled as part of sunnypilot's core functionality. If sunnylink is disabled, features such as settings management, remote monitoring, real-time dashboards will be unavailable."
+msgstr "远程云服务是系统的核心功能之一。关闭后，设置管理、远程监控和实时仪表板等服务将不可用。"
+
+# zhpilot C3X Chinese coverage
+msgid "SUNNYLINK"
+msgstr "远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "DISABLED"
+msgstr "已停用"
+
+# zhpilot C3X Chinese coverage
+msgid "FAULT"
+msgstr "故障"
+
+# zhpilot C3X Chinese coverage
+msgid "REGIST..."
+msgstr "正在注册…"
+
+# zhpilot C3X Chinese coverage
+msgid "Near"
+msgstr "近"
+
+# zhpilot C3X Chinese coverage
+msgid "When enabled, sunnypilot will attempt to manage the built-in cruise control buttons by emulating button presses for limited longitudinal control."
+msgstr "启用后，系统通过模拟原车巡航按键实现有限的纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Intelligent Cruise Button Management is currently unavailable on this platform."
+msgstr "本车型暂不支持智能巡航按键管理。"
+
+# zhpilot C3X Chinese coverage
+msgid "Disable the sunnypilot Longitudinal Control (alpha) toggle to allow Intelligent Cruise Button Management."
+msgstr "关闭系统早期纵向控制后，才可使用智能巡航按键管理。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot Longitudinal Control is the default longitudinal control for this platform."
+msgstr "本车型默认使用系统纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable custom Short & Long press increments for cruise speed increase/decrease."
+msgstr "自定义短按和长按巡航速度增减键时的调整步进。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature can only be used with sunnypilot longitudinal control enabled."
+msgstr "需要启用系统纵向控制才能使用此功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature is not supported on this platform due to vehicle limitations."
+msgstr "由于车辆限制，本车型不支持此功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "Start the vehicle to check vehicle compatibility."
+msgstr "请启动车辆，检查车型兼容性。"
+
+# zhpilot C3X Chinese coverage
+msgid "Intelligent Cruise Button Management (ICBM) (Alpha)"
+msgstr "智能巡航按键管理（早期测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Smart Cruise Control - Vision"
+msgstr "智能巡航：视觉弯道控速"
+
+# zhpilot C3X Chinese coverage
+msgid "Use vision path predictions to estimate the appropriate speed to drive through turns ahead."
+msgstr "使用视觉预测的行驶轨迹，估算前方弯道适合的通过速度。"
+
+# zhpilot C3X Chinese coverage
+msgid "Smart Cruise Control - Map"
+msgstr "智能巡航：地图弯道控速"
+
+# zhpilot C3X Chinese coverage
+msgid "Use map data to estimate the appropriate speed to drive through turns ahead."
+msgstr "使用地图数据估算前方弯道适合的通过速度。"
+
+# zhpilot C3X Chinese coverage
+msgid "Custom ACC Speed Increments"
+msgstr "自定义巡航速度步进"
+
+# zhpilot C3X Chinese coverage
+msgid "Short Press Increment"
+msgstr "短按步进"
+
+# zhpilot C3X Chinese coverage
+msgid "Long Press Increment"
+msgstr "长按步进"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable Dynamic Experimental Control"
+msgstr "启用动态实验控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable toggle to allow the model to determine when to use sunnypilot ACC or sunnypilot End to End Longitudinal."
+msgstr "允许模型决定何时使用常规自适应巡航或端到端纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Speed Limit"
+msgstr "道路限速"
+
+# zhpilot C3X Chinese coverage
+msgid "Show Advanced Controls"
+msgstr "显示高级设置"
+
+# zhpilot C3X Chinese coverage
+msgid "Toggle visibility of advanced sunnypilot controls.<br>This only changes the visibility of the toggles; it does not change the actual enabled/disabled state."
+msgstr "调整高级设置项的可见性。<br>此开关只控制显示，不改变功能实际启用状态。"
+
+# zhpilot C3X Chinese coverage
+msgid "GitHub Runner Service"
+msgstr "代码托管任务运行服务"
+
+# zhpilot C3X Chinese coverage
+msgid "Enables or disables the GitHub runner service."
+msgstr "启用或关闭 GitHub 任务运行服务。"
+
+# zhpilot C3X Chinese coverage
+msgid "copyparty Service"
+msgstr "本地文件服务"
+
+# zhpilot C3X Chinese coverage
+msgid "copyparty is a very capable file server, you can use it to download your routes, view your logs and even make some edits on some files from your browser. Requires you to connect to your comma locally via its IP address."
+msgstr "本地文件服务可下载行驶数据、查看日志，并在浏览器中编辑部分文件。需要通过设备的本地网络地址连接。"
+
+# zhpilot C3X Chinese coverage
+msgid "Quickboot Mode"
+msgstr "快速启动模式"
+
+# zhpilot C3X Chinese coverage
+msgid "Error Log"
+msgstr "错误日志"
+
+# zhpilot C3X Chinese coverage
+msgid "View the error log for sunnypilot crashes."
+msgstr "查看驾驶程序崩溃的错误日志。"
+
+# zhpilot C3X Chinese coverage
+msgid "Would you like to delete this log?"
+msgstr "是否删除此日志？"
+
+# zhpilot C3X Chinese coverage
+msgid "Yes"
+msgstr "是"
+
+# zhpilot C3X Chinese coverage
+msgid "No"
+msgstr "否"
+
+# zhpilot C3X Chinese coverage
+msgid "When toggled on, this creates a prebuilt file to allow accelerated boot times. When toggled off, it removes the prebuilt file so compilation of locally edited cpp files can be made."
+msgstr "启用后创建预编译标记以加快启动；关闭后移除标记，以便重新编译本地修改的代码。"
+
+# zhpilot C3X Chinese coverage
+msgid "Quickboot mode requires updates to be disabled.<br>Enable 'Disable Updates' in the Software panel first."
+msgstr "快速启动需要先关闭更新。<br>请先在软件页面启用“关闭更新”。"
+
+# zhpilot C3X Chinese coverage
+msgid "Default: Device will boot/wake-up normally & will be ready to engage."
+msgstr "默认：设备正常启动或唤醒，并准备启用辅助驾驶。"
+
+# zhpilot C3X Chinese coverage
+msgid "Offroad: Device will be in Always Offroad mode after boot/wake-up."
+msgstr "驻车状态：设备启动或唤醒后保持驻车状态模式。"
+
+# zhpilot C3X Chinese coverage
+msgid "Controls state of the device after boot/sleep."
+msgstr "设置设备启动或休眠后的状态。"
+
+# zhpilot C3X Chinese coverage
+msgid "Are you sure you want to exit Always Offroad mode?"
+msgstr "确定退出始终驻车状态模式吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Are you sure you want to enter Always Offroad mode?"
+msgstr "确定进入始终驻车状态模式吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Always On"
+msgstr "始终开启"
+
+# zhpilot C3X Chinese coverage
+msgid " (Default)"
+msgstr "（默认）"
+
+# zhpilot C3X Chinese coverage
+msgid "Exit Always Offroad"
+msgstr "退出始终驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable Always Offroad"
+msgstr "启用始终驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "Confirm"
+msgstr "确认"
+
+# zhpilot C3X Chinese coverage
+msgid "Max Time Offroad"
+msgstr "熄火后最长待机时间"
+
+# zhpilot C3X Chinese coverage
+msgid "Device will automatically shutdown after set time once the engine is turned off.\n(30h is the default)"
+msgstr "发动机关闭后，设备将在设定时间后自动关机。\n默认 30 小时。"
+
+# zhpilot C3X Chinese coverage
+msgid "Wake Up Behavior"
+msgstr "唤醒方式"
+
+# zhpilot C3X Chinese coverage
+msgid "Quiet Mode"
+msgstr "安静模式"
+
+# zhpilot C3X Chinese coverage
+msgid "Driver Camera Preview"
+msgstr "驾驶员摄像头预览"
+
+# zhpilot C3X Chinese coverage
+msgid "Training Guide"
+msgstr "使用教程"
+
+# zhpilot C3X Chinese coverage
+msgid "Onroad Uploads"
+msgstr "行驶时上传"
+
+# zhpilot C3X Chinese coverage
+msgid "Reset Settings"
+msgstr "重置设置"
+
+# zhpilot C3X Chinese coverage
+msgid "Are you sure you want to reset all sunnypilot settings to default? Once the settings are reset, there is no going back."
+msgstr "确定将全部系统设置恢复默认吗？此操作无法撤销。"
+
+# zhpilot C3X Chinese coverage
+msgid "Disengage to Enter Always Offroad Mode"
+msgstr "请先退出辅助驾驶，再进入始终驻车状态模式"
+
+# zhpilot C3X Chinese coverage
+msgid "m"
+msgstr "分钟"
+
+# zhpilot C3X Chinese coverage
+msgid "h"
+msgstr "小时"
+
+# zhpilot C3X Chinese coverage
+msgid "Default"
+msgstr "默认"
+
+# zhpilot C3X Chinese coverage
+msgid "Offroad"
+msgstr "驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "The reset cannot be undone. You have been warned."
+msgstr "重置操作无法撤销，请谨慎确认。"
+
+# zhpilot C3X Chinese coverage
+msgid "Auto (Default)"
+msgstr "自动（默认）"
+
+# zhpilot C3X Chinese coverage
+msgid "Auto (Dark)"
+msgstr "自动（暗色）"
+
+# zhpilot C3X Chinese coverage
+msgid "Screen Off"
+msgstr "关闭屏幕"
+
+# zhpilot C3X Chinese coverage
+msgid "Onroad Brightness"
+msgstr "行驶时屏幕亮度"
+
+# zhpilot C3X Chinese coverage
+msgid "Onroad Brightness Delay"
+msgstr "行驶亮度延迟"
+
+# zhpilot C3X Chinese coverage
+msgid "Interactivity Timeout"
+msgstr "操作超时"
+
+# zhpilot C3X Chinese coverage
+msgid "Apply a custom timeout for settings UI.<br>This is the time after which settings UI closes automatically if user is not interacting with the screen."
+msgstr "自定义设置界面的操作超时时间。<br>超过该时间未操作屏幕时，设置界面会自动关闭。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable this for the car to learn and adapt its steering response time. Disable to use a fixed steering response time. Keeping this on provides the stock openpilot experience."
+msgstr "启用后，车辆会学习并调整转向响应时间；关闭后使用固定响应时间。保持启用可维持原版的行为。"
+
+# zhpilot C3X Chinese coverage
+msgid "Model download has started in the background. We suggest resetting calibration. Would you like to do that now?"
+msgstr "模型已开始在后台下载。建议重置校准，现在重置吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Driving Model"
+msgstr "驾驶模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Vision Model"
+msgstr "视觉模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Policy Model"
+msgstr "策略模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Off-Policy Model"
+msgstr "离策略模型"
+
+# zhpilot C3X Chinese coverage
+msgid "On-Policy Model"
+msgstr "同策略模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Refresh Model List"
+msgstr "刷新模型列表"
+
+# zhpilot C3X Chinese coverage
+msgid "REFRESH"
+msgstr "刷新"
+
+# zhpilot C3X Chinese coverage
+msgid "Cancel Download"
+msgstr "取消下载"
+
+# zhpilot C3X Chinese coverage
+msgid "Adjust Lane Turn Speed"
+msgstr "调整低速转弯意图速度"
+
+# zhpilot C3X Chinese coverage
+msgid "Set the maximum speed for lane turn desires. Default is 19 mph."
+msgstr "设置低速转弯意图允许的最高车速，默认约为每小时 31 公里。"
+
+# zhpilot C3X Chinese coverage
+msgid "Use Lane Turn Desires"
+msgstr "使用低速转弯意图"
+
+# zhpilot C3X Chinese coverage
+msgid "If you're driving at 20 mph (32 km/h) or below and have your blinker on, the car will plan a turn in that direction at the nearest drivable path. This prevents situations (like at red lights) where the car might plan the wrong turn direction."
+msgstr "车速不超过每小时 32 公里且打开转向灯时，系统会在最近的可行驶路径向对应方向规划转弯，减少停车等红灯时规划错误方向的情况。"
+
+# zhpilot C3X Chinese coverage
+msgid "Adjust Software Delay"
+msgstr "调整软件延迟"
+
+# zhpilot C3X Chinese coverage
+msgid "Adjust the software delay when Live Learning Steer Delay is toggled off. The default software delay value is 0.2"
+msgstr "关闭在线转向延迟学习后，可调整固定的软件延迟。默认值为 0.2 秒。"
+
+# zhpilot C3X Chinese coverage
+msgid "Live Learning Steer Delay"
+msgstr "在线转向延迟学习"
+
+# zhpilot C3X Chinese coverage
+msgid "This will delete ALL downloaded models from the cache except the currently active model. Are you sure?"
+msgstr "这将删除当前使用模型以外的全部已下载模型，确定继续吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Clear Cache"
+msgstr "清理缓存"
+
+# zhpilot C3X Chinese coverage
+msgid "Select a Model"
+msgstr "选择模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Current Model"
+msgstr "当前模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Clear Model Cache"
+msgstr "清理模型缓存"
+
+# zhpilot C3X Chinese coverage
+msgid "Only available when vehicle is off, or always offroad mode is on"
+msgstr "仅在车辆熄火或启用始终驻车状态模式时可用"
+
+# zhpilot C3X Chinese coverage
+msgid "CLEAR"
+msgstr "清理"
+
+# zhpilot C3X Chinese coverage
+msgid "Live Steer Delay:"
+msgstr "实时转向延迟："
+
+# zhpilot C3X Chinese coverage
+msgid "Actuator Delay:"
+msgstr "执行器延迟："
+
+# zhpilot C3X Chinese coverage
+msgid "Software Delay:"
+msgstr "软件延迟："
+
+# zhpilot C3X Chinese coverage
+msgid "Total Delay:"
+msgstr "总延迟："
+
+# zhpilot C3X Chinese coverage
+msgid "Fetching Latest Models"
+msgstr "正在获取最新模型"
+
+# zhpilot C3X Chinese coverage
+msgid "ready"
+msgstr "就绪"
+
+# zhpilot C3X Chinese coverage
+msgid "Scan"
+msgstr "扫描"
+
+# zhpilot C3X Chinese coverage
+msgid "Scanning..."
+msgstr "正在扫描…"
+
+# zhpilot C3X Chinese coverage
+msgid "Mapd Version"
+msgstr "地图服务版本"
+
+# zhpilot C3X Chinese coverage
+msgid "Downloaded Maps"
+msgstr "已下载地图"
+
+# zhpilot C3X Chinese coverage
+msgid "Downloading Map"
+msgstr "地图下载中"
+
+# zhpilot C3X Chinese coverage
+msgid "Database Update"
+msgstr "地图数据库更新"
+
+# zhpilot C3X Chinese coverage
+msgid "Country"
+msgstr "国家"
+
+# zhpilot C3X Chinese coverage
+msgid "State"
+msgstr "地区"
+
+# zhpilot C3X Chinese coverage
+msgid "DELETE"
+msgstr "删除"
+
+# zhpilot C3X Chinese coverage
+msgid "This will delete ALL downloaded maps\n\nAre you sure you want to delete all maps?"
+msgstr "这将删除全部已下载地图。\n\n确定删除吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Yes, delete all maps"
+msgstr "是，删除全部地图"
+
+# zhpilot C3X Chinese coverage
+msgid "This will start the download process and it might take a while to complete."
+msgstr "即将开始下载，可能需要一段时间。"
+
+# zhpilot C3X Chinese coverage
+msgid "Start Download"
+msgstr "开始下载"
+
+# zhpilot C3X Chinese coverage
+msgid "FETCHING..."
+msgstr "正在获取…"
+
+# zhpilot C3X Chinese coverage
+msgid "Error: Invalid download. Retry."
+msgstr "错误：下载无效，请重试。"
+
+# zhpilot C3X Chinese coverage
+msgid "Downloading Maps..."
+msgstr "正在下载地图…"
+
+# zhpilot C3X Chinese coverage
+msgid "Last checked {}"
+msgstr "上次检查：{}"
+
+# zhpilot C3X Chinese coverage
+msgid "All states (~6.0 GB)"
+msgstr "全部地区（约 6.0 吉字节）"
+
+# zhpilot C3X Chinese coverage
+msgid "Models"
+msgstr "模型"
+
+# zhpilot C3X Chinese coverage
+msgid "Steering"
+msgstr "横向控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Cruise"
+msgstr "纵向巡航"
+
+# zhpilot C3X Chinese coverage
+msgid "Visuals"
+msgstr "驾驶显示"
+
+# zhpilot C3X Chinese coverage
+msgid "Display"
+msgstr "屏幕设置"
+
+# zhpilot C3X Chinese coverage
+msgid "OSM"
+msgstr "开源地图"
+
+# zhpilot C3X Chinese coverage
+msgid "Trips"
+msgstr "行驶统计"
+
+# zhpilot C3X Chinese coverage
+msgid "Vehicle"
+msgstr "车辆"
+
+# zhpilot C3X Chinese coverage
+msgid "When enabled, automatic software updates will be off.<br><b>This requires a reboot to take effect.</b>"
+msgstr "启用后关闭软件自动更新。<br><b>需要重启设备后生效。</b>"
+
+# zhpilot C3X Chinese coverage
+msgid "Please enable \"Always Offroad\" mode or turn off the vehicle to adjust these toggles."
+msgstr "请启用始终驻车状态模式或关闭车辆电源后再调整这些开关。"
+
+# zhpilot C3X Chinese coverage
+msgid "System reboot required for changes to take effect. Reboot now?"
+msgstr "更改需要重启设备后生效，现在重启吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Disable Updates"
+msgstr "关闭更新"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable the beloved MADS feature. Disable toggle to revert back to stock sunnypilot engagement/disengagement."
+msgstr "启用模块化辅助驾驶。关闭后恢复原版的辅助驾驶启用和退出行为。"
+
+# zhpilot C3X Chinese coverage
+msgid "This platform supports limited MADS settings."
+msgstr "本车型仅支持部分模块化辅助驾驶设置。"
+
+# zhpilot C3X Chinese coverage
+msgid "This platform supports all MADS settings."
+msgstr "本车型支持全部模块化辅助驾驶设置。"
+
+# zhpilot C3X Chinese coverage
+msgid "Modular Assistive Driving System (MADS)"
+msgstr "模块化辅助驾驶系统"
+
+# zhpilot C3X Chinese coverage
+msgid "Customize MADS"
+msgstr "配置模块化辅助驾驶"
+
+# zhpilot C3X Chinese coverage
+msgid "Customize Lane Change"
+msgstr "配置变道"
+
+# zhpilot C3X Chinese coverage
+msgid "Pause lateral control with blinker when traveling below the desired speed selected."
+msgstr "车速低于设定值时，打转向灯会暂停横向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Pause Lateral Control with Blinker"
+msgstr "打灯暂停横向控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Minimum Speed to Pause Lateral Control"
+msgstr "打灯暂停横向的速度阈值"
+
+# zhpilot C3X Chinese coverage
+msgid "Post-Blinker Delay"
+msgstr "关灯后延迟"
+
+# zhpilot C3X Chinese coverage
+msgid "Delay before lateral control resumes after the turn signal ends."
+msgstr "转向灯关闭后，延迟恢复横向控制的时间。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enforce Torque Lateral Control"
+msgstr "强制扭矩横向控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable this to enforce sunnypilot to steer with Torque lateral control."
+msgstr "强制系统使用扭矩方式进行横向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Customize Torque Params"
+msgstr "配置转向扭矩参数"
+
+# zhpilot C3X Chinese coverage
+msgid "Neural Network Lateral Control (NNLC)"
+msgstr "神经网络横向控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Welcome back!! We're excited to see you've enabled sunnylink again!"
+msgstr "欢迎重新启用远程云服务！"
+
+# zhpilot C3X Chinese coverage
+msgid "THANKS ♥"
+msgstr "感谢支持 ♥"
+
+# zhpilot C3X Chinese coverage
+msgid "SPONSOR"
+msgstr "赞助"
+
+# zhpilot C3X Chinese coverage
+msgid "Not Sponsor"
+msgstr "未赞助"
+
+# zhpilot C3X Chinese coverage
+msgid "Paired"
+msgstr "已配对"
+
+# zhpilot C3X Chinese coverage
+msgid "Not Paired"
+msgstr "未配对"
+
+# zhpilot C3X Chinese coverage
+msgid "For secure backup, restore, and remote configuration"
+msgstr "用于安全备份、恢复和远程配置"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable sunnylink"
+msgstr "启用远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "This is the master switch, it will allow you to cutoff any sunnylink requests should you want to do that."
+msgstr "此总开关控制是否允许全部远程云服务请求。"
+
+# zhpilot C3X Chinese coverage
+msgid "Sponsor Status"
+msgstr "赞助状态"
+
+# zhpilot C3X Chinese coverage
+msgid "Become a sponsor of sunnypilot to get early access to sunnylink features when they become available."
+msgstr "赞助项目可在新功能发布时优先体验远程云服务功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "Pair GitHub Account"
+msgstr "绑定代码托管账户"
+
+# zhpilot C3X Chinese coverage
+msgid "Pair your GitHub account to grant your device sponsor benefits, including API access on sunnylink."
+msgstr "绑定您的 GitHub 账户以启用赞助权益及远程服务接口访问。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable sunnylink uploader (infrastructure test)"
+msgstr "启用远程云上传（基础设施测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Backup Settings"
+msgstr "备份设置"
+
+# zhpilot C3X Chinese coverage
+msgid "Restore Settings"
+msgstr "恢复设置"
+
+# zhpilot C3X Chinese coverage
+msgid "Are you sure you want to backup your current sunnypilot settings?"
+msgstr "确定备份当前系统设置吗？"
+
+# zhpilot C3X Chinese coverage
+msgid "Are you sure you want to restore the last backed up sunnypilot settings?"
+msgstr "确定恢复上次备份的系统设置吗？"
+
+# zhpilot C3X Chinese coverage
+msgid ", but we'll be here when you're ready to come back."
+msgstr "，您需要时随时可以重新启用。"
+
+# zhpilot C3X Chinese coverage
+msgid "Click the Sponsor button for more details"
+msgstr "点击赞助按钮查看详情"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable sunnylink uploader to allow sunnypilot to upload your driving data to sunnypilot servers. "
+msgstr "启用后允许将行驶数据上传到项目服务器。"
+
+# zhpilot C3X Chinese coverage
+msgid "(Only for highest tiers, and does NOT bring ANY benefit to you yet. We are just testing data volume.)"
+msgstr "（仅限最高赞助等级，目前只测试数据量，尚无额外功能权益。）"
+
+# zhpilot C3X Chinese coverage
+msgid "Not going to lie, it's sad to see you disabled sunnylink"
+msgstr "您已关闭远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "Sponsorship isn't required for basic backup/restore"
+msgstr "基本备份和恢复功能不要求赞助"
+
+# zhpilot C3X Chinese coverage
+msgid "Backup Failed"
+msgstr "备份失败"
+
+# zhpilot C3X Chinese coverage
+msgid "Please reboot and try again."
+msgstr "请重启后重试。"
+
+# zhpilot C3X Chinese coverage
+msgid "Settings backup completed."
+msgstr "设置备份完成。"
+
+# zhpilot C3X Chinese coverage
+msgid "Restore Failed"
+msgstr "恢复失败"
+
+# zhpilot C3X Chinese coverage
+msgid "Unable to restore the settings, try again later."
+msgstr "无法恢复设置，请稍后再试。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink Dongle ID not found. "
+msgstr "未找到远程云服务设备标识。"
+
+# zhpilot C3X Chinese coverage
+msgid "This may be due to weak internet connection or sunnylink registration issue. "
+msgstr "可能由于网络信号差或远程云服务注册异常。"
+
+# zhpilot C3X Chinese coverage
+msgid "Settings restored. Confirm to restart the interface."
+msgstr "设置已恢复，确认后重启界面。"
+
+# zhpilot C3X Chinese coverage
+msgid "KM"
+msgstr "公里"
+
+# zhpilot C3X Chinese coverage
+msgid "Miles"
+msgstr "英里"
+
+# zhpilot C3X Chinese coverage
+msgid "Drives"
+msgstr "行程"
+
+# zhpilot C3X Chinese coverage
+msgid "Hours"
+msgstr "小时"
+
+# zhpilot C3X Chinese coverage
+msgid "ALL TIME"
+msgstr "累计"
+
+# zhpilot C3X Chinese coverage
+msgid "PAST WEEK"
+msgstr "过去一周"
+
+# zhpilot C3X Chinese coverage
+msgid "Display useful metrics below the chevron that tracks the lead car only applicable to cars with sunnypilot longitudinal control."
+msgstr "在前车标记下方显示实用数据，仅适用于支持系统纵向控制的车型。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature requires sunnypilot longitudinal control to be available."
+msgstr "此功能需要支持系统纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enabling this will display warnings when a vehicle is detected in your blind spot as long as your car has BSM supported."
+msgstr "在支持盲区监测的车型上，检测到盲区车辆时显示警告。"
+
+# zhpilot C3X Chinese coverage
+msgid "Display steering arc on the driving screen when lateral control is enabled."
+msgstr "横向控制启用时，在驾驶界面显示转向弧线。"
+
+# zhpilot C3X Chinese coverage
+msgid "A beautiful rainbow effect on the path the model wants to take. It does not affect driving in any way."
+msgstr "为模型规划路径显示彩虹效果，不改变驾驶控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Show a timer on the HUD when the car is at a standstill."
+msgstr "车辆停稳时，在抬头显示区域显示停车计时。"
+
+# zhpilot C3X Chinese coverage
+msgid "Displays the name of the road the car is traveling on.<br>The OpenStreetMap database of the location must be downloaded from the OSM panel to fetch the road name."
+msgstr "显示当前道路名称。<br>需要先在开源地图页面下载所在地区的地图数据库。"
+
+# zhpilot C3X Chinese coverage
+msgid "A chime and on-screen alert will play when the traffic light you are waiting for turns green and you have no vehicle in front of you.<br>Note: This chime is only designed as a notification. It is the driver's responsibility to observe their environment and make decisions accordingly."
+msgstr "等待的交通灯变绿且前方无车时，播放提示音并显示提醒。<br>此提示仅供参考，驾驶员负责观察环境并作出决定。"
+
+# zhpilot C3X Chinese coverage
+msgid "A chime and on-screen alert will play when you are stopped, and the vehicle in front of you start moving.<br>Note: This chime is only designed as a notification. It is the driver's responsibility to observe their environment and make decisions accordingly."
+msgstr "停车时前车开始移动后，播放提示音并显示提醒。<br>此提示仅供参考，驾驶员负责观察环境并作出决定。"
+
+# zhpilot C3X Chinese coverage
+msgid "For applicable vehicles, always display the true vehicle current speed from wheel speed sensors."
+msgstr "支持的车型始终显示轮速传感器测得的真实车速。"
+
+# zhpilot C3X Chinese coverage
+msgid "When enabled, the speedometer on the onroad screen is not displayed."
+msgstr "隐藏驾驶界面的速度表。"
+
+# zhpilot C3X Chinese coverage
+msgid "When enabled, visual turn indicators are drawn on the HUD."
+msgstr "在抬头显示区域显示转向灯指示。"
+
+# zhpilot C3X Chinese coverage
+msgid "Show an indicator on the left side of the screen to display real-time vehicle acceleration and deceleration. This displays what the car is currently doing, not what the planner is requesting."
+msgstr "在屏幕左侧显示车辆实际加减速度，不代表规划器请求值。"
+
+# zhpilot C3X Chinese coverage
+msgid "Show Blind Spot Warnings"
+msgstr "显示盲区警告"
+
+# zhpilot C3X Chinese coverage
+msgid "Steering Arc"
+msgstr "转向弧线"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable Tesla Rainbow Mode"
+msgstr "启用彩虹路径"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable Standstill Timer"
+msgstr "启用停车计时"
+
+# zhpilot C3X Chinese coverage
+msgid "Display Road Name"
+msgstr "显示道路名称"
+
+# zhpilot C3X Chinese coverage
+msgid "Green Traffic Light Alert (Beta)"
+msgstr "绿灯提醒（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Lead Departure Alert (Beta)"
+msgstr "前车起步提醒（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Speedometer: Always Display True Speed"
+msgstr "速度表：始终显示真实车速"
+
+# zhpilot C3X Chinese coverage
+msgid "Speedometer: Hide from Onroad Screen"
+msgstr "速度表：驾驶时隐藏"
+
+# zhpilot C3X Chinese coverage
+msgid "Display Turn Signals"
+msgstr "显示转向灯"
+
+# zhpilot C3X Chinese coverage
+msgid "Real-time Acceleration Bar"
+msgstr "实时加速度条"
+
+# zhpilot C3X Chinese coverage
+msgid "Display Metrics Below Chevron"
+msgstr "前车标记下方数据显示"
+
+# zhpilot C3X Chinese coverage
+msgid "Developer UI"
+msgstr "开发者界面"
+
+# zhpilot C3X Chinese coverage
+msgid "Display real-time parameters and metrics from various sources."
+msgstr "显示各模块的实时参数和运行数据。"
+
+# zhpilot C3X Chinese coverage
+msgid "Off"
+msgstr "关闭"
+
+# zhpilot C3X Chinese coverage
+msgid "Distance"
+msgstr "距离"
+
+# zhpilot C3X Chinese coverage
+msgid "Speed"
+msgstr "速度"
+
+# zhpilot C3X Chinese coverage
+msgid "Time"
+msgstr "时间"
+
+# zhpilot C3X Chinese coverage
+msgid "All"
+msgstr "全部"
+
+# zhpilot C3X Chinese coverage
+msgid "Bottom"
+msgstr "底部"
+
+# zhpilot C3X Chinese coverage
+msgid "Right"
+msgstr "右侧"
+
+# zhpilot C3X Chinese coverage
+msgid "Right & Bottom"
+msgstr "右侧和底部"
+
+# zhpilot C3X Chinese coverage
+msgid "Car Only"
+msgstr "仅车辆"
+
+# zhpilot C3X Chinese coverage
+msgid "Map Only"
+msgstr "仅地图"
+
+# zhpilot C3X Chinese coverage
+msgid "Car First"
+msgstr "车辆优先"
+
+# zhpilot C3X Chinese coverage
+msgid "Map First"
+msgstr "地图优先"
+
+# zhpilot C3X Chinese coverage
+msgid "Combined"
+msgstr "综合"
+
+# zhpilot C3X Chinese coverage
+msgid "Car Only: Use Speed Limit data only from Car"
+msgstr "仅车辆：只使用车辆提供的限速"
+
+# zhpilot C3X Chinese coverage
+msgid "Map Only: Use Speed Limit data only from OpenStreetMaps"
+msgstr "仅地图：只使用开源地图提供的限速"
+
+# zhpilot C3X Chinese coverage
+msgid "Car First: Use Speed Limit data from Car if available, else use from OpenStreetMaps"
+msgstr "车辆优先：优先使用车辆限速，无数据时使用开源地图"
+
+# zhpilot C3X Chinese coverage
+msgid "Map First: Use Speed Limit data from OpenStreetMaps if available, else use from Car"
+msgstr "地图优先：优先使用开源地图限速，无数据时使用车辆限速"
+
+# zhpilot C3X Chinese coverage
+msgid "Combined: Use combined Speed Limit data from Car & OpenStreetMaps"
+msgstr "综合：同时使用车辆和开源地图的限速"
+
+# zhpilot C3X Chinese coverage
+msgid "Speed Limit Source"
+msgstr "限速来源"
+
+# zhpilot C3X Chinese coverage
+msgid "Info"
+msgstr "信息"
+
+# zhpilot C3X Chinese coverage
+msgid "Warning"
+msgstr "警告"
+
+# zhpilot C3X Chinese coverage
+msgid "Assist"
+msgstr "辅助"
+
+# zhpilot C3X Chinese coverage
+msgid "None"
+msgstr "无"
+
+# zhpilot C3X Chinese coverage
+msgid "Fixed"
+msgstr "固定值"
+
+# zhpilot C3X Chinese coverage
+msgid "%"
+msgstr "百分比"
+
+# zhpilot C3X Chinese coverage
+msgid "Off: Disables the Speed Limit functions."
+msgstr "关闭：停用限速功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "Information: Displays the current road's speed limit."
+msgstr "信息：显示当前道路限速。"
+
+# zhpilot C3X Chinese coverage
+msgid "Warning: Provides a warning when exceeding the current road's speed limit."
+msgstr "警告：超过当前道路限速时提醒。"
+
+# zhpilot C3X Chinese coverage
+msgid "Assist: Adjusts the vehicle's cruise speed based on the current road's speed limit when operating the +/- buttons."
+msgstr "辅助：操作巡航增减速键时，根据当前道路限速调整巡航速度。"
+
+# zhpilot C3X Chinese coverage
+msgid "None: No Offset"
+msgstr "无：不增加偏移"
+
+# zhpilot C3X Chinese coverage
+msgid "Fixed: Adds a fixed offset [Speed Limit + Offset]"
+msgstr "固定值：限速加固定偏移"
+
+# zhpilot C3X Chinese coverage
+msgid "Percent: Adds a percent offset [Speed Limit + (Offset % Speed Limit)]"
+msgstr "百分比：限速加按百分比计算的偏移"
+
+# zhpilot C3X Chinese coverage
+msgid "Customize Source"
+msgstr "自定义来源"
+
+# zhpilot C3X Chinese coverage
+msgid "Speed Limit Offset"
+msgstr "限速偏移"
+
+# zhpilot C3X Chinese coverage
+msgid "Auto Lane Change by Blinker"
+msgstr "打灯自动变道"
+
+# zhpilot C3X Chinese coverage
+msgid "Set a timer to delay the auto lane change operation when the blinker is used. No nudge on the steering wheel is required to auto lane change if a timer is set. Default is Nudge.<br>Please use caution when using this feature. Only use the blinker when traffic and road conditions permit."
+msgstr "设定打灯后自动变道的等待时间。设置计时器后无需轻推方向盘，默认需要轻推。<br>请仅在交通及道路条件允许时使用转向灯申请变道。"
+
+# zhpilot C3X Chinese coverage
+msgid "Auto Lane Change: Delay with Blind Spot"
+msgstr "自动变道：盲区附加等待"
+
+# zhpilot C3X Chinese coverage
+msgid "Toggle to enable a delay timer for seamless lane changes when blind spot monitoring (BSM) detects a obstructing vehicle, ensuring safe maneuvering."
+msgstr "设置盲区阻挡后的附加等待时间。检测到盲区车辆时始终禁止系统变道；本次打灯需先关灯后才能重新申请。"
+
+# zhpilot C3X Chinese coverage
+msgid "Nudge"
+msgstr "轻推方向盘"
+
+# zhpilot C3X Chinese coverage
+msgid "Nudgeless"
+msgstr "无需轻推"
+
+# zhpilot C3X Chinese coverage
+msgid "s"
+msgstr "秒"
+
+# zhpilot C3X Chinese coverage
+msgid "Note: For vehicles without LFA/LKAS button, disabling this will prevent lateral control engagement."
+msgstr "注意：没有车道辅助按键的车型关闭此项后，将无法启用横向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature defaults to OFF, and does not allow selection due to vehicle limitations."
+msgstr "由于车辆限制，此功能固定关闭，无法选择。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature defaults to ON, and does not allow selection due to vehicle limitations."
+msgstr "由于车辆限制，此功能固定开启，无法选择。"
+
+# zhpilot C3X Chinese coverage
+msgid "This platform only supports Disengage mode due to vehicle limitations."
+msgstr "由于车辆限制，本车型只支持退出模式。"
+
+# zhpilot C3X Chinese coverage
+msgid "Remain Active"
+msgstr "保持启用"
+
+# zhpilot C3X Chinese coverage
+msgid "Remain Active: ALC will remain active when the brake pedal is pressed."
+msgstr "保持启用：踩刹车后横向控制继续工作。"
+
+# zhpilot C3X Chinese coverage
+msgid "Pause"
+msgstr "暂停"
+
+# zhpilot C3X Chinese coverage
+msgid "Pause: ALC will pause when the brake pedal is pressed."
+msgstr "暂停：踩刹车后暂停横向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Disengage"
+msgstr "退出"
+
+# zhpilot C3X Chinese coverage
+msgid "Disengage: ALC will disengage when the brake pedal is pressed."
+msgstr "退出：踩刹车后退出横向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Engage lateral and longitudinal control with cruise control engagement."
+msgstr "启用巡航时同时启用横向和纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Note: Once lateral control is engaged via UEM, it will remain engaged until it is manually disabled via the MADS button or car shut off."
+msgstr "注意：统一启用模式启动横向控制后，将保持启用，直到通过辅助驾驶按键手动关闭或车辆熄火。"
+
+# zhpilot C3X Chinese coverage
+msgid "Choose how Automatic Lane Centering (ALC) behaves after the brake pedal is manually pressed in sunnypilot."
+msgstr "设置手动踩刹车后车道居中辅助的行为。"
+
+# zhpilot C3X Chinese coverage
+msgid "Toggle with Main Cruise"
+msgstr "主巡航键切换"
+
+# zhpilot C3X Chinese coverage
+msgid "Unified Engagement Mode (UEM)"
+msgstr "横纵向统一启用模式"
+
+# zhpilot C3X Chinese coverage
+msgid "Steering Mode on Brake Pedal"
+msgstr "踩刹车时横向模式"
+
+# zhpilot C3X Chinese coverage
+msgid "Real-Time & Offline"
+msgstr "实时与离线"
+
+# zhpilot C3X Chinese coverage
+msgid "Offline Only"
+msgstr "仅离线"
+
+# zhpilot C3X Chinese coverage
+msgid "Select Torque Control Tune Version"
+msgstr "选择扭矩控制调校版本"
+
+# zhpilot C3X Chinese coverage
+msgid "Torque Control Tune Version"
+msgstr "扭矩控制调校版本"
+
+# zhpilot C3X Chinese coverage
+msgid "Self-Tune"
+msgstr "自动学习"
+
+# zhpilot C3X Chinese coverage
+msgid "Enables self-tune for Torque lateral control for platforms that do not use Torque lateral control by default."
+msgstr "为默认不使用扭矩横向控制的车型启用转向扭矩自学习。"
+
+# zhpilot C3X Chinese coverage
+msgid "Less Restrict Settings for Self-Tune (Beta)"
+msgstr "放宽自学习条件（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Less strict settings when using Self-Tune. This allows torqued to be more forgiving when learning values."
+msgstr "放宽扭矩自学习时的条件限制，使学习过程更宽容。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable Custom Tuning"
+msgstr "启用自定义调校"
+
+# zhpilot C3X Chinese coverage
+msgid "Enables custom tuning for Torque lateral control. Modifying Lateral Acceleration Factor and Friction below will override the offline values indicated in the YAML files within \"opendbc/car/torque_data\". The values will also be used live when \"Manual Real-Time Tuning\" toggle is enabled."
+msgstr "启用扭矩横向控制自定义参数。下方的横向加速度因子和摩擦补偿会覆盖车辆扭矩数据文件中的离线值。开启固定实时参数后，也会用于实时控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "Manual Real-Time Tuning"
+msgstr "固定实时参数"
+
+# zhpilot C3X Chinese coverage
+msgid "Enforces the torque lateral controller to use the fixed values instead of the learned values from Self-Tune. Enabling this toggle overrides Self-Tune values."
+msgstr "强制扭矩控制器使用固定值，覆盖自学习得到的数值。"
+
+# zhpilot C3X Chinese coverage
+msgid "Lateral Acceleration Factor"
+msgstr "横向加速度因子"
+
+# zhpilot C3X Chinese coverage
+msgid "Friction"
+msgstr "摩擦补偿"
+
+# zhpilot C3X Chinese coverage
+msgid "Unrecognized Vehicle"
+msgstr "未识别车辆"
+
+# zhpilot C3X Chinese coverage
+msgid "Select vehicle to force fingerprint manually."
+msgstr "手动选择车型，强制指定车辆指纹。"
+
+# zhpilot C3X Chinese coverage
+msgid "Colors represent vehicle fingerprint status:"
+msgstr "颜色代表车辆指纹状态："
+
+# zhpilot C3X Chinese coverage
+msgid "Select a vehicle"
+msgstr "选择车辆"
+
+# zhpilot C3X Chinese coverage
+msgid "No vehicle selected"
+msgstr "尚未选择车型"
+
+# zhpilot C3X Chinese coverage
+msgid "Fingerprinted automatically"
+msgstr "已自动识别车辆指纹"
+
+# zhpilot C3X Chinese coverage
+msgid "Manually selected fingerprint"
+msgstr "已手动选择车辆指纹"
+
+# zhpilot C3X Chinese coverage
+msgid "Not fingerprinted or manually selected"
+msgstr "未识别或未手动选择"
+
+# zhpilot C3X Chinese coverage
+msgid "This setting will take effect immediately."
+msgstr "此设置立即生效。"
+
+# zhpilot C3X Chinese coverage
+msgid "This setting will take effect once the device enters offroad state."
+msgstr "设备进入驻车状态后，此设置生效。"
+
+# zhpilot C3X Chinese coverage
+msgid "Search your vehicle"
+msgstr "搜索车型"
+
+# zhpilot C3X Chinese coverage
+msgid "Enter model year (e.g., 2021) and model (Toyota Corolla):"
+msgstr "输入年份和车型，例如“2024 哈弗猛龙”："
+
+# zhpilot C3X Chinese coverage
+msgid "Dynamic"
+msgstr "动态"
+
+# zhpilot C3X Chinese coverage
+msgid "Predictive"
+msgstr "预测"
+
+# zhpilot C3X Chinese coverage
+msgid "Custom Longitudinal Tuning"
+msgstr "自定义纵向调校"
+
+# zhpilot C3X Chinese coverage
+msgid "Your vehicle will use the Default longitudinal tuning."
+msgstr "车辆将使用默认纵向调校。"
+
+# zhpilot C3X Chinese coverage
+msgid "Your vehicle will use the Dynamic longitudinal tuning."
+msgstr "车辆将使用动态纵向调校。"
+
+# zhpilot C3X Chinese coverage
+msgid "Your vehicle will use the Predictive longitudinal tuning."
+msgstr "车辆将使用预测纵向调校。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature is unavailable while the car is onroad."
+msgstr "车辆处于行驶状态时，此功能不可用。"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature is unavailable because sunnypilot Longitudinal Control (Alpha) is not enabled."
+msgstr "未启用系统早期纵向控制，此功能不可用。"
+
+# zhpilot C3X Chinese coverage
+msgid "Stop and Go (Beta)"
+msgstr "停车起步（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Stop and Go for Manual Parking Brake (Beta)"
+msgstr "手动驻车制动车型停车起步（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "This feature is currently not available on this platform."
+msgstr "本车型暂不支持此功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."
+msgstr "为部分支持的斯巴鲁车型启用拥堵跟车自动恢复功能，仍处于测试阶段。"
+
+# zhpilot C3X Chinese coverage
+msgid "Experimental feature to enable stop and go for Subaru Global models with manual handbrake. Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"
+msgstr "为带手动驻车制动的斯巴鲁全球平台车型启用测试版停车起步功能；带电子驻车制动的车型应保持关闭。感谢 martinl 的实现。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enable \"Always Offroad\" in Device panel, or turn vehicle off to toggle."
+msgstr "请在设备页面启用始终驻车状态，或关闭车辆电源后再调整。"
+
+# zhpilot C3X Chinese coverage
+msgid "Cooperative Steering (Beta)"
+msgstr "协同转向（测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "Allows the driver to provide limited steering input while openpilot is engaged."
+msgstr "辅助驾驶启用时，允许驾驶员提供有限的转向输入。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot Longitudinal Control must be available and enabled for your vehicle to use this feature."
+msgstr "本车型需要支持并启用系统纵向控制，才能使用此功能。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot will not take over control of gas and brakes. Factory Toyota longitudinal control will be used."
+msgstr "系统不会接管油门和刹车，将使用丰田原车纵向控制。"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnypilot will allow some Toyota/Lexus cars to auto resume during stop and go traffic. This feature is only applicable to certain models that are able to use longitudinal control. This is an alpha feature. Use at your own risk."
+msgstr "允许部分丰田或雷克萨斯车型在拥堵停车后自动恢复行驶，仅适用于支持系统纵向控制的部分车型。此功能处于早期测试阶段。"
+
+# zhpilot C3X Chinese coverage
+msgid "Enforce Factory Longitudinal Control"
+msgstr "强制原车纵向控制"
+
+# zhpilot C3X Chinese coverage
+msgid "Stop and Go Hack (Alpha)"
+msgstr "自动停车起步兼容模式（早期测试）"
+
+# zhpilot C3X Chinese coverage
+msgid "active model"
+msgstr "当前模型"
+
+# zhpilot C3X Chinese coverage
+msgid "select model"
+msgstr "选择模型"
+
+# zhpilot C3X Chinese coverage
+msgid "cancel download"
+msgstr "取消下载"
+
+# zhpilot C3X Chinese coverage
+msgid "cache size"
+msgstr "缓存大小"
+
+# zhpilot C3X Chinese coverage
+msgid "download failed"
+msgstr "下载失败"
+
+# zhpilot C3X Chinese coverage
+msgid "error"
+msgstr "错误"
+
+# zhpilot C3X Chinese coverage
+msgid "downloading"
+msgstr "正在下载"
+
+# zhpilot C3X Chinese coverage
+msgid "progress"
+msgstr "进度"
+
+# zhpilot C3X Chinese coverage
+msgid "models"
+msgstr "模型"
+
+# zhpilot C3X Chinese coverage
+msgid "slide to exit always offroad"
+msgstr "滑动退出始终驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "slide to force offroad"
+msgstr "滑动强制进入驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "disengage to enable always offroad"
+msgstr "请先退出辅助驾驶，再启用始终驻车状态"
+
+# zhpilot C3X Chinese coverage
+msgid "device id"
+msgstr "设备标识"
+
+# zhpilot C3X Chinese coverage
+msgid "sponsor tier"
+msgstr "赞助等级"
+
+# zhpilot C3X Chinese coverage
+msgid "backup settings"
+msgstr "备份设置"
+
+# zhpilot C3X Chinese coverage
+msgid "restore settings"
+msgstr "恢复设置"
+
+# zhpilot C3X Chinese coverage
+msgid "slide to restore"
+msgstr "滑动恢复"
+
+# zhpilot C3X Chinese coverage
+msgid "slide to backup"
+msgstr "滑动备份"
+
+# zhpilot C3X Chinese coverage
+msgid "enable sunnylink"
+msgstr "启用远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink uploader"
+msgstr "远程云上传"
+
+# zhpilot C3X Chinese coverage
+msgid "thanks"
+msgstr "感谢"
+
+# zhpilot C3X Chinese coverage
+msgid "sponsor"
+msgstr "赞助"
+
+# zhpilot C3X Chinese coverage
+msgid "paired"
+msgstr "已配对"
+
+# zhpilot C3X Chinese coverage
+msgid "pair"
+msgstr "配对"
+
+# zhpilot C3X Chinese coverage
+msgid "no internet"
+msgstr "无网络连接"
+
+# zhpilot C3X Chinese coverage
+msgid "please connect to WiFi & try again"
+msgstr "请连接无线网络后重试"
+
+# zhpilot C3X Chinese coverage
+msgid "backing up"
+msgstr "正在备份"
+
+# zhpilot C3X Chinese coverage
+msgid "sunnylink dongle id not found"
+msgstr "未找到远程云服务设备标识"
+
+# zhpilot C3X Chinese coverage
+msgid "please reboot & try again"
+msgstr "请重启后重试"
+
+# zhpilot C3X Chinese coverage
+msgid "backup"
+msgstr "备份"
+
+# zhpilot C3X Chinese coverage
+msgid "failed"
+msgstr "失败"
+
+# zhpilot C3X Chinese coverage
+msgid "restoring"
+msgstr "正在恢复"
+
+# zhpilot C3X Chinese coverage
+msgid "restore"
+msgstr "恢复"
+
+# zhpilot C3X Chinese coverage
+msgid "settings backed up"
+msgstr "设置已备份"
+
+# zhpilot C3X Chinese coverage
+msgid "unable to restore"
+msgstr "无法恢复"
+
+# zhpilot C3X Chinese coverage
+msgid "pair with sunnylink"
+msgstr "配对远程云服务"
+
+# zhpilot C3X Chinese coverage
+msgid "become a sunnypilot sponsor"
+msgstr "赞助项目"
+
+# zhpilot translated driving alert
+msgid "Speed Error: {} m/s"
+msgstr "速度误差：{} 米/秒"
+
+# zhpilot translated driving alert
+msgid "Remount Device (Pitch: {}°, Yaw: {}°)"
+msgstr "请重新安装设备（俯仰角：{}°，偏航角：{}°）"
+
+# zhpilot translated driving alert
+msgid "Gas: {}%, Steer: {}%"
+msgstr "油门：{}%，转向：{}%"
+
+# zhpilot translated driving alert
+msgid "Toggle stock LKAS on or off to engage"
+msgstr "切换原车车道保持开关以启用"
+
+# zhpilot translated driving alert
+msgid "WARNING: This branch is not tested"
+msgstr "警告：此分支未经测试"
+
+# zhpilot translated driving alert
+msgid "Drive above {} to engage"
+msgstr "车速超过 {} 后可启用"
+
+# zhpilot translated driving alert
+msgid "Steer Assist Unavailable Below {}"
+msgstr "车速低于 {}，转向辅助不可用"
+
+# zhpilot translated driving alert
+msgid "Recalibrating"
+msgstr "正在重新校准"
+
+# zhpilot translated driving alert
+msgid "Calibrating"
+msgstr "正在校准"
+
+# zhpilot translated driving alert
+msgid "Drive Above {}"
+msgstr "请以高于 {} 的车速行驶"
+
+# zhpilot translated driving alert
+msgid "Recording Audio Feedback"
+msgstr "正在录制语音反馈"
+
+# zhpilot translated driving alert
+msgid "{} second{} remaining. Press again to save early."
+msgstr "剩余 {0} 秒，再按一次可提前保存。"
+
+# zhpilot translated driving alert
+msgid "Out of Storage"
+msgstr "存储空间不足"
+
+# zhpilot translated driving alert
+msgid "{}% full"
+msgstr "已使用 {}%"
+
+# zhpilot translated driving alert
+msgid "Camera Malfunction"
+msgstr "摄像头故障"
+
+# zhpilot translated driving alert
+msgid "Calibration Invalid"
+msgstr "校准无效"
+
+# zhpilot translated driving alert
+msgid "Steering misalignment detected"
+msgstr "检测到转向偏移"
+
+# zhpilot translated driving alert
+msgid "Angle offset too high (Offset: {}°)"
+msgstr "转角偏移过大（偏移：{}°）"
+
+# zhpilot translated driving alert
+msgid "System Overheated"
+msgstr "系统过热"
+
+# zhpilot translated driving alert
+msgid "{} °C"
+msgstr "{} 摄氏度"
+
+# zhpilot translated driving alert
+msgid "Low Memory"
+msgstr "内存不足"
+
+# zhpilot translated driving alert
+msgid "{}% used"
+msgstr "已使用 {}%"
+
+# zhpilot translated driving alert
+msgid "High CPU Usage"
+msgstr "处理器负载过高"
+
+# zhpilot translated driving alert
+msgid "Driving Model Lagging"
+msgstr "驾驶模型运行延迟"
+
+# zhpilot translated driving alert
+msgid "{}% frames dropped"
+msgstr "丢帧比例：{}%"
+
+# zhpilot translated driving alert
+msgid "Joystick Mode"
+msgstr "手柄调试模式"
+
+# zhpilot translated driving alert
+msgid "Driving Personality: {}"
+msgstr "跟车风格：{}"
+
+# zhpilot translated driving alert
+msgid "Switch to Traffic-Aware Cruise Control to engage"
+msgstr "请切换至感知交通的巡航模式以启用"
+
+# zhpilot translated driving alert
+msgid "Invalid LKAS setting"
+msgstr "车道保持设置无效"
+
+# zhpilot translated driving alert
+msgid "Posenet Speed Invalid"
+msgstr "视觉定位速度无效"
+
+# zhpilot translated driving alert
+msgid "Process Not Running"
+msgstr "进程未运行"
+
+# zhpilot translated driving alert
+msgid "Communication Issue Between Processes"
+msgstr "进程间通信异常"
+
+# zhpilot translated driving alert
+msgid "Steer ratio mismatch"
+msgstr "转向传动比不匹配"
+
+# zhpilot translated driving alert
+msgid "Steering rack geometry may be off (Ratio: {})"
+msgstr "转向机构几何参数可能异常（传动比：{}）"
+
+# zhpilot translated driving alert
+msgid "Active"
+msgstr "启用"
+
+# zhpilot translated driving alert
+msgid "Enable your car's LKAS to engage"
+msgstr "请先启用原车车道保持"
+
+# zhpilot translated driving alert
+msgid "Ensure road ahead is clear"
+msgstr "请确保前方道路畅通"
+
+# zhpilot translated driving alert
+msgid "System Initializing"
+msgstr "系统初始化中"
+
+# zhpilot translated driving alert
+msgid "Be ready to take over at any time"
+msgstr "请随时准备接管"
+
+# zhpilot translated driving alert
+msgid "Dashcam mode"
+msgstr "行车记录模式"
+
+# zhpilot translated driving alert
+msgid "Dashcam mode for unsupported car"
+msgstr "不支持的车型，仅行车记录"
+
+# zhpilot translated driving alert
+msgid "Dashcam Mode"
+msgstr "行车记录模式"
+
+# zhpilot translated driving alert
+msgid "Security Key Not Available"
+msgstr "安全密钥不可用"
+
+# zhpilot translated driving alert
+msgid "Car Unrecognized"
+msgstr "未识别车辆"
+
+# zhpilot translated driving alert
+msgid "BRAKE!"
+msgstr "刹车！"
+
+# zhpilot translated driving alert
+msgid "Emergency Braking: Risk of Collision"
+msgstr "紧急制动：存在碰撞风险"
+
+# zhpilot translated driving alert
+msgid "AEB: Risk of Collision"
+msgstr "自动紧急制动：存在碰撞风险"
+
+# zhpilot translated driving alert
+msgid "Stock AEB: Risk of Collision"
+msgstr "原车自动紧急制动：存在碰撞风险"
+
+# zhpilot translated driving alert
+msgid "Stock LKAS: Lane Departure Detected"
+msgstr "原车车道保持：检测到偏离车道"
+
+# zhpilot translated driving alert
+msgid "Risk of Collision"
+msgstr "存在碰撞风险"
+
+# zhpilot translated driving alert
+msgid "Lane Departure Detected"
+msgstr "检测到偏离车道"
+
+# zhpilot translated driving alert
+msgid "Steering Assist Temporarily Unavailable"
+msgstr "转向辅助暂不可用"
+
+# zhpilot translated driving alert
+msgid "Pay Attention"
+msgstr "请注意驾驶"
+
+# zhpilot translated driving alert
+msgid "Driver Distracted"
+msgstr "驾驶员分心"
+
+# zhpilot translated driving alert
+msgid "DISENGAGE IMMEDIATELY"
+msgstr "请立即退出辅助驾驶"
+
+# zhpilot translated driving alert
+msgid "Touch Steering Wheel: No Face Detected"
+msgstr "请握住方向盘：未检测到人脸"
+
+# zhpilot translated driving alert
+msgid "Touch Steering Wheel"
+msgstr "请握住方向盘"
+
+# zhpilot translated driving alert
+msgid "Driver Unresponsive"
+msgstr "驾驶员无响应"
+
+# zhpilot translated driving alert
+msgid "TAKE CONTROL"
+msgstr "请接管车辆"
+
+# zhpilot translated driving alert
+msgid "Resume Driving Manually"
+msgstr "请恢复手动驾驶"
+
+# zhpilot translated driving alert
+msgid "Press Resume to Exit Standstill"
+msgstr "按恢复键退出停车状态"
+
+# zhpilot translated driving alert
+msgid "Steer Left to Start Lane Change Once Safe"
+msgstr "确认安全后轻推方向盘向左变道"
+
+# zhpilot translated driving alert
+msgid "Steer Right to Start Lane Change Once Safe"
+msgstr "确认安全后轻推方向盘向右变道"
+
+# zhpilot translated driving alert
+msgid "Car Detected in Blindspot"
+msgstr "盲区检测到车辆，禁止变道"
+
+# zhpilot translated driving alert
+msgid "Changing Lanes"
+msgstr "正在变道"
+
+# zhpilot translated driving alert
+msgid "Take Control"
+msgstr "请接管车辆"
+
+# zhpilot translated driving alert
+msgid "Turn Exceeds Steering Limit"
+msgstr "弯道超出转向能力"
+
+# zhpilot translated driving alert
+msgid "Fan Malfunction"
+msgstr "风扇故障"
+
+# zhpilot translated driving alert
+msgid "Likely Hardware Issue"
+msgstr "可能存在硬件问题"
+
+# zhpilot translated driving alert
+msgid "Camera Malfunction: Reboot Your Device"
+msgstr "摄像头故障，请重启设备"
+
+# zhpilot translated driving alert
+msgid "Camera Frame Rate Low"
+msgstr "摄像头帧率过低"
+
+# zhpilot translated driving alert
+msgid "Reboot your Device"
+msgstr "请重启设备"
+
+# zhpilot translated driving alert
+msgid "Camera Frame Rate Low: Reboot Your Device"
+msgstr "摄像头帧率过低，请重启设备"
+
+# zhpilot translated driving alert
+msgid "locationd Temporary Error"
+msgstr "定位进程暂时异常"
+
+# zhpilot translated driving alert
+msgid "locationd Permanent Error"
+msgstr "定位进程持续异常"
+
+# zhpilot translated driving alert
+msgid "paramsd Temporary Error"
+msgstr "参数学习进程暂时异常"
+
+# zhpilot translated driving alert
+msgid "paramsd Permanent Error"
+msgstr "参数学习进程持续异常"
+
+# zhpilot translated driving alert
+msgid "Cancel Pressed"
+msgstr "已按取消键"
+
+# zhpilot translated driving alert
+msgid "Press Resume to Exit Brake Hold"
+msgstr "按恢复键退出自动驻车"
+
+# zhpilot translated driving alert
+msgid "Parking Brake Engaged"
+msgstr "驻车制动已启用"
+
+# zhpilot translated driving alert
+msgid "Pedal Pressed"
+msgstr "已踩踏板"
+
+# zhpilot translated driving alert
+msgid "Steering Pressed"
+msgstr "驾驶员转动方向盘"
+
+# zhpilot translated driving alert
+msgid "Release Brake to Engage"
+msgstr "松开刹车后可启用"
+
+# zhpilot translated driving alert
+msgid "Press Set to Engage"
+msgstr "按设定键启用"
+
+# zhpilot translated driving alert
+msgid "Adaptive Cruise Disabled"
+msgstr "自适应巡航已关闭"
+
+# zhpilot translated driving alert
+msgid "Steering Temporarily Unavailable"
+msgstr "转向暂不可用"
+
+# zhpilot translated driving alert
+msgid "Vehicle Steering Time Limit"
+msgstr "达到车辆连续转向时限"
+
+# zhpilot translated driving alert
+msgid "Sensor Data Invalid"
+msgstr "传感器数据无效"
+
+# zhpilot translated driving alert
+msgid "Possible Hardware Issue"
+msgstr "可能存在硬件问题"
+
+# zhpilot translated driving alert
+msgid "Distraction Level Too High"
+msgstr "驾驶员分心程度过高"
+
+# zhpilot translated driving alert
+msgid "Excessive Actuation"
+msgstr "检测到异常控制动作"
+
+# zhpilot translated driving alert
+msgid "Gear not D"
+msgstr "档位不在前进档"
+
+# zhpilot translated driving alert
+msgid "Calibration Invalid: Remount Device & Recalibrate"
+msgstr "校准无效，请重新安装设备并校准"
+
+# zhpilot translated driving alert
+msgid "Calibration Incomplete"
+msgstr "校准未完成"
+
+# zhpilot translated driving alert
+msgid "Calibration in Progress"
+msgstr "正在校准"
+
+# zhpilot translated driving alert
+msgid "Device Remount Detected: Recalibrating"
+msgstr "检测到设备安装位置变化，正在重新校准"
+
+# zhpilot translated driving alert
+msgid "Remount Detected: Recalibrating"
+msgstr "检测到重新安装，正在校准"
+
+# zhpilot translated driving alert
+msgid "Door Open"
+msgstr "车门未关闭"
+
+# zhpilot translated driving alert
+msgid "Seatbelt Unlatched"
+msgstr "安全带未系"
+
+# zhpilot translated driving alert
+msgid "Electronic Stability Control Disabled"
+msgstr "车身稳定控制已关闭"
+
+# zhpilot translated driving alert
+msgid "Low Battery"
+msgstr "电池电量低"
+
+# zhpilot translated driving alert
+msgid "Low Communication Rate Between Processes"
+msgstr "进程间通信频率过低"
+
+# zhpilot translated driving alert
+msgid "System Lagging"
+msgstr "系统运行延迟"
+
+# zhpilot translated driving alert
+msgid "Selfdrive Process Lagging: Reboot Your Device"
+msgstr "辅助驾驶进程延迟，请重启设备"
+
+# zhpilot translated driving alert
+msgid "Radar Error: Restart the Car"
+msgstr "雷达故障，请重启车辆"
+
+# zhpilot translated driving alert
+msgid "Radar Temporarily Unavailable"
+msgstr "雷达暂不可用"
+
+# zhpilot translated driving alert
+msgid "Device Fell Off Mount"
+msgstr "设备脱离支架"
+
+# zhpilot translated driving alert
+msgid "Low Memory: Reboot Your Device"
+msgstr "内存不足，请重启设备"
+
+# zhpilot translated driving alert
+msgid "Cruise Fault: Restart the Car"
+msgstr "巡航故障，请重启车辆"
+
+# zhpilot translated driving alert
+msgid "Cruise Fault: Restart the car to engage"
+msgstr "巡航故障，请重启车辆后启用"
+
+# zhpilot translated driving alert
+msgid "Electronic Stability Control Active"
+msgstr "车身稳定控制正在介入"
+
+# zhpilot translated driving alert
+msgid "Controls Mismatch"
+msgstr "控制状态不匹配"
+
+# zhpilot translated driving alert
+msgid "USB Error: Reboot Your Device"
+msgstr "通用串行总线连接异常，请重启设备"
+
+# zhpilot translated driving alert
+msgid "Unknown Vehicle Variant"
+msgstr "未知车辆配置"
+
+# zhpilot translated driving alert
+msgid "CAN Bus Disconnected"
+msgstr "车辆总线断开"
+
+# zhpilot translated driving alert
+msgid "CAN Bus Disconnected: Likely Faulty Cable"
+msgstr "车辆总线断开，线缆可能故障"
+
+# zhpilot translated driving alert
+msgid "CAN Bus Disconnected: Check Connections"
+msgstr "车辆总线断开，请检查连接"
+
+# zhpilot translated driving alert
+msgid "LKAS Fault: Restart the Car"
+msgstr "车道保持故障，请重启车辆"
+
+# zhpilot translated driving alert
+msgid "LKAS Fault: Restart the car to engage"
+msgstr "车道保持故障，请重启车辆后启用"
+
+# zhpilot translated driving alert
+msgid "Reverse\nGear"
+msgstr "倒车\n档位"
+
+# zhpilot translated driving alert
+msgid "Reverse Gear"
+msgstr "倒车档位"
+
+# zhpilot translated driving alert
+msgid "Cruise Is Off"
+msgstr "巡航已关闭"
+
+# zhpilot translated driving alert
+msgid "Harness Relay Malfunction"
+msgstr "线束继电器故障"
+
+# zhpilot translated driving alert
+msgid "Check Hardware"
+msgstr "请检查硬件"
+
+# zhpilot translated driving alert
+msgid "openpilot Canceled"
+msgstr "辅助驾驶已取消"
+
+# zhpilot translated driving alert
+msgid "Speed too low"
+msgstr "车速过低"
+
+# zhpilot translated driving alert
+msgid "Speed Too High"
+msgstr "车速过高"
+
+# zhpilot translated driving alert
+msgid "Model uncertain at this speed"
+msgstr "当前车速下模型置信度不足"
+
+# zhpilot translated driving alert
+msgid "Slow down to engage"
+msgstr "请减速后启用"
+
+# zhpilot translated driving alert
+msgid "Vehicle Sensors Invalid"
+msgstr "车辆传感器数据无效"
+
+# zhpilot translated driving alert
+msgid "Vehicle Sensors Calibrating"
+msgstr "车辆传感器正在校准"
+
+# zhpilot translated driving alert
+msgid "Drive to Calibrate"
+msgstr "请行驶以完成校准"
+
+# zhpilot translated driving alert
+msgid "Bookmark Saved"
+msgstr "行驶标记已保存"
+
+# zhpilot translated driving alert
+msgid "Abnormal tire stiffness"
+msgstr "轮胎刚度异常"
+
+# zhpilot translated driving alert
+msgid "Check tires, pressure, or alignment (Factor: {})"
+msgstr "请检查轮胎、胎压或四轮定位（系数：{}）"
+
+# zhpilot translated driving alert
+msgid "Disable your car's stock LKAS to engage"
+msgstr "请先关闭原车车道保持，再启用辅助驾驶"
+
+# zhpilot translated driving alert
+msgid "Press Resume"
+msgstr "请按恢复键"
+
+# zhpilot translated driving alert
+msgid "Steer Left"
+msgstr "请向左轻推方向盘"
+
+# zhpilot translated driving alert
+msgid "Confirm Lane Change"
+msgstr "请确认变道"
+
+# zhpilot translated driving alert
+msgid "Steer Right"
+msgstr "请向右轻推方向盘"
+
+# zhpilot translated driving alert
+msgid "Car in Blindspot"
+msgstr "盲区有车，禁止变道"
+
+# zhpilot translated driving alert
+msgid "take control"
+msgstr "请接管车辆"
+
+# zhpilot translated driving alert
+msgid "turn exceeds limit"
+msgstr "转弯超出能力"
+
+# zhpilot translated driving alert
+msgid "Reverse"
+msgstr "倒车"
+
+# zhpilot translated driving alert
+msgid "Adjusting to {} {} speed limit"
+msgstr "正在调整至 {} {} 的道路限速"
+
+# zhpilot translated driving alert
+msgid "Speed Limit Assist: set to {} {} to engage"
+msgstr "限速辅助：将速度设为 {} {} 后启用"
+
+# zhpilot translated driving alert
+msgid "Automatic Lane Centering is OFF"
+msgstr "车道居中辅助已关闭"
+
+# zhpilot translated driving alert
+msgid "Manual Steering Required"
+msgstr "需要手动转向"
+
+# zhpilot translated driving alert
+msgid "Smart/Adaptive Cruise Control: OFF"
+msgstr "智能或自适应巡航已关闭"
+
+# zhpilot translated driving alert
+msgid "Manual Speed Control Required"
+msgstr "需要手动控制车速"
+
+# zhpilot translated driving alert
+msgid "Brake Hold Active"
+msgstr "自动驻车已启用"
+
+# zhpilot translated driving alert
+msgid "openpilot Unavailable"
+msgstr "辅助驾驶不可用"
+
+# zhpilot translated driving alert
+msgid "Controls Mismatch: Lateral"
+msgstr "横向控制状态不匹配"
+
+# zhpilot translated driving alert
+msgid "Experimental Mode Switched"
+msgstr "实验模式已切换"
+
+# zhpilot translated driving alert
+msgid "Turning Left"
+msgstr "正在左转"
+
+# zhpilot translated driving alert
+msgid "Turning Right"
+msgstr "正在右转"
+
+# zhpilot translated driving alert
+msgid "Auto adjusting to speed limit"
+msgstr "正在自动调整至道路限速"
+
+# zhpilot translated driving alert
+msgid "Set speed changed"
+msgstr "设定车速已更改"
+
+# zhpilot translated driving alert
+msgid "Auto adjusting to last speed limit"
+msgstr "正在自动调整至上次道路限速"
+
+# zhpilot translated driving alert
+msgid "Press + to confirm speed limit"
+msgstr "按加速键确认道路限速"
+
+# zhpilot translated driving alert
+msgid "Press - to confirm speed limit"
+msgstr "按减速键确认道路限速"
+
+# zhpilot translated driving alert
+msgid "Device temperature too high. System cooling down before starting. Current internal component temperature: %1"
+msgstr "设备温度过高，系统正在冷却，冷却完成后才可启动。当前内部部件温度：%1"
+
+# zhpilot translated driving alert
+msgid "Immediately connect to the internet to check for updates. If you do not connect to the internet, sunnypilot won't engage in %1"
+msgstr "请立即联网检查更新。如未连接网络，系统将在 %1 后无法启用。"
+
+# zhpilot translated driving alert
+msgid "Connect to internet to check for updates. sunnypilot won't automatically start until it connects to internet to check for updates."
+msgstr "请联网检查更新。连接网络并完成检查后，系统才能自动启动。"
+
+# zhpilot translated driving alert
+msgid "Unable to download updates\n%1"
+msgstr "无法下载更新\n%1"
+
+# zhpilot translated driving alert
+msgid "Taking camera snapshots. System won't start until finished."
+msgstr "正在拍摄摄像头快照，完成后系统才能启动。"
+
+# zhpilot translated driving alert
+msgid "An update to your device's operating system is downloading in the background. You will be prompted to update when it's ready to install."
+msgstr "设备操作系统更新正在后台下载，准备就绪后会提示安装。"
+
+# zhpilot translated driving alert
+msgid "Failed to register with comma.ai backend. It will not connect or upload to comma.ai servers, and receives no support from comma.ai. If this is a device purchased at comma.ai/shop, open a ticket at https://comma.ai/support."
+msgstr "无法向 comma.ai 后台注册。设备无法连接或上传至其服务器，也无法获得其支持。若设备购自官方商店，请访问 https://comma.ai/support 提交支持请求。"
+
+# zhpilot translated driving alert
+msgid "sunnypilot was unable to identify your car. Your car is either unsupported or its ECUs are not recognized. Please submit a pull request to add the firmware versions to the proper vehicle. Need help? Join discord.comma.ai."
+msgstr "系统未能识别车辆。车型可能不受支持，或电子控制器版本尚未收录。请提交相应固件版本，或访问 discord.comma.ai 寻求帮助。"
+
+# zhpilot translated driving alert
+msgid "sunnypilot detected a change in the device's mounting position. Ensure the device is fully seated in the mount and the mount is firmly secured to the windshield."
+msgstr "检测到设备安装位置变化。请确认设备完全装入支架，支架牢固固定在挡风玻璃上。"
+
+# zhpilot translated driving alert
+msgid "OpenStreetMap database is out of date. New maps must be downloaded if you wish to continue using OpenStreetMap data for Enhanced Speed Control and road name display.\n\n%1"
+msgstr "开源地图数据库已过期。若要继续使用增强控速和道路名称显示，请重新下载地图。\n\n%1"
+
+# zhpilot translated driving alert
+msgid "Poor visibility detected for driver monitoring. Ensure the device has a clear view of the driver. This can be checked in the device settings. Extreme lighting conditions and/or unconventional mounting positions may also trigger this alert."
+msgstr "驾驶员监测视野不佳。请确认摄像头能够清楚看到驾驶员，可在设备设置中检查。极端光照或不常见的安装位置也可能触发此提醒。"
+
+# zhpilot translated driving alert
+msgid "Excessive %1 actuation detected on your last drive. Please contact support at https://comma.ai/support and share your device's Dongle ID for troubleshooting."
+msgstr "上次行驶检测到异常的%1控制动作。请访问 https://comma.ai/support 联系支持，并提供设备标识以便排查。"
+
+# zhpilot translated driving alert
+msgid "<b>Unsupported branch detected</b> - The current version of <b><u>%1</u></b> branch is no longer supported on the comma three. Please go to <b>[Device > Software]</b> and install a supported branch with <b><u>-tici</u></b> in the branch name for the comma three."
+msgstr "<b>检测到不支持的分支</b>：当前 <b><u>%1</u></b> 分支版本已不支持第三代设备。请在<b>设备 > 软件</b>页面安装名称包含 <b><u>-tici</u></b> 的兼容分支。"
+
+msgid "system booting"
+msgstr "系统正在启动"
+
+msgid "openpilot can't start\ncheck alerts"
+msgstr "系统无法启动\n请查看警报"
+
+msgid "start the car to\nuse sunnypilot"
+msgstr "请启动车辆\n以使用辅助驾驶"
+
+msgid "update sunnypilot"
+msgstr "更新辅助驾驶系统"
+
+msgid "wi-fi"
+msgstr "无线网络"
+
+msgid "DELETING..."
+msgstr "正在删除…"
+
+msgid "🚀 sunnylink 🚀"
+msgstr "🚀 远程云服务 🚀"
+
+msgid "Select the version of Torque Control Tune to use."
+msgstr "选择要使用的扭矩控制调校版本。"
+
+msgid "try again later."
+msgstr "请稍后重试。"
+
+msgid "slide to restart"
+msgstr "滑动重启"
+
+msgid "download\n& install"
+msgstr "下载\n并安装"
+
+msgid "update failed"
+msgstr "更新失败"
+
+msgid "System Reset"
+msgstr "系统重置"
+
+msgid "WARNING: Low Voltage"
+msgstr "警告：电压过低"
+
+msgid "Power your device in a car with a harness or proceed at your own risk."
+msgstr "请通过车内线束为设备供电；使用其他供电方式可能存在风险。"
+
+msgid "Continue"
+msgstr "继续"
+
+msgid "Getting Started"
+msgstr "开始使用"
+
+msgid "Before we get on the road, let's finish installation and cover some details."
+msgstr "上路之前，请先完成安装并了解使用要点。"
+
+msgid "Choose Software to Use"
+msgstr "选择要使用的软件"
+
+msgid "Reboot device"
+msgstr "重启设备"
+
+msgid "Start over"
+msgstr "重新开始"
+
+msgid "Download Failed"
+msgstr "下载失败"
+
+msgid "Waiting for internet"
+msgstr "正在等待网络连接"
+
+msgid "Connect to Wi-Fi"
+msgstr "连接无线网络"
+
+msgid "Scroll to continue"
+msgstr "向下滚动以继续"
+
+msgid "WARNING: Custom Software"
+msgstr "警告：自定义软件"
+
+msgid "Use caution when installing third-party software.\n\n⚠️ It has not been tested by comma.\n\n⚠️ It may not comply with relevant safety standards.\n\n⚠️ It may cause damage to your device and/or vehicle.\n\nIf you'd like to proceed, use https://flash.comma.ai to restore your device to a factory state later."
+msgstr "安装第三方软件时请谨慎。\n\n⚠️ 此软件未经 comma 测试。\n\n⚠️ 可能不符合相关安全标准。\n\n⚠️ 可能损坏设备或车辆。\n\n继续安装后，如需恢复设备出厂系统，可访问 https://flash.comma.ai。"
+
+msgid "Downloading..."
+msgstr "正在下载…"
+
+msgid "Enter URL"
+msgstr "输入网址"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Update Required"
+msgstr "需要更新"
+
+msgid "Keyboard Input"
+msgstr "键盘输入"

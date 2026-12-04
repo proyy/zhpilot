@@ -18,6 +18,7 @@ function c3x_session {
     unset NOBOARD
   fi
 
+  if ! systemctl cat weston.service >/dev/null 2>&1; then unset XDG_RUNTIME_DIR WAYLAND_DISPLAY; return 0; fi
   export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
   if [[ "$WAYLAND_DISPLAY" == /* ]]; then
     socket="$WAYLAND_DISPLAY"

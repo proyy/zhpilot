@@ -5,6 +5,7 @@ from opendbc.car.interfaces import MAX_CTRL_SPEED
 from opendbc.car.toyota.values import ToyotaFlags
 
 from openpilot.selfdrive.selfdrived.events import Events
+from openpilot.common.swaglog import cloudlog
 
 ButtonType = structs.CarState.ButtonEvent.Type
 GearShifter = structs.CarState.GearShifter
@@ -37,6 +38,16 @@ class CarSpecificEvents:
         events.add(EventName.belowSteerSpeed)
 
     elif self.CP.brand == 'gwm':
+      if CS.canValid and CS.cruiseState.enabled != CS_prev.cruiseState.enabled:
+        # Factory ACC state is diagnostic only in host-owner mode. It must
+        # never create a host disengagement or a synthetic resume request.
+        cloudlog.event('gwm_oem_acc_transition', factoryEnabled=CS.cruiseState.enabled,
+                      hostEnabled=CC.enabled, longActive=CC.longActive,
+                      speed=CS.vEgo, gasPressed=CS.gasPressed, brakePressed=CS.brakePressed)
+      if CS.steerFaultPermanent and not CS_prev.steerFaultPermanent:
+        cloudlog.event('gwm_eps_fault_disengage', speed=CS.vEgo, steeringAngle=CS.steeringAngleDeg,
+                      driverTorque=CS.steeringTorque, epsTorque=CS.steeringTorqueEps,
+                      oemAcc=CS.cruiseState.enabled, error=True)
       # Keep braking as a disengage. Accelerator is handled as a longitudinal
       # override so it does not cancel lateral control or host engagement.
       if CS.cruiseState.enabled and CS.brakePressed:

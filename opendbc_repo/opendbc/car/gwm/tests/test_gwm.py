@@ -10,6 +10,17 @@ from opendbc.car.gwm.values import CAR, CanBus, CarControllerParams
 DBC_NAME = "gwm_tank_500_pt"
 
 
+def fresh_inputs(ci, timestamp=1):
+  """Controller unit fixtures need valid CAN, matching live runtime inputs."""
+  cs=ci.CS
+  for name, addr, values in (("acc",0x143,cs.acc_stock_values),("steer",0x12B,cs.steer_stock_values)):
+    setattr(cs, name+"_stock_data", ci.CC.packer.make_can_msg(addr, 2, values)[1])
+    setattr(cs, name+"_stock_timestamp", timestamp)
+  cs.eps_stock_data=ci.CC.packer.make_can_msg(0x147,0,{})[1]
+  cs.eps_stock_timestamp=cs.can_input_timestamp=timestamp
+  cs.out.canValid=True
+
+
 class TestTank500(unittest.TestCase):
   def setUp(self):
     self.packer = CANPacker(DBC_NAME)
@@ -78,6 +89,7 @@ class TestTank500(unittest.TestCase):
     cc.enabled = True
     cs = self.interface.CS
     self.interface.update([])
+    fresh_inputs(self.interface)
     cs.out.cruiseState.enabled = True
     for active, expected_states in ((False, []), (True, [3]), (False, [2]), (False, [])):
       cc.longActive = active
@@ -101,6 +113,7 @@ class TestTank500(unittest.TestCase):
     cc, cc_sp = structs.CarControl(), structs.CarControlSP()
     cc.enabled = True
     self.interface.update([])
+    fresh_inputs(self.interface)
     cs = self.interface.CS
     cs.out.cruiseState.enabled = True
     cc.longActive = True
@@ -143,6 +156,7 @@ class TestTank500(unittest.TestCase):
     cc.latActive = True
     cc.actuators.torque = 1.0
     self.interface.update([])
+    fresh_inputs(self.interface)
     cs = self.interface.CS
     cs.out.cruiseState.enabled = True
     for enabled, expected in ((False, None), (False, None), (True, 4), (True, 8),
@@ -208,6 +222,7 @@ class TestTank500(unittest.TestCase):
     # Native Nov 13 stalk frame, followed by the next camera-directed counter.
     stalk = bytes.fromhex("c1029108fc00000b")
     self.interface.update([(1, [(0xA1, stalk, CanBus.main)])])
+    fresh_inputs(self.interface)
     cs.acc_stock_values = {"COUNTER_BRAKE": 14}
     cs.out.cruiseState.enabled = True
     cs.steer_stock_values = {"COUNTER": 6}
@@ -225,6 +240,7 @@ class TestTank500(unittest.TestCase):
     cc.actuators.accel = -1.0
     cc.actuators.torque = 1.0
     self.interface.update([])
+    fresh_inputs(self.interface)
     cs = self.interface.CS
     # (cruise, gas, brake, lat_active, long_active). Accelerator is a longitudinal
     # override only (steering stays engaged); brake releases both axes. Engagement
@@ -295,6 +311,7 @@ class TestGwmProfiles(unittest.TestCase):
       cps = CarInterface.get_params_sp(cp, model, {}, [], False, False, False)
       ci = CarInterface(cp, cps)
       ci.update([])
+      fresh_inputs(ci)
       ci.CS.out.cruiseState.enabled = True
       cc = structs.CarControl(enabled=True, latActive=True, longActive=True)
       _, frames = ci.apply(cc, structs.CarControlSP(), 1)

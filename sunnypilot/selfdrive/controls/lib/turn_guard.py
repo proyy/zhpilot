@@ -81,6 +81,10 @@ class TurnGuard:
       yr = list(model.orientationRate.z); vx = list(model.velocity.x)
       n = min(len(yr), len(vx))
       T = t if t else [10.0 * (i / 32) ** 2 for i in range(33)]
+      if (n < 2 or len(yr) != len(vx) or len(T) < n or
+          not all(math.isfinite(v) for v in (*yr, *vx, *T)) or
+          any(T[i] <= T[i - 1] for i in range(1, n))):
+        return 0.0, 0.0
       k = 0.0
       for i in range(n):
         if T[i] > PLAN_T: break

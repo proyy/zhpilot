@@ -397,11 +397,11 @@ class ListItem(Widget):
 
   @property
   def title(self):
-    return _resolve_value(self._title, "")
+    return tr(_resolve_value(self._title, ""))
 
   @property
   def description(self):
-    return _resolve_value(self._description, "")
+    return tr(_resolve_value(self._description, ""))
 
   def get_item_height(self, font: rl.Font, max_width: int) -> float:
     if not self.is_visible:

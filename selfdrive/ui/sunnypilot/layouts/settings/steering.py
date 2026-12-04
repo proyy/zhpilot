@@ -139,9 +139,16 @@ class SteeringLayout(Widget):
       self._nnlc_toggle.action_item.set_state(False)
       enforce_torque_enabled = False
       nnlc_enabled = False
-    self._nnlc_toggle.action_item.set_enabled(ui_state.is_offroad() and torque_allowed and not enforce_torque_enabled)
+    from pathlib import Path
+    nn_path = ui_state.CP_SP.neuralNetworkLateralControl.model.path if ui_state.CP_SP is not None else ""
+    has_nn_model = bool(nn_path and "mock" not in nn_path.lower() and Path(nn_path).is_file())
+    self._nnlc_toggle.action_item.set_enabled(ui_state.is_offroad() and torque_allowed and not enforce_torque_enabled and has_nn_model)
+    self._nnlc_toggle.set_description("已安装本车型的神经网络转向模型。" if has_nn_model else "尚未安装本车型的神经网络转向模型，无法启用。")
     self._torque_control_toggle.action_item.set_enabled(ui_state.is_offroad() and torque_allowed and not nnlc_enabled)
-    self._torque_customization_button.action_item.set_enabled(self._torque_control_toggle.action_item.get_state())
+    # GWM already uses torque control by default; the parameter page can be
+    # inspected/configured without forcing a different control mode first.
+    native_torque = ui_state.CP is not None and ui_state.CP.lateralTuning.which() == 'torque'
+    self._torque_customization_button.action_item.set_enabled(native_torque or self._torque_control_toggle.action_item.get_state())
 
   def _render(self, rect):
     if self._current_panel == PanelType.LANE_CHANGE:

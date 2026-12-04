@@ -2,6 +2,7 @@ from importlib.resources import files
 import json
 import os
 import re
+from string import Formatter
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.swaglog import cloudlog
 
@@ -154,6 +155,7 @@ class Multilang:
     self.codes: dict[str, str] = {}
     self._translations: dict[str, str] = {}
     self._plurals: dict[str, list[str]] = {}
+    self._dynamic_patterns: list[tuple[re.Pattern, str]] = []
     self._plural_selector = PLURAL_SELECTORS.get('en', lambda n: 0)
     self._load_languages()
 
@@ -169,6 +171,15 @@ class Multilang:
     try:
       po_path = TRANSLATIONS_DIR.joinpath(f'app_{self._language}.po')
       self._translations, self._plurals = load_translations(po_path)
+      self._dynamic_patterns = []
+      for source, target in self._translations.items():
+        try:
+          parts = list(Formatter().parse(source))
+        except ValueError:
+          continue
+        if any(field is not None for _, field, _, _ in parts):
+          pattern = ''.join(re.escape(literal) + ('(.*?)' if field is not None else '') for literal, field, _, _ in parts)
+          self._dynamic_patterns.append((re.compile('^' + pattern + '$', re.DOTALL), target))
       self._plural_selector = PLURAL_SELECTORS.get(self._language, lambda n: 0)
       cloudlog.debug(f"Loaded translations for language: {self._language}")
     except FileNotFoundError:
@@ -184,6 +195,21 @@ class Multilang:
   def tr(self, text: str) -> str:
     return self._translations.get(text, text) or text
 
+  def tr_dynamic(self, text: str) -> str:
+    """Translate alerts that were formatted in another process; keep all data."""
+    result = self.tr(text)
+    if result == text:
+      for pattern, target in self._dynamic_patterns:
+        if match := pattern.fullmatch(text):
+          try:
+            result = target.format(*(self.tr(v) for v in match.groups()))
+            break
+          except (ValueError, IndexError, KeyError):
+            continue
+    if self._language == 'zh-CHS':
+      result = result.replace('km/h', '公里/小时').replace('mph', '英里/小时').replace('m/s', '米/秒')
+    return result
+
   def trn(self, singular: str, plural: str, n: int) -> str:
     if singular in self._plurals:
       idx = self._plural_selector(n)
@@ -195,6 +221,8 @@ class Multilang:
   def _load_languages(self):
     with LANGUAGES_FILE.open(encoding='utf-8') as f:
       self.languages = json.load(f)
+    if os.environ.get("OPENPILOT_PREFIX") == "zhpilot":
+      self.languages = {"中文（简体）": "zh-CHS"}
     self.codes = {v: k for k, v in self.languages.items()}
 
     if self._params is not None:
@@ -206,7 +234,7 @@ class Multilang:
 multilang = Multilang()
 multilang.setup()
 
-tr, trn = multilang.tr, multilang.trn
+tr, trn, tr_dynamic = multilang.tr, multilang.trn, multilang.tr_dynamic
 
 
 # no-op marker for static strings translated later

@@ -103,7 +103,7 @@ class AutoLaneChangeController:
 
     self.update_lane_change_timers(blindspot_detected)
 
-    self.auto_lane_change_allowed = self.update_allowed()
+    self.auto_lane_change_allowed = not blindspot_detected and self.update_allowed()
 
   def update_state(self):
     if self.DH.lane_change_state == log.LaneChangeState.laneChangeStarting:

@@ -38,7 +38,7 @@ class CarInterface(CarInterfaceBase):
     ret.longitudinalTuning.kiV = [0.6]
     ret.longitudinalActuatorDelay = 0.25
     ret.vEgoStopping = 0.25
-    ret.vEgoStarting = 1.5
+    ret.vEgoStarting = 0.5
     ret.stoppingDecelRate = 0.75
     ret.stopAccel = -0.75
     ret.startAccel = 1.0

@@ -15,6 +15,8 @@
 
 开关：/data/params/stop_margin_sp/Meters  提前量（米），0 = 关；文件不存在时用缺省 2.0
 """
+import math
+
 PARAM_FILE = '/data/params/stop_margin_sp/Meters'
 DEFAULT_MARGIN = 2.0
 MAX_MARGIN = 4.0
@@ -33,7 +35,8 @@ CONFIRM_T = 0.3         # 模型连续这么久都计划停车才生效
 def planned_stop(vx, px):
   """模型计划的停车位置（米）。轨迹末端没停住返回 None。"""
   n = min(len(vx), len(px))
-  if n < 2 or vx[n - 1] >= V_STOP:
+  if (n < 2 or len(vx) != len(px) or not all(math.isfinite(v) for v in (*vx, *px)) or
+      any(px[i] < px[i - 1] for i in range(1, n)) or vx[n - 1] >= V_STOP):
     return None
   i = n - 1
   while i > 0 and vx[i - 1] < V_STOP:
@@ -47,7 +50,8 @@ def planned_stop(vx, px):
 def read_margin(path=PARAM_FILE):
   try:
     with open(path) as f:
-      return min(max(float(f.read().strip()), 0.), MAX_MARGIN)
+      value = float(f.read().strip())
+      return min(max(value, 0.), MAX_MARGIN) if math.isfinite(value) else DEFAULT_MARGIN
   except (OSError, ValueError):
     return DEFAULT_MARGIN
 
