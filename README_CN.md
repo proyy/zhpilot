@@ -2,6 +2,12 @@
 
 Android 8.0 及以上。通过 SSH/SFTP 连接 C3X，管理 zhpilot 参数、源码升级包和设备 Git 公钥。
 
+## v1.5.0 与 zhpilot v3.2.9 候选 4
+
+协作者提供的安装包位于 [releases/](releases/zhpilot-remote-v3.2.9-1.5.0-debug.apk)，包名为 `cn.zhpilot.remote.tuning`，versionCode 为 6。[SHA-256 校验文件](releases/zhpilot-remote-v3.2.9-1.5.0-debug.apk.sha256)
+
+本次提供了已签名 APK。此分支的 Android 工程对应 v1.0.2。v1.5.0 的 SSH 首次连接逻辑可能在用户确认之前保存主机密钥。
+
 ## v1.0.2 与 zhpilot v3.2.8
 
 - 首次连接时，核对设备的 SSH 主机指纹并确认。之后应用按保存的指纹连接。密码与登录私钥只在内存中使用。
