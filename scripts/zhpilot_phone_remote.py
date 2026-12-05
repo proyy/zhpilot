@@ -55,27 +55,12 @@ def control_file(params):
 
 
 def read_control_values(params):
-  values = dict(CONTROL_DEFAULTS)
+  from openpilot.common.zhpilot_app_params import normalize_control_values
   try:
-    raw = json.loads(control_file(params).read_text(encoding="utf-8"))
-    if isinstance(raw, dict):
-      for key, bounds in CONTROL_LIMITS.items():
-        value = raw.get(key, values[key])
-        if isinstance(CONTROL_DEFAULTS[key], bool):
-          if type(value) is bool:
-            values[key] = value
-          continue
-        if isinstance(value, bool):
-          continue
-        try:
-          number = float(value)
-        except (ValueError,TypeError,OverflowError):
-          continue
-        if math.isfinite(number):
-          values[key] = min(max(number, bounds[0]), bounds[1])
-  except (OSError, ValueError, TypeError, json.JSONDecodeError):
-    pass
-  return values
+    raw=json.loads(control_file(params).read_text(encoding='utf-8'))
+  except (OSError,ValueError,TypeError):
+    raw={}
+  return normalize_control_values(raw if isinstance(raw,dict) else {})
 
 
 def write_control_values(params, values):
@@ -142,13 +127,13 @@ def handle(request):
     try:
       from openpilot.common.zhpilot_tuning import get_tuning, set_tuning
     except ImportError as exc:
-      raise ValueError("当前固件缺少新版调参接口，请先安装本次 V3.2.8 离线候选包") from exc
+      raise ValueError("当前固件缺少新版调参接口，请先安装配套 V3.2.9 候选4固件") from exc
     return get_tuning(params) if action == "tuneGet" else set_tuning(params, request)
 
   if action == "tuneStatus":
     from openpilot.common.zhpilot_app_params import applied_status
     from cereal import messaging
-    services=["carState", "controlsState", "longitudinalPlan", "modelV2", "selfdriveState", "carControl", "pandaStates"]
+    services=["carState", "controlsState", "longitudinalPlan", "modelV2", "selfdriveState", "carControl", "pandaStates", "carOutput", "radarState", "liveDelay", "longitudinalPlanSP"]
     sm = messaging.SubMaster(services, poll="carState")
     deadline=time.monotonic()+1.
     while time.monotonic()<deadline:
@@ -172,6 +157,47 @@ def handle(request):
       status.update(curvature=sm["controlsState"].curvature, desiredCurvature=sm["controlsState"].desiredCurvature)
     if fresh("longitudinalPlan"):
       status.update(targetAccel=sm["longitudinalPlan"].aTarget, shouldStop=sm["longitudinalPlan"].shouldStop)
+    if status['carStateValid'] and fresh('selfdriveState'):
+      from openpilot.common.zhpilot_app_params import get_control_params
+      from openpilot.common.zhpilot_driving import follow_policy_status
+      status.update(follow_policy_status(sm['carState'].vEgo, sm['selfdriveState'].personality.raw, get_control_params()))
+    if fresh('carOutput'):
+      status.update(gasOutputPercent=round(sm['carOutput'].actuatorsOutput.gas * 100., 2),
+                    brakeOutputPercent=round(sm['carOutput'].actuatorsOutput.brake * 100., 2))
+    if fresh('radarState'):
+      status.update(hasLead=sm['radarState'].leadOne.status, leadDistanceMeters=round(sm['radarState'].leadOne.dRel, 2))
+    if fresh('longitudinalPlanSP'):
+      vision=sm['longitudinalPlanSP'].smartCruiseControl.vision
+      status.update(visionCurveEnabled=vision.enabled, visionCurveActive=vision.active)
+      if vision.active:
+        status['visionCurveTargetKph']=round(vision.vTarget * 3.6, 2)
+    if fresh('liveDelay'):
+      status['learnedLateralDelay']=round(sm['liveDelay'].lateralDelay, 3)
+      status['lateralDelayMode']='在线学习' if params.get_bool('LagdToggle') else '固定延迟'
+      cp_bytes=params.get('CarParams') or params.get('CarParamsPersistent')
+      if cp_bytes:
+        from cereal import car
+        from openpilot.sunnypilot.livedelay.helpers import get_lat_delay
+        cp=messaging.log_from_bytes(cp_bytes, car.CarParams)
+        status['selectedLateralDelay']=round(get_lat_delay(params, sm['liveDelay'].lateralDelay, cp.steerActuatorDelay), 3)
+    from openpilot.common.zhpilot_app_params import get_control_params, CONTROL_PARAM_FILE
+    config=get_control_params()
+    status['blinkerIntentSelection']={0:'按阈值自动选择',1:'明确变道',2:'明确转弯'}[int(config.get('blinkerIntentMode',0))]
+    if fresh('radarState') and sm['radarState'].leadOne.status:
+      status['leadCalibratedDistanceMeters']=round(max(0.,sm['radarState'].leadOne.dRel+config.get('followDistanceOffsetMeters',0.)),2)
+    status['objectDetectionStatus']='关闭'
+    if config.get('objectDetectionEnabled',False):
+      status['objectDetectionStatus']='驻车检测准备中'
+      try:
+        state=json.loads((CONTROL_PARAM_FILE.parent/'object_detection/status.json').read_text())
+        status['objectDetectionStatus']={'error':'模块暂不可用','park_required':'仅驻车可用','warming':'模型准备中','parked_reference':'驻车静态参考'}.get(state.get('status'),'未确认模块状态')
+      except (OSError,ValueError,TypeError):pass
+      if status.get('gear')!='park' or status.get('opEnabled'):
+        status['objectDetectionStatus']='行驶或接管时暂停，仅显示实时前车参考框'
+    status['stopLineRedLightOnly']=config.get('stopLineRedLightOnly',False)
+    status['trafficSignalState']='未知：未接入独立且已验证的红灯信号源'
+    status['stopLineGateStatus']='红灯未知：提前量补偿暂停，原模型和跟车制动保留' if status['stopLineRedLightOnly'] else '沿用原模型停止线提前量'
+    status['trafficLightNote']='当前模型未验证独立红绿灯识别，不能保证红灯停车或绿灯自动起步。视觉模型停车开关不代表识别到信号灯。'
     status['tuningApplied'] = applied_status()
     return {"ok": True, "status": status}
   if action == "get":

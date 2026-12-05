@@ -1,5 +1,7 @@
 """Small bounded policies; actuator limits and Panda permission remain authoritative."""
 import math
+from openpilot.common.zhpilot_app_params import CONTROL_LIMITS
+from openpilot.common.zhpilot_candidate4 import stop_distance_policy
 
 
 def stopped_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask):
@@ -11,25 +13,59 @@ def stopped_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask):
   """
   if not math.isfinite(target_gap) or not math.isfinite(v_ego) or not all(math.isfinite(v) for v in predicted_speeds):
     return [0.0 for _ in predicted_speeds]
-  target_gap = min(8.0, max(4.5, float(target_gap)))
+  target_gap = min(12.0, max(4.5, float(target_gap)))
   weight = min(1.0, max(0.0, (5.0 - max(v_ego, 0.0)) / 3.0))
   return [(target_gap - 6.0) * weight / (max(v, 0.0) + 10.0) if lead else 0.0
           for v, lead in zip(predicted_speeds, lead_mask)]
 
 
-def curve_speed_envelope(v_ego, velocities, yaw_rates, distances, max_lat, decel, delay=.5):
+def moving_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask, t_follow):
+  """Only increase native moving comfort distance. Never reduce time headway.
+
+  Transition from the stop target over 2--5 m/s; use the previous solution to
+  linearize the native speed-dependent cost. Braking-distance terms, obstacle
+  coordinates and the compiled danger constraint are unchanged.
+  """
+  if not all(math.isfinite(x) for x in (target_gap, v_ego, t_follow, *predicted_speeds)):
+    return [0. for _ in predicted_speeds]
+  blend = min(1., max(0., (v_ego - 2.) / 3.))
+  return [max(0., min(80., max(5., target_gap)) - (6. + t_follow * max(v, 0.))) * blend / (max(v, 0.) + 10.)
+          if lead else 0. for v, lead in zip(predicted_speeds, lead_mask)]
+
+
+def follow_policy_status(v_ego, personality, config):
+  t_follow = {0: 1.25, 1: 1.45, 2: 1.75}.get(personality, 1.45)
+  key = {0: 'followAggressiveMeters', 1: 'followStandardMeters', 2: 'followRelaxedMeters'}.get(personality, 'followStandardMeters')
+  speed = max(0., v_ego)
+  native = 6. + t_follow * speed
+  stop_policy=stop_distance_policy(config)
+  stop_adjust = stopped_gap_reference(stop_policy['rawStopTargetMeters'], speed, [speed], [True])[0] * (speed + 10.)
+  moving_adjust = moving_gap_reference(config[key], speed, [speed], [True], t_follow)[0] * (speed + 10.) if config['followDistanceEnabled'] else 0.
+  return dict(requestedFollowMeters=config[key], nominalFollowGapMeters=round(native + stop_adjust + moving_adjust, 2),
+              nativeMovingGapMeters=round(native, 2), followDistancePreferenceEnabled=config['followDistanceEnabled'],
+              configuredStopGapMeters=stop_policy['calibratedStopTargetMeters'], **stop_policy,
+              followPolicyNote='显示值为同速前车的稳态舒适目标；前车减速、视觉误差及模型停车可扩大实际间距。高速仍保留原时距，低速平滑过渡到跟停距离。')
+
+
+def positive_accel_output(accel, gain, upper):
+  if not all(math.isfinite(x) for x in (accel, gain, upper)):
+    return 0.
+  return min(max(0., upper), accel * min(CONTROL_LIMITS['gasResponse'][1], max(CONTROL_LIMITS['gasResponse'][0], gain))) if accel > 0. else accel
+
+
+def curve_speed_envelope(v_ego, velocities, yaw_rates, distances, max_lat, decel, delay=.5, preview=4.):
   """Bound speed from geometric curvature and distance available before each bend."""
   if not (len(velocities) == len(yaw_rates) == len(distances) and len(distances) >= 2):
     return None
   if not all(math.isfinite(x) for seq in (velocities, yaw_rates, distances) for x in seq):
     return None
-  if not all(math.isfinite(x) for x in (v_ego,max_lat,decel,delay)) or max_lat<=0 or decel<=0 or v_ego < 0 or any(v < 0 for v in velocities):
+  if not all(math.isfinite(x) for x in (v_ego,max_lat,decel,delay,preview)) or max_lat<=0 or decel<=0 or delay<0 or preview<=0 or v_ego < 0 or any(v < 0 for v in velocities):
     return None
   if any(distances[i] < distances[i-1] for i in range(1,len(distances))):
     return None
   points=[]; curves=[]; limits=[]
   for v, rate, distance in zip(velocities,yaw_rates,distances):
-    if v < .5 or distance < 0 or distance > min(100., max(15., v_ego * 4.)):
+    if v < .5 or distance < 0 or distance > min(100., max(15., v_ego * min(6., preview))):
       continue
     curvature=abs(rate)/v
     if curvature > .2:  # reject near-zero-speed geometry singularities

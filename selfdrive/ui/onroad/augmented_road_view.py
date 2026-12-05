@@ -8,6 +8,7 @@ from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
+from openpilot.selfdrive.ui.object_detection.overlay import ObjectOverlay
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
@@ -53,6 +54,8 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     self._content_rect = rl.Rectangle()
 
     self.model_renderer = ModelRenderer()
+    self.object_overlay = ObjectOverlay()
+    ui_state.add_offroad_transition_callback(self.object_overlay.close)
     self._hud_renderer = HudRenderer()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
@@ -89,6 +92,7 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
 
     # Draw all UI overlays
     self.model_renderer.render(self._content_rect)
+    self.object_overlay.render(self._content_rect,ui_state.sm,self.frame.frame_id if self.frame else 0)
     AugmentedRoadViewSP.update_fade_out_bottom_overlay(self, self._content_rect)
     self._hud_renderer.render(self._content_rect)
     self.alert_renderer.render(self._content_rect)
@@ -214,6 +218,8 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
       [0.0, 0.0, 1.0]
     ])
     self.model_renderer.set_transform(video_transform @ calib_transform)
+    if self.frame:
+      self.object_overlay.set_view(video_transform,video_transform @ calib_transform,self.stream_type,self.frame.width,self.frame.height)
 
     return self._cached_matrix
 

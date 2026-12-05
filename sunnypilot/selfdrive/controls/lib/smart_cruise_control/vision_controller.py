@@ -105,7 +105,8 @@ class SmartCruiseControlVision:
       self.current_lat_acc = self.v_ego ** 2 * abs(sm['controlsState'].curvature)
       if self.is_gwm:
         envelope = curve_speed_envelope(self.v_ego, vel_plan, rate_plan, sm['modelV2'].position.x,
-          self.control_params['turnMaxLatAccel'], self.control_params['turnEntryDecel'])
+          self.control_params['turnMaxLatAccel'], self.control_params['turnEntryDecel'],
+          self.control_params['turnResponseDelay'], self.control_params['turnPreviewSeconds'])
         if envelope is None:
           return False
         speed, predicted = envelope
@@ -146,7 +147,7 @@ class SmartCruiseControlVision:
         # ENABLED
         if self.state == VisionState.enabled:
           # Do not enter a turn control cycle if the speed is low.
-          if self.v_ego <= MIN_V:
+          if self.v_ego <= (.5 if self.is_gwm else MIN_V):
             pass
           # If significant lateral acceleration is predicted ahead, then move to Entering turn state.
           elif self.max_pred_lat_acc >= enter_threshold:

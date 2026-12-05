@@ -367,7 +367,7 @@ def main(demo=False):
     frame_id = sm["roadCameraState"].frameId
     v_ego = max(sm["carState"].vEgo, 0.)
     if sm.frame % 60 == 0:
-      model.lat_delay = get_lat_delay(params, sm["liveDelay"].lateralDelay)
+      model.lat_delay = get_lat_delay(params, sm["liveDelay"].lateralDelay, CP.steerActuatorDelay)
       model.PLANPLUS_CONTROL = params.get("PlanplusControl", return_default=True)
       camera_offset_helper.load_offset(params)
     lat_delay = model.lat_delay + model.LAT_SMOOTH_SECONDS

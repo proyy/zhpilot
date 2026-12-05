@@ -71,6 +71,8 @@ class VCruiseHelperSP:
 
   def update_v_cruise_delta(self, long_press: bool, v_cruise_delta: float) -> tuple[bool, float]:
     if not self.custom_acc_enabled:
+      if self.CP.brand == 'gwm':
+        return True, v_cruise_delta * 5
       v_cruise_delta = v_cruise_delta * (5 if long_press else 1)
       return long_press, v_cruise_delta
 

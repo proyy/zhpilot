@@ -1,6 +1,7 @@
 from cereal import log, custom
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
+from openpilot.common.zhpilot_candidate4 import MANEUVER_SPEED_MIN
 from openpilot.common.zhpilot_lane_change import BlindspotLatch
 from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeController, AutoLaneChangeMode
 from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_desire import LaneTurnController
@@ -9,7 +10,7 @@ LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
 TurnDirection = custom.ModelDataV2SP.TurnDirection
 
-LANE_CHANGE_SPEED_MIN = 20 * CV.MPH_TO_MS
+LANE_CHANGE_SPEED_MIN = MANEUVER_SPEED_MIN
 LANE_CHANGE_TIME_MAX = 10.
 
 DESIRES = {
@@ -48,6 +49,7 @@ class DesireHelper:
     self.lane_change_ll_prob = 1.0
     self.keep_pulse_timer = 0.0
     self.prev_one_blinker = False
+    self.prev_below_speed = True
     self.desire = log.Desire.none
     self.blindspot_latch = BlindspotLatch()
     self.alc = AutoLaneChangeController(self)
@@ -63,14 +65,12 @@ class DesireHelper:
     self.lane_turn_controller.update_params()
     v_ego = carstate.vEgo
     one_blinker = carstate.leftBlinker != carstate.rightBlinker
-    below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
+    below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN - 1e-6
     blindspot_blocked = self.blindspot_latch.update(carstate.leftBlinker, carstate.rightBlinker,
                                                   carstate.leftBlindspot, carstate.rightBlindspot, carstate.canValid)
 
     # Lane turn controller update
-    self.lane_turn_controller.update_lane_turn(blindspot_left=carstate.leftBlindspot or blindspot_blocked,
-                                               blindspot_right=carstate.rightBlindspot or blindspot_blocked,
-                                               left_blinker=carstate.leftBlinker, right_blinker=carstate.rightBlinker, v_ego=v_ego)
+    self.lane_turn_controller.update_lane_turn(carstate, lateral_active, blindspot_blocked)
     self.lane_turn_direction = self.lane_turn_controller.get_turn_direction()
 
     # Withdraw the model request if a hazard appears after initiation. Keep
@@ -80,12 +80,13 @@ class DesireHelper:
     if blindspot_blocked:
       self.lane_change_ll_prob = min(self.lane_change_ll_prob + DT_MDL, 1.0)
 
-    if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX or self.alc.lane_change_set_timer == AutoLaneChangeMode.OFF:
+    if (not lateral_active or not carstate.canValid or carstate.brakePressed or not self.lane_turn_controller.lane_change_allowed or
+        self.lane_change_timer > LANE_CHANGE_TIME_MAX or self.alc.lane_change_set_timer == AutoLaneChangeMode.OFF):
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
     else:
       # LaneChangeState.off
-      if self.lane_change_state == LaneChangeState.off and one_blinker and not self.prev_one_blinker and not below_lane_change_speed:
+      if self.lane_change_state == LaneChangeState.off and one_blinker and (not self.prev_one_blinker or self.prev_below_speed) and not below_lane_change_speed and self.lane_turn_controller.lane_change_may_start:
         self.lane_change_state = LaneChangeState.preLaneChange
         self.lane_change_ll_prob = 1.0
         # Initialize lane change direction to prevent UI alert flicker
@@ -108,7 +109,8 @@ class DesireHelper:
         if not one_blinker or below_lane_change_speed:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
-        elif (torque_applied or self.alc.auto_lane_change_allowed) and not blindspot_detected:
+        elif (torque_applied or (self.alc.auto_lane_change_allowed and v_ego >= 20 * CV.MPH_TO_MS and
+                               self.lane_turn_controller.intent_mode == 0)) and not blindspot_detected:
           self.lane_change_state = LaneChangeState.laneChangeStarting
 
       # LaneChangeState.laneChangeStarting
@@ -138,6 +140,7 @@ class DesireHelper:
       self.lane_change_timer += DT_MDL
 
     self.prev_one_blinker = one_blinker
+    self.prev_below_speed = below_lane_change_speed
 
     if self.lane_turn_direction != TurnDirection.none:
       self.desire = TURN_DESIRES[self.lane_turn_direction]

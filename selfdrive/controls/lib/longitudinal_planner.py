@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import time
 import numpy as np
 
 import cereal.messaging as messaging
@@ -19,6 +20,7 @@ from openpilot.common.zhpilot_app_params import get_control_params
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
 from openpilot.sunnypilot.selfdrive.controls.lib.stop_margin import StopMargin, planned_stop
 from openpilot.common.zhpilot_driving import ModelStopIntent
+from openpilot.common.zhpilot_candidate4 import stop_distance_policy, CruiseRecovery, map_speed_target
 from openpilot.sunnypilot.selfdrive.controls.lib.turn_guard import TurnGuard
 
 A_CRUISE_MAX_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -69,6 +71,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
+    self.cruise_recovery = CruiseRecovery(dt=self.dt)
     self.stop_margin = StopMargin(dt=self.dt)
     self.model_stop_intent = ModelStopIntent(dt=self.dt)
     self.turn_guard = TurnGuard(CP, dt=self.dt)
@@ -143,13 +146,25 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     # Get new v_cruise and a_desired from Smart Cruise Control and Speed Limit Assist
     v_cruise, self.a_desired = LongitudinalPlannerSP.update_targets(self, sm, self.v_desired_filter.x, self.a_desired, v_cruise)
 
+    if app_tuning:
+      gps_service=self.resolver._gps_location_service
+      now_boot=time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+      v_cruise=map_speed_target(v_cruise, sm['liveMapDataSP'].speedLimit,
+        enabled=app_tuning['cruiseUseMapSpeed'], map_valid=bool(sm.valid['liveMapDataSP'] and sm['liveMapDataSP'].speedLimitValid),
+        message_age=(now_boot-sm.logMonoTime['liveMapDataSP'])/1e9,
+        gps_age=time.time()-sm[gps_service].unixTimestampMillis/1000.,
+        has_fix=bool(sm.valid[gps_service] and sm[gps_service].hasFix))
+      self.output_v_target=min(self.output_v_target,v_cruise)
+
     if force_slow_decel:
       v_cruise = 0.0
 
     self.mpc.set_weights(prev_accel_constraint, personality=sm['selfdriveState'].personality)
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
     self.mpc.update(sm['radarState'], v_cruise, personality=sm['selfdriveState'].personality,
-                    stop_distance=app_tuning['followStopDistanceMeters'] if app_tuning else 6.0)
+                    stop_distance=stop_distance_policy(app_tuning)['rawStopTargetMeters'] if app_tuning else 6.0,
+                    moving_distance=app_tuning[{0: 'followAggressiveMeters', 1: 'followStandardMeters', 2: 'followRelaxedMeters'}[
+                      sm['selfdriveState'].personality.raw]] if app_tuning and app_tuning['followDistanceEnabled'] else None)
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
@@ -183,6 +198,16 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       output_a_target = output_a_target_mpc
       self.output_should_stop = output_should_stop_mpc
 
+    if app_tuning:
+      model=sm['modelV2']
+      no_lead=not(sm['radarState'].leadOne.status or sm['radarState'].leadTwo.status) and len(model.leadsV3)>=2 and all(lead.prob<.3 for lead in (model.leadsV3[0],model.leadsV3[1]))
+      output_a_target=self.cruise_recovery.update(output_a_target, output_a_target_mpc,
+        enabled=app_tuning['cruiseClearRoadAssist'], valid=sm.all_checks(['modelV2','radarState','carState','controlsState']) and sm['carState'].canValid,
+        active=sm['carControl'].longActive and not force_slow_decel, no_lead=no_lead,
+        model_accel=output_a_target_e2e, should_stop=self.output_should_stop,
+        allow_throttle=self.allow_throttle and throttle_prob>.8, speed=v_ego, target_speed=v_cruise,
+        curve=self.scc.vision.is_active or self.scc.map.is_active or not math.isfinite(sm['controlsState'].curvature) or abs(sm['controlsState'].curvature)*v_ego**2>.5)
+
     # Sunnypilot stop-margin correction: only adds bounded, jerk-limited
     # deceleration when the blended model already plans to stop.
     try:
@@ -191,7 +216,11 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       output_a_target = self.stop_margin.update(
         v_ego, model.velocity.x, model.position.x, output_a_target,
         blended=self.is_e2e(sm) or model_stop_assist, long_active=sm['carControl'].longActive,
-        lead_status=lead.status, lead_d=lead.dRel)
+        lead_status=lead.status, lead_d=lead.dRel,
+        red_light_only=bool(app_tuning and app_tuning['stopLineRedLightOnly']),
+        # This model has no independent verified traffic-signal state. Never
+        # reinterpret shouldStop or absence of a lead as confirmation of red.
+        red_light_confirmed=False)
     except Exception:
       cloudlog.exception("stop_margin failed, fallback to model")
 

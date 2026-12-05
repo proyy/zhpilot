@@ -68,7 +68,8 @@ class StopMargin:
     self.a_req = None
     self.extra = 0.
 
-  def update(self, v_ego, model_vx, model_px, a_target, *, blended, long_active, lead_status=False, lead_d=None):
+  def update(self, v_ego, model_vx, model_px, a_target, *, blended, long_active, lead_status=False, lead_d=None,
+             red_light_only=False, red_light_confirmed=False):
     """返回调整后的 a_target：只会更小（多减速，且多减的量有上限、有斜率），其他一概不动。"""
     self._reread -= self.dt
     if self._reread <= 0. and self.param_file:
@@ -76,7 +77,8 @@ class StopMargin:
       self.margin = read_margin(self.param_file)
     self.active = False
     self.a_req = None
-    self.d_stop = d = planned_stop(model_vx, model_px) if long_active and blended and self.margin > 0. else None
+    signal_allowed = not red_light_only or red_light_confirmed is True
+    self.d_stop = d = planned_stop(model_vx, model_px) if long_active and blended and self.margin > 0. and signal_allowed else None
     want = 0.
     if (d is None or d > D_MAX or v_ego > V_MAX or v_ego < V_STOP or
         (lead_status and lead_d is not None and lead_d < d + LEAD_GAP)):

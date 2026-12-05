@@ -1,0 +1,12 @@
+{
+  "networkSource": "bundled tinygrad_repo/examples/yolov8.py",
+  "networkSourceSha256": "d7c274e0a6c2a40d759e219f978d431a566f3d7905edb21f45199e7c9066302f",
+  "weightsSource": "https://gitlab.com/r3sist/yolov8_weights/-/raw/master/yolov8n.safetensors",
+  "originalSha256": "5788ff529e26961281ebeb26facecaea38ec9a79a3ad2282995ab899eb905626",
+  "derivedWeightsSha256": "b405f1260fe9a381c4c20073d02397b328c518d53cf90d981678735b0e73918d",
+  "conversion": "Data-only F16 tensors converted to F32; existing F32 counters preserved. No pickle execution.",
+  "networkAdaptation": "Raw 84-channel prediction output; NumPy confidence filtering and class-aware NMS.",
+  "runtime": "DEV=CPU, parked-only optional subprocess; disabled by default.",
+  "drivingModelChanged": false,
+  "planningIntegration": false
+}

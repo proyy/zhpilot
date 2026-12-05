@@ -24,6 +24,7 @@ class ControlsExt(ModelStateBase):
     ModelStateBase.__init__(self)
     self.CP = CP
     self.params = params
+    self.lat_delay = get_lat_delay(params, CP.steerActuatorDelay + .2, CP.steerActuatorDelay)
     self._param_update_time: float = 0.0
     self.blinker_pause_lateral = BlinkerPauseLateral()
 
@@ -52,7 +53,7 @@ class ControlsExt(ModelStateBase):
       self.blinker_pause_lateral.get_params()
 
       if self.CP.lateralTuning.which() == 'torque':
-        self.lat_delay = get_lat_delay(self.params, sm["liveDelay"].lateralDelay)
+        self.lat_delay = get_lat_delay(self.params, sm["liveDelay"].lateralDelay, self.CP.steerActuatorDelay)
 
       self._param_update_time = time.monotonic()
 
