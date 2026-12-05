@@ -7,7 +7,7 @@ import cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.zhpilot_app_params import get_control_params
-from openpilot.common.zhpilot_driving import LaneCenterCorrection
+from openpilot.common.zhpilot_driving import LaneCenterCorrection, positive_accel_output
 from openpilot.common.realtime import config_realtime_process, DT_CTRL, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE
@@ -137,6 +137,9 @@ class Controls(ControlsExt):
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, self.CP_SP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
     accel_target = long_plan.aTarget
     actuators.accel = float(self.LoC.update(CC.longActive, CS, accel_target, long_plan.shouldStop, pid_accel_limits))
+    if self.CP.brand == 'gwm':
+      gain = get_control_params('controlsd')['gasResponse'] if accel_target > 0. and not long_plan.shouldStop else 1.
+      actuators.accel = positive_accel_output(actuators.accel, gain, pid_accel_limits[1])
 
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
@@ -159,7 +162,7 @@ class Controls(ControlsExt):
       curvature_limits = {"lateral_accel": lateral_params["lateralMaxAccel"], "lateral_jerk": lateral_params["lateralMaxJerk"]}
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll,
                                                             **curvature_limits)
-    lat_delay = self.sm["liveDelay"].lateralDelay + LAT_SMOOTH_SECONDS
+    lat_delay = self.lat_delay + LAT_SMOOTH_SECONDS
 
     actuators.curvature = self.desired_curvature
     steer, steeringAngleDeg, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,

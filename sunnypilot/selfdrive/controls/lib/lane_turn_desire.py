@@ -8,6 +8,8 @@ from cereal import custom
 
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
+from openpilot.common.zhpilot_app_params import get_control_params
+from openpilot.common.zhpilot_blinker_intent import BlinkerIntent
 
 TurnDirection = custom.ModelDataV2SP.TurnDirection
 
@@ -22,9 +24,12 @@ class LaneTurnController:
     self.lane_turn_value = float(self.params.get("LaneTurnValue", return_default=True)) * CV.MPH_TO_MS
     self.param_read_counter = 0
     self.enabled = self.params.get_bool("LaneTurnDesire")
+    self.intent = BlinkerIntent()
+    self.intent_mode = get_control_params()['blinkerIntentMode']
 
   def read_params(self):
     self.enabled = self.params.get_bool("LaneTurnDesire")
+    self.intent_mode = get_control_params()["blinkerIntentMode"]
     value = float(self.params.get("LaneTurnValue", return_default=True)) * CV.MPH_TO_MS
     self.lane_turn_value = min(float(LANE_CHANGE_SPEED_MIN), value)
 
@@ -33,13 +38,22 @@ class LaneTurnController:
       self.read_params()
     self.param_read_counter += 1
 
-  def update_lane_turn(self, blindspot_left: bool, blindspot_right: bool, left_blinker: bool, right_blinker: bool, v_ego: float) -> None:
-    if left_blinker and not right_blinker and v_ego < self.lane_turn_value and not blindspot_left:
-      self.turn_direction = TurnDirection.turnLeft
-    elif right_blinker and not left_blinker and v_ego < self.lane_turn_value and not blindspot_right:
-      self.turn_direction = TurnDirection.turnRight
-    else:
-      self.turn_direction = TurnDirection.none
+  def update_lane_turn(self, CS, lateral_active, blindspot_blocked) -> None:
+    direction = self.intent.update(left=CS.leftBlinker, right=CS.rightBlinker, speed=CS.vEgo,
+      threshold=self.lane_turn_value, active=lateral_active, valid=CS.canValid,
+      blocked=blindspot_blocked, turn_enabled=self.enabled, steering_pressed=CS.steeringPressed,
+      torque=CS.steeringTorque, angle=getattr(CS, 'steeringAngleDeg', 0.), brake=CS.brakePressed, intent_mode=self.intent_mode)
+    self.turn_direction = TurnDirection.turnLeft if direction == 1 else TurnDirection.turnRight if direction == -1 else TurnDirection.none
+
+  @property
+  def lane_change_may_start(self):
+    return self.intent.mode == 'lane_change'
+
+  @property
+  def lane_change_allowed(self):
+    # Preserve the existing pre-lane-change UI while the blindspot latch blocks
+    # execution. A blocked cycle cannot become a low-speed turn.
+    return self.intent.mode in ('lane_change', 'blocked_lane_change')
 
   def get_turn_direction(self):
     if not self.enabled:

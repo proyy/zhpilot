@@ -64,7 +64,8 @@ class LongitudinalPlannerSP:
     elif not (self.scc.vision.is_active or self.scc.map.is_active or model_stop_assist):
       a_target *= response['accelResponse']
     a_target = self.stop_margin.update(cs.vEgo, model.velocity.x, model.position.x, a_target,
-                                       blended=blended, long_active=active, lead_status=lead.status, lead_d=lead.dRel)
+                                       blended=blended, long_active=active, lead_status=lead.status, lead_d=lead.dRel,
+                                       red_light_only=response.get("stopLineRedLightOnly", False))
     steer = cs.steeringAngleDeg - sm['liveParameters'].angleOffsetDeg
     return self.turn_guard.update(cs.vEgo, a_target, steer, lead, model, active, cs.gasPressed)
 

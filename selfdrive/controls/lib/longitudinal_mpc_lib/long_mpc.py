@@ -9,7 +9,7 @@ from openpilot.common.swaglog import cloudlog
 # WARNING: imports outside of constants will not trigger a rebuild
 from openpilot.selfdrive.modeld.constants import index_function
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
-from openpilot.common.zhpilot_driving import stopped_gap_reference
+from openpilot.common.zhpilot_driving import stopped_gap_reference, moving_gap_reference
 
 if __name__ == '__main__':  # generating code
   from acados.acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver
@@ -314,7 +314,7 @@ class LongitudinalMpc:
     lead_xv = self.extrapolate_lead(x_lead, v_lead, a_lead, a_lead_tau)
     return lead_xv
 
-  def update(self, radarstate, v_cruise, personality=log.LongitudinalPersonality.standard, stop_distance=STOP_DISTANCE):
+  def update(self, radarstate, v_cruise, personality=log.LongitudinalPersonality.standard, stop_distance=STOP_DISTANCE, moving_distance=None):
     t_follow = get_T_FOLLOW(personality)
     v_ego = self.x0[1]
     self.status = radarstate.leadOne.status or radarstate.leadTwo.status
@@ -345,7 +345,11 @@ class LongitudinalMpc:
     # keep actual obstacles and compiled collision constraints untouched.
     lead_mask = np.argmin(x_obstacles, axis=1) < 2
     reference_speed = np.maximum(self.v_solution, 0.)
+    if not np.all(np.isfinite(reference_speed)) or abs(reference_speed[0] - v_ego) > 2.:
+      reference_speed = np.full(N+1, max(v_ego, 0.))
     self.yref[:,0] = stopped_gap_reference(stop_distance, v_ego, reference_speed, lead_mask)
+    if moving_distance is not None:
+      self.yref[:,0] += moving_gap_reference(moving_distance, v_ego, reference_speed, lead_mask, t_follow)
     for i in range(N):
       self.solver.set(i, "yref", self.yref[i])
     self.solver.set(N, "yref", self.yref[N][:COST_E_DIM])

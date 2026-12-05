@@ -4,6 +4,7 @@ from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N
 from openpilot.common.pid import PIDController
 from openpilot.selfdrive.modeld.constants import ModelConstants
+from openpilot.common.zhpilot_app_params import get_control_params
 
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
@@ -85,7 +86,10 @@ class LongControl:
         # Follow the planner, including app response and lead/curve restrictions.
         # Slew-limit release rather than holding a fixed launch acceleration.
         target = np.clip(a_target, 0., accel_limits[1])
-        output_accel = np.clip(target, self.last_output_accel - DT_CTRL, self.last_output_accel + DT_CTRL)
+        # Positive launch rise can be tuned. Do not speed up brake release or
+        # introduce brake/gas overlap; hill-hold handoff is not implemented here.
+        rise = get_control_params()['launchAccelSlew'] if self.last_output_accel >= 0. else 1.
+        output_accel = np.clip(target, self.last_output_accel - DT_CTRL, self.last_output_accel + rise * DT_CTRL)
       else:
         output_accel = self.CP.startAccel
       self.reset()

@@ -13,6 +13,16 @@ from openpilot.common.params import Params
 
 CONTROL_PARAM_FILE = Path("/data/params/zhpilot_app/control.json")
 CONTROL_DEFAULTS = {
+  'followStopCalibrationEnabled': True,
+  'followStopRequestedMeters': 7.0,
+  'followDistanceOffsetMeters': 2.0,
+  'cruiseClearRoadAssist': True,
+  'cruiseUseMapSpeed': True,
+  'blinkerIntentMode': 0,
+  'objectDetectionEnabled': False,
+  'objectLeadReferenceBoxes': True,
+  'stopLineRedLightOnly': False,
+
   "accelResponse": 1.0,
   "brakeResponse": 1.0,
   "turnEntryLatAccel": 1.3,
@@ -24,19 +34,45 @@ CONTROL_DEFAULTS = {
   "laneCenterAssist": True,
   "laneCenterOffsetMeters": 0.0,
   "modelStopAssist": False,
+  "gasResponse": 1.0,
+  "launchAccelSlew": 1.0,
+  "followDistanceEnabled": True,
+  "followStandardMeters": 40.0,
+  "followRelaxedMeters": 30.0,
+  "followAggressiveMeters": 15.0,
+  "turnResponseDelay": .5,
+  "turnPreviewSeconds": 4.0,
 }
 CONTROL_LIMITS = {
-  "accelResponse": (1.0, 1.25),
-  "brakeResponse": (1.0, 1.15),
-  "turnEntryLatAccel": (0.8, 1.6),
-  "turnEntryDecel": (0.4, 1.3),
-  "turnMaxLatAccel": (1.4, 2.0),
+  'followStopCalibrationEnabled': (0, 1),
+  'followStopRequestedMeters': (1.0, 10.0),
+  'followDistanceOffsetMeters': (-5.0, 5.0),
+  'cruiseClearRoadAssist': (0, 1),
+  'cruiseUseMapSpeed': (0, 1),
+  'blinkerIntentMode': (0, 2),
+  'objectDetectionEnabled': (0, 1),
+  'objectLeadReferenceBoxes': (0, 1),
+  'stopLineRedLightOnly': (0, 1),
+
+  "accelResponse": (0.5, 2.0),
+  "brakeResponse": (1.0, 1.5),
+  "turnEntryLatAccel": (0.5, 2.0),
+  "turnEntryDecel": (0.2, 2.0),
+  "turnMaxLatAccel": (0.5, 2.0),
   "lateralMaxAccel": (1.5, 3.0),
   "lateralMaxJerk": (1.0, 5.0),
-  "followStopDistanceMeters": (4.5, 8.0),
+  "followStopDistanceMeters": (4.5, 12.0),
   "laneCenterAssist": (0, 1),
   "laneCenterOffsetMeters": (-.2, .2),
   "modelStopAssist": (0, 1),
+  "gasResponse": (0.5, 2.0),
+  "launchAccelSlew": (0.5, 5.0),
+  "followDistanceEnabled": (0, 1),
+  "followStandardMeters": (5.0, 80.0),
+  "followRelaxedMeters": (5.0, 80.0),
+  "followAggressiveMeters": (5.0, 80.0),
+  "turnResponseDelay": (.2, 1.5),
+  "turnPreviewSeconds": (2.0, 6.0),
 }
 
 CONTROL_KEYS = {
@@ -83,8 +119,10 @@ def _file_values(path):
     raw = json.loads(path.read_text(encoding="utf-8"))
   except (OSError, ValueError):
     return {}
-  if not isinstance(raw, dict):
-    return {}
+  return raw if isinstance(raw, dict) else {}
+
+
+def _validated_values(raw):
   values = {}
   for key, (lower, upper) in CONTROL_LIMITS.items():
     value = raw.get(key)
@@ -96,22 +134,34 @@ def _file_values(path):
         number = float(value)
       except (ValueError, TypeError, OverflowError):
         continue
-      if math.isfinite(number):
+      if math.isfinite(number) and (not isinstance(CONTROL_DEFAULTS[key], int) or number.is_integer()):
         values[key] = min(max(number, lower), upper)
   return values
 
 
+def normalize_control_values(raw):
+  values = CONTROL_DEFAULTS | _validated_values(raw)
+  if "followStopRequestedMeters" not in raw and "followStopDistanceMeters" in raw:
+    requested = values["followStopDistanceMeters"] + values["followDistanceOffsetMeters"]
+    lower, upper = CONTROL_LIMITS["followStopRequestedMeters"]
+    if lower <= requested <= upper:
+      values["followStopRequestedMeters"] = requested
+    else:
+      values["followStopCalibrationEnabled"] = False
+  return values
+
+
 def read_control_values(params):
-  values = CONTROL_DEFAULTS | _file_values(control_path(params))
+  values = _file_values(control_path(params))
   for name, key in CONTROL_KEYS.items():
     value = params.get(key)
     if value is not None:
       values[name] = value
-  return values
+  return normalize_control_values(values)
 
 
 def migrate_legacy_control_params(params, path=None):
-  values = _file_values(control_path(params) if path is None else path)
+  values = _validated_values(_file_values(control_path(params) if path is None else path))
   for name, key in CONTROL_KEYS.items():
     if name in values and params.get(key) is None:
       params.put(key, float(values[name]), block=True)

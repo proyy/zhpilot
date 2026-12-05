@@ -27,7 +27,7 @@ def test_vehicle_float_bounds(tmp_path):
   params = Params(str(tmp_path / "params"))
   key = CONTROL_KEYS["turnMaxLatAccel"]
   lower, upper = params.get_float_bounds(key)
-  assert (lower, upper) == (1.4, 2.0)
+  assert (lower, upper) == (0.5, 2.0)
   for value in (upper, lower):
     params.put(key, value, block=True)
     assert params.get(key) == value
