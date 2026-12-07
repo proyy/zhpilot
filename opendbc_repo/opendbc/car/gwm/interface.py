@@ -47,7 +47,7 @@ class CarInterface(CarInterfaceBase):
     ret.safetyConfigs = [get_safety_config(structs.CarParams.SafetyModel.gwm)]
 
     # GWM C3X mode: OP owns speed, following, stop, and launch decisions when
-    # alpha longitudinal is enabled for this installation.
+    # the user has explicitly enabled alpha longitudinal control.
     ret.openpilotLongitudinalControl = bool(alpha_long)
     if ret.openpilotLongitudinalControl:
       ret.safetyConfigs[-1].safetyParam |= (GwmSafetyFlags.LONG_CONTROL | GwmSafetyFlags.LONG_KEEP | GwmSafetyFlags.LONG_STATE_OWNER).value

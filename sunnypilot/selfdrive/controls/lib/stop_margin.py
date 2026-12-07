@@ -13,14 +13,13 @@
 只在以下情况生效：纵向在控、blended 模式、模型轨迹以停车结束、停车点 90 m 内、
 车速 70 km/h 以下、前方没有离停车点很近的前车（跟车停车交给原逻辑和拟人停车）。
 
-开关：/data/params/stop_margin_sp/Meters  提前量（米），0 = 关；文件不存在时用缺省 2.0
+开关：/data/params/stop_margin_sp/Meters  提前量（米），0 = 关；文件不存在时用缺省 1.0
 """
 import math
 
-
 PARAM_FILE = '/data/params/stop_margin_sp/Meters'
-DEFAULT_MARGIN = 2.0
-MAX_MARGIN = 4.0
+DEFAULT_MARGIN = 1.0
+MAX_MARGIN = 1.0
 V_STOP = 0.3            # 轨迹速度低于它算"停住"；车速低于它不处理
 V_MAX = 70. / 3.6       # 以上不处理
 D_MAX = 90.             # 模型停车点在这个距离内才处理
@@ -78,14 +77,10 @@ class StopMargin:
       self.margin = read_margin(self.param_file)
     self.active = False
     self.a_req = None
-    if not long_active or not blended or self.margin <= 0.:
-      self.d_stop = None
-      self._confirm = self.extra = 0.
-      return a_target
     signal_allowed = not red_light_only or red_light_confirmed is True
-    self.d_stop = d = planned_stop(model_vx, model_px) if signal_allowed else None
+    self.d_stop = d = planned_stop(model_vx, model_px) if long_active and blended and self.margin > 0. and signal_allowed else None
     want = 0.
-    if (d is None or not (0. <= d <= D_MAX) or not (V_STOP <= v_ego <= V_MAX) or
+    if (d is None or d > D_MAX or v_ego > V_MAX or v_ego < V_STOP or
         (lead_status and lead_d is not None and lead_d < d + LEAD_GAP)):
       self._confirm = 0.
     else:
@@ -97,7 +92,7 @@ class StopMargin:
     # 多减量慢加慢放（不在原逻辑上叠出急刹，也不突然松开）
     step = JERK * self.dt
     self.extra = min(max(want, self.extra - step), self.extra + step)
-    # A_MIN bounds only this correction. Always preserve stronger MPC/model braking.
-    adjusted = min(a_target, max(a_target + self.extra, A_MIN))
-    self.active = adjusted < a_target - 1e-3
-    return adjusted
+    if self.extra < -1e-3:
+      self.active = True
+      return max(a_target + self.extra, A_MIN) if a_target + self.extra < a_target else a_target
+    return a_target

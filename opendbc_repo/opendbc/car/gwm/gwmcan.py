@@ -1,5 +1,6 @@
 """GWM CAN encoders (Tank 500 + Haval Raptor). Actuator fields use DBC physical units."""
 import numpy as np
+import math
 from opendbc.car.gwm.checksums import BLOCK_XOR, crc8
 
 # DBC name of the Haval Raptor platform (used to select Raptor-specific longitudinal
@@ -55,7 +56,7 @@ def brake_cmd_from_accel(accel: float, brake_factor: float, brake_offset: float,
 
 def create_longitudinal_command(packer, CAN, stock_vals: dict, counter: int,
                                 accel: float, active: bool, standstill: bool,
-                                params, set_speed_kph: float | None = None, *, base: bytes | None = None):
+                                params, set_speed_kph: float | None = None, *, base: bytes | None = None, gas_extra_pct: float = 0.0):
   """Build ACC_CMD with brake and accelerator in mutually exclusive domains.
 
   ``params`` is the car's CarControllerParams: it carries the per-car brake
@@ -65,7 +66,8 @@ def create_longitudinal_command(packer, CAN, stock_vals: dict, counter: int,
   vals = dict(stock_vals)
   vals["COUNTER_BRAKE"] = counter % COUNTER_MOD
   vals["COUNTER_ACC"] = counter % COUNTER_MOD
-  vals["GAS_CMD"] = min(GAS_PCT_MAX, max(0.0, accel * params.GAS_PCT_PER_MS2)) if active else 0.0
+  extra = min(10., max(0., gas_extra_pct)) if math.isfinite(gas_extra_pct) and accel>0. and active and not standstill else 0.
+  vals["GAS_CMD"] = min(GAS_PCT_MAX, max(0.0, accel * params.GAS_PCT_PER_MS2) + extra) if active else 0.0
   is_raptor = packer.dbc.name == RAPTOR_DBC_NAME
   # Raptor host commands mimic the factory camera frame (acc_mode/long_state 0,
   # STANDSTILL_2 4); the panda safety model validates that shape. Tank uses the

@@ -159,16 +159,13 @@ class TogglesLayout(Widget):
   def _update_toggles(self):
     ui_state.update_params()
 
-    e2e_description = tr(
-      "sunnypilot defaults to driving in chill mode. Experimental mode enables alpha-level features that aren't ready for chill mode. " +
-      "Experimental features are listed below:<br>" +
-      "<h4>End-to-End Longitudinal Control</h4><br>" +
-      "Let the driving model control the gas and brakes. sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs. " +
-      "Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; " +
-      "mistakes should be expected.<br>" +
-      "<h4>New Driving Visualization</h4><br>" +
-      "The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. " +
-      "The Experimental mode logo will also be shown in the top right corner."
+    e2e_description = (
+      "实验模式允许驾驶模型参与油门和制动规划，包括模型识别到的红灯和停止标志停车。"
+      "设定巡航速度仍是上限。这是实验功能，模型可能误判或漏判；车辆仍需驾驶员监督。<br>"
+      "<h4>C3X画面显示</h4><br>"
+      "默认显示窄角道路画面。确认变道或转弯后显示广角，动作结束或取消后恢复窄角；"
+      "单路相机可用时显示可用画面。画面切换不改变模型的双路相机输入。<br>"
+      "模型仍通过停车和通行意图决定是否停车或起步，没有独立的红绿灯颜色确认。"
     )
 
     if ui_state.CP is not None:

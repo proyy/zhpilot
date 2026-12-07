@@ -15,12 +15,14 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
-from openpilot.common.zhpilot_app_params import get_control_params
+from openpilot.common.zhpilot_app_params import get_control_params, report_longitudinal_runtime
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
-from openpilot.sunnypilot.selfdrive.controls.lib.stop_margin import planned_stop
-from openpilot.common.zhpilot_driving import ModelStopIntent
-from openpilot.common.zhpilot_candidate4 import CruiseRecovery, map_speed_target, stop_distance_policy
+from openpilot.sunnypilot.selfdrive.controls.lib.stop_margin import StopMargin, planned_stop
+from openpilot.common.zhpilot_driving import ModelStopIntent, curve_speed_envelope
+from openpilot.common.zhpilot_green_start import green_launch_model_intent
+from openpilot.common.zhpilot_candidate4 import stop_distance_policy, CruiseRecovery, map_speed_target
+from openpilot.sunnypilot.selfdrive.controls.lib.turn_guard import TurnGuard
 
 A_CRUISE_MAX_VALS = [1.6, 1.2, 0.8, 0.6]
 A_CRUISE_MAX_BP = [0., 10.0, 25., 40.]
@@ -70,8 +72,13 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
-    self.model_stop_intent = ModelStopIntent(dt=self.dt)
     self.cruise_recovery = CruiseRecovery(dt=self.dt)
+    self.stop_margin = StopMargin(dt=self.dt)
+    self.stop_intent_latched = False
+    self.stop_release_time = 0.0
+    self.green_launch_permit = False
+    self.model_stop_intent = ModelStopIntent(dt=self.dt)
+    self.turn_guard = TurnGuard(CP, dt=self.dt)
 
   @staticmethod
   def parse_model(model_msg):
@@ -102,7 +109,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       accel_coast = ACCEL_MAX
 
     v_ego = sm['carState'].vEgo
-    app_tuning = get_control_params('plannerd') if self.gwm_longitudinal else None
+    app_tuning = get_control_params('plannerd') if self.CP.brand == 'gwm' else None
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
     v_cruise_initialized = sm['carState'].vCruise != V_CRUISE_UNSET
@@ -152,6 +159,14 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         gps_age=time.time()-sm[gps_service].unixTimestampMillis/1000.,
         has_fix=bool(sm.valid[gps_service] and sm[gps_service].hasFix))
       self.output_v_target=min(self.output_v_target,v_cruise)
+      pattern=sm['carStateSP'].turnSignalPattern
+      pattern_fresh=sm.all_checks(['carStateSP','modelV2']) and pattern.valid and 0<=now_boot-sm.logMonoTime['carStateSP']<=300_000_000
+      if app_tuning['blinkerIntentMode']==3 and pattern_fresh and pattern.state in ('preparing','turn') and sm['carControl'].longActive:
+        model=sm['modelV2']
+        envelope=curve_speed_envelope(v_ego,model.velocity.x,model.orientationRate.z,model.position.x,
+          app_tuning['turnMaxLatAccel'],app_tuning['turnEntryDecel'],app_tuning['turnResponseDelay'],app_tuning['turnPreviewSeconds'])
+        if envelope is not None and math.isfinite(envelope[0]):
+          v_cruise=min(v_cruise,envelope[0]);self.output_v_target=min(self.output_v_target,v_cruise)
 
     if force_slow_decel:
       v_cruise = 0.0
@@ -186,8 +201,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     model_stop_assist = self.model_stop_intent.update(
       bool(app_tuning and app_tuning['modelStopAssist'] and not reset_state), sm.all_checks(['modelV2']),
       planned_stop(sm['modelV2'].velocity.x, sm['modelV2'].position.x), v_ego)
-    blended = self.is_e2e(sm) or model_stop_assist
-    if blended:
+    if self.is_e2e(sm) or model_stop_assist:
       output_a_target = min(output_a_target_e2e, output_a_target_mpc)
       self.output_should_stop = output_should_stop_e2e or output_should_stop_mpc
       if output_a_target < output_a_target_mpc:
@@ -195,6 +209,56 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     else:
       output_a_target = output_a_target_mpc
       self.output_should_stop = output_should_stop_mpc
+
+    # A green-light model event can release a prior visual stop latch only
+    # after sustained forward intent, fresh vehicle data, no detected lead,
+    # no driver override, and MPC clearance. It never commands fixed throttle.
+    model = sm['modelV2']
+    car = sm['carState']
+    lead_one, lead_two = sm['radarState'].leadOne, sm['radarState'].leadTwo
+    model_no_lead = len(model.leadsV3) >= 2 and all(model.leadsV3[index].prob < .3 for index in range(2))
+    no_lead = not (lead_one.status or lead_two.status) and model_no_lead
+    green_go = green_launch_model_intent(
+      enabled=self.e2e_alerts_helper.green_light_alert_enabled,
+      fresh=sm.all_checks(['modelV2', 'carState', 'carControl', 'controlsState', 'radarState', 'selfdriveState']),
+      stop_seen=self.e2e_alerts_helper.model_stop_seen,
+      should_stop=model.action.shouldStop,
+      desired_accel=model.action.desiredAcceleration,
+      path_end=model.position.x[-1] if len(model.position.x) else float('nan'),
+      no_lead=no_lead, standstill=car.standstill, can_valid=car.canValid,
+      driver_override=car.brakePressed or car.gasPressed,
+      long_active=sm['carControl'].longActive,
+      experimental=sm['selfdriveState'].experimentalMode,
+      force_decel=force_slow_decel, cruise_ahead=v_cruise > v_ego + .5)
+    if self.stop_intent_latched and self.e2e_alerts_helper.green_light_alert and green_go:
+      self.green_launch_permit = True
+    elif not green_go:
+      self.green_launch_permit = False
+
+    if self.output_should_stop:
+      self.stop_intent_latched = True
+      self.stop_release_time = 0.0
+    elif self.stop_intent_latched:
+      waiting_for_model_green = (self.e2e_alerts_helper.green_light_alert_enabled and
+                                 self.e2e_alerts_helper.model_stop_seen and no_lead and
+                                 sm['carControl'].longActive and sm['selfdriveState'].experimentalMode)
+      if self.green_launch_permit and green_go and not output_should_stop_mpc:
+        self.stop_intent_latched = False
+        self.green_launch_permit = False
+        self.stop_release_time = 0.0
+      elif waiting_for_model_green:
+        # The alert helper has already applied the configurable 1–3 s delay.
+        self.stop_release_time = 0.0
+      else:
+        stable_go = (sm.all_checks(['modelV2', 'carState', 'controlsState']) and
+                     not model.action.shouldStop and model.action.desiredAcceleration > .05 and
+                     len(model.position.x) > 0 and model.position.x[-1] > 25. and
+                     v_cruise > v_ego + .5 and not force_slow_decel)
+        self.stop_release_time = min(.3, self.stop_release_time + self.dt) if stable_go else 0.0
+        if self.stop_release_time >= .3 - 1e-6:
+          self.stop_intent_latched = False
+          self.stop_release_time = 0.0
+    self.output_should_stop = bool(self.output_should_stop or self.stop_intent_latched)
 
     if app_tuning:
       model=sm['modelV2']
@@ -206,12 +270,62 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
         allow_throttle=self.allow_throttle and throttle_prob>.8, speed=v_ego, target_speed=v_cruise,
         curve=self.scc.vision.is_active or self.scc.map.is_active or not math.isfinite(sm['controlsState'].curvature) or abs(sm['controlsState'].curvature)*v_ego**2>.5)
 
-    output_a_target = self.adjust_accel_target(sm, output_a_target, blended, tuning=app_tuning, model_stop_assist=model_stop_assist)
+    # Sunnypilot stop-margin correction: only adds bounded, jerk-limited
+    # deceleration when the blended model already plans to stop.
+    try:
+      model = sm['modelV2']
+      lead = sm['radarState'].leadOne
+      output_a_target = self.stop_margin.update(
+        v_ego, model.velocity.x, model.position.x, output_a_target,
+        blended=self.is_e2e(sm) or model_stop_assist, long_active=sm['carControl'].longActive,
+        lead_status=lead.status, lead_d=lead.dRel,
+        # Keep the native model-based margin. The removed app-only red gate
+        # must not suppress it or be mistaken for a traffic-light classifier.
+        red_light_only=False)
+    except Exception:
+      cloudlog.exception("stop_margin failed, fallback to model")
+
+    # Sunnypilot turn guard: cap positive acceleration around sharp turns when
+    # there is no lead or the lead was just lost. Disabled unless its param is set.
+    try:
+      cs = sm['carState']
+      steer = cs.steeringAngleDeg - sm['liveParameters'].angleOffsetDeg
+      output_a_target = self.turn_guard.update(
+        v_ego, output_a_target, steer, sm['radarState'].leadOne, sm['modelV2'],
+        sm['carControl'].longActive, cs.gasPressed)
+    except Exception:
+      cloudlog.exception("turn_guard failed")
 
     for idx in range(2):
       accel_clip[idx] = np.clip(accel_clip[idx], self.prev_accel_clip[idx] - 0.05, self.prev_accel_clip[idx] + 0.05)
+    if app_tuning:
+      # Apply response once, in the planner, so planned and displayed targets
+      # agree with the controller. Never boost acceleration through turn/stop caps.
+      if output_a_target < 0:
+        output_a_target *= app_tuning['brakeResponse']
+      elif not (self.scc.vision.is_active or self.scc.map.is_active or self.turn_guard.active or model_stop_assist):
+        output_a_target *= app_tuning['accelResponse']
+    # The model's stop intent and its acceleration estimate can briefly
+    # disagree (observed in the extracted logs). Never publish positive
+    # acceleration while the same plan still requests a stop.
+    if self.output_should_stop:
+      output_a_target = min(output_a_target, 0.0)
     self.output_a_target = np.clip(output_a_target, accel_clip[0], accel_clip[1])
     self.prev_accel_clip = accel_clip
+    release_reason = ('MPC仍要求停车' if output_should_stop_mpc else
+                      '模型仍请求停车或未给出正向加速度' if model.action.shouldStop or model.action.desiredAcceleration <= .05 else
+                      '车辆/模型数据无效或过期' if not sm.all_checks(['modelV2', 'carState', 'controlsState', 'radarState']) else
+                      '检测到前车或目标' if not no_lead else
+                      '驾驶员覆盖/巡航目标不高于当前车速' if car.brakePressed or car.gasPressed or v_cruise <= v_ego + .5 else
+                      '等待模型通行意图达到设定时间' if not self.green_launch_permit else
+                      '原生规划已允许释放')
+    report_longitudinal_runtime(dict(stopRequest=bool(self.output_should_stop), mpcStop=bool(output_should_stop_mpc),
+      modelStop=bool(model.action.shouldStop), modelAcceleration=round(float(model.action.desiredAcceleration), 3),
+      modelForwardPathMeters=round(float(model.position.x[-1]), 2) if len(model.position.x) else 0.,
+      greenModelAlert=bool(self.e2e_alerts_helper.green_light_alert), greenLaunchPermit=bool(self.green_launch_permit),
+      greenGateSatisfied=bool(green_go), responseSeconds=float(app_tuning['greenLightResponseSeconds']) if app_tuning else 1.0,
+      stopLatched=bool(self.stop_intent_latched), hasLead=bool(lead_one.status or lead_two.status),
+      targetAcceleration=round(float(self.output_a_target), 3), releaseReason=release_reason))
 
   def publish(self, sm, pm):
     plan_send = messaging.new_message('longitudinalPlan')

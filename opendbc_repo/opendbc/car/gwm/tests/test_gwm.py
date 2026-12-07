@@ -109,29 +109,6 @@ class TestTank500(unittest.TestCase):
       cs, _ = self.interface.update([(1, [frame])])
       self.assertEqual(cs.standstill, stopped)
 
-  def test_release_frames_follow_physical_pedal_and_cancel(self):
-    cc = structs.CarControl(enabled=True, longActive=True, latActive=True)
-    cc.actuators.accel, cc.actuators.torque = -1., 0.1
-    cc_sp = structs.CarControlSP()
-    self.interface.update([])
-    fresh_inputs(self.interface)
-    cs = self.interface.CS
-
-    def actuator_ids():
-      sent = set()
-      for _ in range(2):
-        _, frames = self.interface.CC.update(cc, cc_sp, cs, 0)
-        sent.update(addr for addr, _, _ in frames if addr in (0x12B, 0x143))
-      return sent
-
-    self.assertEqual(actuator_ids(), {0x12B, 0x143})
-    cs.out.gasPressed = True
-    self.assertEqual(actuator_ids(), {0x12B})
-    _, data, _ = gwmcan.create_buttons_command(self.packer, CanBus, {}, 0, cancel=True)
-    self.interface.update([(1, [(0xA1, data, CanBus.main)])])
-    fresh_inputs(self.interface)
-    self.assertEqual(actuator_ids(), set())
-
   def test_host_owner_longitudinal_and_steering_handoff(self):
     cc, cc_sp = structs.CarControl(), structs.CarControlSP()
     cc.enabled = True

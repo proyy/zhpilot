@@ -6,15 +6,17 @@ See the LICENSE.md file in the root directory for more details.
 """
 
 from cereal import messaging, custom
+import math
 
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
+from openpilot.common.zhpilot_app_params import get_control_params
 
 GREEN_LIGHT_X_THRESHOLD = 30
 LEAD_DEPART_DIST_THRESHOLD = 1.0
-TRIGGER_TIMER_THRESHOLD = 0.3
+
 
 
 class E2EStates:
@@ -34,6 +36,7 @@ class E2EAlertsHelper:
 
     self.green_light_alert = False
     self.green_light_alert_enabled = self._params.get_bool("GreenLightAlert")
+    self.green_light_response_seconds = 1.0
     self.lead_depart_alert = False
     self.lead_depart_alert_enabled = self._params.get_bool("LeadDepartAlert")
 
@@ -49,10 +52,12 @@ class E2EAlertsHelper:
     self.lead_depart_arm_timer = 0
     self.lead_depart_confirmed_lead = False
     self.lead_depart_armed = False
+    self.model_stop_seen = False
 
   def _read_params(self) -> None:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
       self.green_light_alert_enabled = self._params.get_bool("GreenLightAlert")
+      self.green_light_response_seconds = get_control_params('plannerd')['greenLightResponseSeconds']
       self.lead_depart_alert_enabled = self._params.get_bool("LeadDepartAlert")
 
   def update_alert_trigger(self, sm: messaging.SubMaster):
@@ -60,7 +65,7 @@ class E2EAlertsHelper:
     CC = sm['carControl']
 
     model_x = sm['modelV2'].position.x
-    max_idx = len(model_x) - 1
+    model_valid = len(model_x) > 1 and all(math.isfinite(x) for x in model_x)
     self.has_lead = sm['radarState'].leadOne.status
     lead_dRel = sm['radarState'].leadOne.dRel
 
@@ -71,17 +76,29 @@ class E2EAlertsHelper:
       self.last_moving_frame = self.frame
     recent_moving = self.last_moving_frame == -1 or (self.frame - self.last_moving_frame) * DT_MDL < 2.0
 
-    self.allowed = not moving and not CS.gasPressed and not CC.enabled and not recent_moving
+    data_valid = sm.all_checks(['carState', 'carControl', 'radarState', 'modelV2'])
+    # The model-go alert is also a release permit for a latched stop, but only
+    # after configured persistence and the planner's separate release gates.
+    # It is model intent, not an independent traffic-light color classifier.
+    experimental = bool(sm['selfdriveState'].experimentalMode)
+    controlled_stop = CC.enabled and CC.longActive and experimental
+    stopped = not moving and not CS.gasPressed and not CS.brakePressed and not recent_moving
+    self.allowed = bool(stopped and data_valid and model_valid and (not CC.enabled or controlled_stop))
+    if moving or not data_valid or not model_valid or CS.gasPressed or CS.brakePressed:
+      self.model_stop_seen = False
+    elif sm['modelV2'].action.shouldStop:
+      self.model_stop_seen = True
 
     # Green Light Alert
     green_light_trigger = False
     if self.green_light_state == E2EStates.ARMED:
-      if model_x[max_idx] > GREEN_LIGHT_X_THRESHOLD:
+      model_go = not sm['modelV2'].action.shouldStop and sm['modelV2'].action.desiredAcceleration > 0.05
+      if model_valid and model_x[-1] > GREEN_LIGHT_X_THRESHOLD and (not controlled_stop or (self.model_stop_seen and model_go)):
         self.green_light_trigger_timer += 1
       else:
         self.green_light_trigger_timer = 0
 
-      if self.green_light_trigger_timer * DT_MDL > TRIGGER_TIMER_THRESHOLD:
+      if self.green_light_trigger_timer * DT_MDL >= self.green_light_response_seconds - 1e-6:
         green_light_trigger = True
     elif self.green_light_state != E2EStates.ARMED:
       self.green_light_trigger_timer = 0
@@ -124,6 +141,7 @@ class E2EAlertsHelper:
 
   @staticmethod
   def update_state_machine(state: int, enabled: bool, allowed: bool, triggered: bool) -> tuple[int, bool]:
+    fire = state == E2EStates.ARMED and enabled and allowed and triggered
     if state != E2EStates.INACTIVE:
       if not allowed or not enabled:
         state = E2EStates.INACTIVE
@@ -140,7 +158,7 @@ class E2EAlertsHelper:
       if allowed and enabled:
         state = E2EStates.ARMED
 
-    return state, triggered
+    return state, bool(fire)
 
   def update(self, sm: messaging.SubMaster, events_sp: EventsSP) -> None:
     self._read_params()

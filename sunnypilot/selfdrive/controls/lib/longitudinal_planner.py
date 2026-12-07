@@ -8,13 +8,10 @@ See the LICENSE.md file in the root directory for more details.
 from cereal import messaging, custom
 from opendbc.car import structs
 from openpilot.common.constants import CV
-from openpilot.common.zhpilot_app_params import get_control_params
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.sunnypilot.selfdrive.controls.lib.dec.dec import DynamicExperimentalController
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_alerts_helper import E2EAlertsHelper
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.smart_cruise_control import SmartCruiseControl
-from openpilot.sunnypilot.selfdrive.controls.lib.stop_margin import StopMargin
-from openpilot.sunnypilot.selfdrive.controls.lib.turn_guard import TurnGuard
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_assist import SpeedLimitAssist
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_resolver import SpeedLimitResolver
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
@@ -30,10 +27,7 @@ class LongitudinalPlannerSP:
     self.resolver = SpeedLimitResolver()
     self.dec = DynamicExperimentalController(CP, mpc)
     self.scc = SmartCruiseControl(CP)
-    self.gwm_longitudinal = CP.brand == "gwm" and CP.openpilotLongitudinalControl
-    if self.gwm_longitudinal:
-      self.stop_margin = StopMargin(dt=mpc.dt)
-      self.turn_guard = TurnGuard(CP, dt=mpc.dt)
+    self.resolver = SpeedLimitResolver()
     self.sla = SpeedLimitAssist(CP, CP_SP)
     self.generation = int(model_bundle.generation) if (model_bundle := get_active_bundle()) else None
     self.source = LongitudinalPlanSource.cruise
@@ -48,26 +42,6 @@ class LongitudinalPlannerSP:
       return experimental_mode
 
     return experimental_mode and self.dec.mode() == "blended"
-
-  def adjust_accel_target(self, sm: messaging.SubMaster, a_target: float, blended: bool, *,
-                          tuning=None, model_stop_assist=False) -> float:
-    if not self.gwm_longitudinal:
-      return a_target
-
-    cs = sm['carState']
-    model = sm['modelV2']
-    lead = sm['radarState'].leadOne
-    active = sm['carControl'].longActive
-    response = get_control_params() if tuning is None else tuning
-    if a_target < 0:
-      a_target *= response['brakeResponse']
-    elif not (self.scc.vision.is_active or self.scc.map.is_active or model_stop_assist):
-      a_target *= response['accelResponse']
-    a_target = self.stop_margin.update(cs.vEgo, model.velocity.x, model.position.x, a_target,
-                                       blended=blended, long_active=active, lead_status=lead.status, lead_d=lead.dRel,
-                                       red_light_only=response.get("stopLineRedLightOnly", False))
-    steer = cs.steeringAngleDeg - sm['liveParameters'].angleOffsetDeg
-    return self.turn_guard.update(cs.vEgo, a_target, steer, lead, model, active, cs.gasPressed)
 
   def update_targets(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float) -> tuple[float, float]:
     CS = sm['carState']

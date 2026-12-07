@@ -1,8 +1,8 @@
 from cereal import log, custom
-from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.zhpilot_candidate4 import MANEUVER_SPEED_MIN
 from openpilot.common.zhpilot_lane_change import BlindspotLatch
+from openpilot.common.zhpilot_app_params import report_maneuver_runtime
 from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeController, AutoLaneChangeMode
 from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_desire import LaneTurnController
 
@@ -41,6 +41,13 @@ TURN_DESIRES = {
 }
 
 
+class SignalCarState:
+  def __init__(self, source, direction):
+    self.source=source;self.leftBlinker=direction==1;self.rightBlinker=direction==-1
+  def __getattr__(self,key):
+    return getattr(self.source,key)
+
+
 class DesireHelper:
   def __init__(self):
     self.lane_change_state = LaneChangeState.off
@@ -55,14 +62,38 @@ class DesireHelper:
     self.alc = AutoLaneChangeController(self)
     self.lane_turn_controller = LaneTurnController(self)
     self.lane_turn_direction = TurnDirection.none
+    self.pattern_cycle=None;self.pattern_consumed=False;self.pattern_resolution='pending'
 
   @staticmethod
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
 
-  def update(self, carstate, lateral_active, lane_change_prob):
+  def update(self, carstate, lateral_active, lane_change_prob, signal_pattern=None):
     self.alc.update_params()
     self.lane_turn_controller.update_params()
+    pattern_mode=self.lane_turn_controller.intent_mode==3
+    classified_mode=None
+    if pattern_mode:
+      direction=0;classified_mode='pending'
+      if signal_pattern is not None and signal_pattern.valid:
+        if signal_pattern.cycle!=self.pattern_cycle:
+          self.pattern_cycle=signal_pattern.cycle
+          self.pattern_consumed=not(signal_pattern.state=='counting' and signal_pattern.pulses==1)
+          self.pattern_resolution='pending'
+          self.lane_turn_controller.intent.direction=0
+          self.lane_change_state=LaneChangeState.off
+          self.blindspot_latch=BlindspotLatch();self.prev_one_blinker=False
+        state=signal_pattern.state
+        if state in ('counting','preparing','short','turn'):
+          direction=signal_pattern.direction
+          classified_mode='lane_change' if state=='short' else 'turn' if state=='turn' else 'pending'
+        if self.pattern_consumed and self.lane_change_state==LaneChangeState.off:direction=0
+        if classified_mode!=self.pattern_resolution and classified_mode in ('lane_change','turn'):
+          self.prev_one_blinker=False
+          self.pattern_resolution=classified_mode
+      if signal_pattern is None or not signal_pattern.valid or not lateral_active or not carstate.canValid or carstate.brakePressed:
+        self.pattern_consumed=True;direction=0
+      carstate=SignalCarState(carstate,direction)
     v_ego = carstate.vEgo
     one_blinker = carstate.leftBlinker != carstate.rightBlinker
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN - 1e-6
@@ -70,7 +101,7 @@ class DesireHelper:
                                                   carstate.leftBlindspot, carstate.rightBlindspot, carstate.canValid)
 
     # Lane turn controller update
-    self.lane_turn_controller.update_lane_turn(carstate, lateral_active, blindspot_blocked)
+    self.lane_turn_controller.update_lane_turn(carstate, lateral_active, blindspot_blocked, classified_mode=classified_mode)
     self.lane_turn_direction = self.lane_turn_controller.get_turn_direction()
 
     # Withdraw the model request if a hazard appears after initiation. Keep
@@ -80,7 +111,9 @@ class DesireHelper:
     if blindspot_blocked:
       self.lane_change_ll_prob = min(self.lane_change_ll_prob + DT_MDL, 1.0)
 
-    if (not lateral_active or not carstate.canValid or carstate.brakePressed or not self.lane_turn_controller.lane_change_allowed or
+    opposing_driver=(carstate.steeringPressed and ((carstate.leftBlinker and carstate.steeringTorque<0) or (carstate.rightBlinker and carstate.steeringTorque>0)))
+    if pattern_mode and opposing_driver:self.pattern_consumed=True
+    if (not lateral_active or not carstate.canValid or carstate.brakePressed or opposing_driver or not self.lane_turn_controller.lane_change_allowed or
         self.lane_change_timer > LANE_CHANGE_TIME_MAX or self.alc.lane_change_set_timer == AutoLaneChangeMode.OFF):
       self.lane_change_state = LaneChangeState.off
       self.lane_change_direction = LaneChangeDirection.none
@@ -109,9 +142,9 @@ class DesireHelper:
         if not one_blinker or below_lane_change_speed:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
-        elif (torque_applied or (self.alc.auto_lane_change_allowed and v_ego >= 20 * CV.MPH_TO_MS and
-                               self.lane_turn_controller.intent_mode == 0)) and not blindspot_detected:
+        elif (torque_applied or self.alc.auto_lane_change_allowed) and not blindspot_detected:
           self.lane_change_state = LaneChangeState.laneChangeStarting
+          if pattern_mode:self.pattern_consumed=True
 
       # LaneChangeState.laneChangeStarting
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
@@ -129,7 +162,7 @@ class DesireHelper:
 
         if self.lane_change_ll_prob > 0.99:
           self.lane_change_direction = LaneChangeDirection.none
-          if one_blinker:
+          if one_blinker and not pattern_mode:
             self.lane_change_state = LaneChangeState.preLaneChange
           else:
             self.lane_change_state = LaneChangeState.off
@@ -158,3 +191,13 @@ class DesireHelper:
         self.desire = log.Desire.none
 
     self.alc.update_state()
+    report_maneuver_runtime(dict(
+      laneChangeTimer=self.alc.lane_change_set_timer, autoDelaySeconds=self.alc.lane_change_delay,
+      autoWaitSeconds=self.alc.lane_change_wait_timer, autoAllowed=self.alc.auto_lane_change_allowed,
+      intentSelection=self.lane_turn_controller.intent_mode, intentState=self.lane_turn_controller.intent.mode,
+      turnConfirmed=self.lane_turn_controller.intent.confirmed, patternCycle=self.pattern_cycle,
+      patternConsumed=self.pattern_consumed, patternResolution=self.pattern_resolution,
+      blindspotLatched=self.blindspot_latch.blocked,
+      laneChangeState={LaneChangeState.off:'off', LaneChangeState.preLaneChange:'preLaneChange',
+        LaneChangeState.laneChangeStarting:'laneChangeStarting', LaneChangeState.laneChangeFinishing:'laneChangeFinishing'}[self.lane_change_state],
+      desire=int(self.desire)))

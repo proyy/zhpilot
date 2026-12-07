@@ -5,8 +5,6 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source "$DIR/launch_env.sh"
 
 function c3x_session {
-  # This GWM harness uses passive CAN fingerprinting without OBD pin multiplexing.
-  export SKIP_FW_QUERY=1
   # Both normal device launchers come here. Keep unrelated debug process exclusions.
   local proc filtered= socket
   local -a blocked

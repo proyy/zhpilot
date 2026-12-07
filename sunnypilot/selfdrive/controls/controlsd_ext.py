@@ -5,6 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import time
+import json
 
 import cereal.messaging as messaging
 from cereal import log, custom
@@ -104,6 +105,12 @@ class ControlsExt(ModelStateBase):
     CC_SP.intelligentCruiseButtonManagement.state = icbm_src.state
     CC_SP.intelligentCruiseButtonManagement.sendButton = icbm_src.sendButton
     CC_SP.intelligentCruiseButtonManagement.vTarget = icbm_src.vTarget
+
+    request=getattr(self,'_grade_request',{})
+    if self.CP.brand=='gwm' and request:
+      entry=CC_SP.init('params',1)[0]
+      entry.key='ZhpilotUphillCalibrationV1';entry.type='json'
+      entry.value=json.dumps(request,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
 
     return CC_SP
 

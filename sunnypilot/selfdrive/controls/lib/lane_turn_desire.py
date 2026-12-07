@@ -23,13 +23,13 @@ class LaneTurnController:
     self.params = Params()
     self.lane_turn_value = float(self.params.get("LaneTurnValue", return_default=True)) * CV.MPH_TO_MS
     self.param_read_counter = 0
-    self.enabled = self.params.get_bool("LaneTurnDesire")
     self.intent = BlinkerIntent()
-    self.intent_mode = get_control_params()['blinkerIntentMode']
+    self.intent_mode = get_control_params('modeld')['blinkerIntentMode']
+    self.enabled = self.params.get_bool("LaneTurnDesire") or self.intent_mode in (2, 3)
 
   def read_params(self):
-    self.enabled = self.params.get_bool("LaneTurnDesire")
-    self.intent_mode = get_control_params()["blinkerIntentMode"]
+    self.intent_mode = get_control_params('modeld')["blinkerIntentMode"]
+    self.enabled = self.params.get_bool("LaneTurnDesire") or self.intent_mode in (2, 3)
     value = float(self.params.get("LaneTurnValue", return_default=True)) * CV.MPH_TO_MS
     self.lane_turn_value = min(float(LANE_CHANGE_SPEED_MIN), value)
 
@@ -38,11 +38,11 @@ class LaneTurnController:
       self.read_params()
     self.param_read_counter += 1
 
-  def update_lane_turn(self, CS, lateral_active, blindspot_blocked) -> None:
+  def update_lane_turn(self, CS, lateral_active, blindspot_blocked, classified_mode=None) -> None:
     direction = self.intent.update(left=CS.leftBlinker, right=CS.rightBlinker, speed=CS.vEgo,
       threshold=self.lane_turn_value, active=lateral_active, valid=CS.canValid,
       blocked=blindspot_blocked, turn_enabled=self.enabled, steering_pressed=CS.steeringPressed,
-      torque=CS.steeringTorque, angle=getattr(CS, 'steeringAngleDeg', 0.), brake=CS.brakePressed, intent_mode=self.intent_mode)
+      torque=CS.steeringTorque, angle=getattr(CS, 'steeringAngleDeg', 0.), brake=CS.brakePressed, intent_mode=self.intent_mode,classified_mode=classified_mode)
     self.turn_direction = TurnDirection.turnLeft if direction == 1 else TurnDirection.turnRight if direction == -1 else TurnDirection.none
 
   @property

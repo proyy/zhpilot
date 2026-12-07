@@ -7,7 +7,6 @@ from libcpp cimport bool
 from libcpp.string cimport string
 from libcpp.vector cimport vector
 from libcpp.optional cimport optional
-from libcpp.utility cimport pair
 
 from openpilot.common.swaglog import cloudlog
 
@@ -43,7 +42,6 @@ cdef extern from "common/params.h":
     bool checkKey(string) nogil
     ParamKeyType getKeyType(string) nogil
     optional[string] getKeyDefaultValue(string) nogil
-    optional[pair[double, double]] getFloatBounds(string) nogil
     string getParamPath(string) nogil
     void clearAll(ParamKeyFlag)
     vector[string] allKeys(ParamKeyFlag)
@@ -109,10 +107,7 @@ cdef class Params:
     if value is None:
       return None
     try:
-      result = CPP_2_PYTHON[t](value)
-      if t == FLOAT:
-        self._check_float_bounds(ensure_bytes(key), result)
-      return result
+      return CPP_2_PYTHON[t](value)
     except (KeyError, TypeError, ValueError):
       cloudlog.warning(f"Failed to cast param {key} with {value=} from type {t=}")
       return self._cpp2python(t, default, None, key)
@@ -145,20 +140,7 @@ cdef class Params:
   def _put_cast(self, key, dat):
     cdef string k = self.check_key(key)
     cdef ParamKeyType t = self.p.getKeyType(k)
-    serialized = self.python2cpp(type(dat), t, dat, key)
-    if t == FLOAT:
-      self._check_float_bounds(k, dat)
-    return ensure_bytes(serialized)
-
-  cdef void _check_float_bounds(self, string key, double value) except *:
-    cdef optional[pair[double, double]] bounds = self.p.getFloatBounds(key)
-    if bounds.has_value() and not (bounds.value().first <= value <= bounds.value().second):
-      raise ValueError(f"{key.decode()} must be between {bounds.value().first} and {bounds.value().second}")
-
-  def get_float_bounds(self, key):
-    cdef optional[pair[double, double]] bounds = self.p.getFloatBounds(self.check_key(key))
-    if bounds.has_value():
-      return bounds.value().first, bounds.value().second
+    return ensure_bytes(self.python2cpp(type(dat), t, dat, key))
 
   def put(self, key, dat, bool block = False):
     """

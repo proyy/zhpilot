@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import time
 from numbers import Number
 
 from cereal import car, log
@@ -7,7 +8,9 @@ import cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.zhpilot_app_params import get_control_params
+from openpilot.common.zhpilot_grade import GradeCompensation
 from openpilot.common.zhpilot_driving import LaneCenterCorrection, positive_accel_output
+from openpilot.common.zhpilot_stopped_steering import StoppedSteeringGuard
 from openpilot.common.realtime import config_realtime_process, DT_CTRL, Priority, Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE
@@ -54,6 +57,9 @@ class Controls(ControlsExt):
     self.curvature = 0.0
     self.desired_curvature = 0.0
     self.lane_center_correction = LaneCenterCorrection()
+    self.stopped_steering_guard = StoppedSteeringGuard(DT_CTRL)
+    self.grade_compensation = GradeCompensation()
+    self._grade_request = {}
 
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
@@ -117,6 +123,12 @@ class Controls(ControlsExt):
 
     CC.latActive = _lat_active and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
                    (not standstill or self.CP.steerAtStandstill)
+    if self.CP.brand == 'gwm':
+      # The GWM interface permits steerAtStandstill. Suppress model/roll/friction
+      # torque at a stop, reset the lateral controller below, and re-arm with
+      # speed hysteresis. Longitudinal hold/launch and engagement stay separate.
+      CC.latActive = self.stopped_steering_guard.update(CS.vEgo, CS.standstill,
+        enabled=CC.latActive, valid=CS.canValid)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and \
                     (self.CP.openpilotLongitudinalControl or not self.CP_SP.pcmCruiseSpeed)
 
@@ -155,10 +167,11 @@ class Controls(ControlsExt):
           CS.vEgo, new_desired_curvature, model_v2.laneLines[1].y[0], model_v2.laneLines[2].y[0],
           model_v2.laneLineProbs[1], model_v2.laneLineProbs[2],
           enabled=lateral_params['laneCenterAssist'] and CC.latActive and self.sm.all_checks(['modelV2']),
-          offset_left=lateral_params['laneCenterOffsetMeters'],
+          offset_left=lateral_params['laneCenterOffsetMeters'], reentry_seconds=lateral_params['laneCenterReentrySeconds'],
           blocked=CS.steeringPressed or CS.leftBlinker or CS.rightBlinker or str(model_v2.meta.laneChangeState)!='off' or self.sm.valid['lateralManeuverPlan'])
       else:
         self.lane_center_correction.correction = 0.
+        self.lane_center_correction.stable_time = 0.
       curvature_limits = {"lateral_accel": lateral_params["lateralMaxAccel"], "lateral_jerk": lateral_params["lateralMaxJerk"]}
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll,
                                                             **curvature_limits)
@@ -180,6 +193,25 @@ class Controls(ControlsExt):
         cloudlog.error(f"actuators.{p} not finite {actuators.to_dict()}")
         setattr(actuators, p, 0.0)
 
+    if self.CP.brand == 'gwm':
+      pose = self.calibrated_pose
+      lp_msg = self.sm['livePose']
+      now_boot = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+      pose_valid = bool(pose is not None and self.pose_calibrator.calib_valid and
+        self.sm.all_checks(['livePose','liveCalibration','modelV2','longitudinalPlan']) and
+        0<=now_boot-self.sm.logMonoTime['livePose']<=200_000_000 and lp_msg.inputsOK and lp_msg.sensorsOK and
+        lp_msg.orientationNED.valid and math.isfinite(lp_msg.orientationNED.yStd) and 0<=lp_msg.orientationNED.yStd<.05)
+      target_speed = 0.
+      if len(model_v2.velocity.t)==len(model_v2.velocity.x) and len(long_plan.speeds)>1:
+        index=next((i for i,t in enumerate(model_v2.velocity.t) if t>=1.),len(model_v2.velocity.t)-1)
+        if 0<=index<min(len(model_v2.velocity.x),len(long_plan.speeds)):
+          target_speed=min(model_v2.velocity.x[index],long_plan.speeds[index],CS.vCruise*CV.KPH_TO_MS)
+      self._grade_request=self.grade_compensation.update(get_control_params(),now_ns=time.monotonic_ns(),
+        valid=pose_valid,active=CC.longActive,speed=CS.vEgo,target_speed=target_speed,
+        target_accel=long_plan.aTarget,net_command=actuators.accel,
+        pitch=pose.orientation.pitch if pose_valid else 0.,roll=pose.orientation.roll if pose_valid else 0.,
+        pitch_rate=pose.angular_velocity.y if pose_valid else 0.,stopping=long_plan.shouldStop or not long_plan.allowThrottle,
+        driver_override=CS.brakePressed or CS.gasPressed)
     return CC, lac_log
 
   def publish(self, CC, lac_log):

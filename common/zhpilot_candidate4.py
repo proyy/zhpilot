@@ -1,21 +1,15 @@
-"""Calibration and cruise policy without changing sensor coordinates or hard limits."""
+"""Displayed sensor-distance and cruise policy; native collision limits retained."""
 import math
 
 MANEUVER_SPEED_MIN = 10. / 3.6
 
 
 def stop_distance_policy(config):
-  offset = config['followDistanceOffsetMeters']
-  calibrated = config['followStopCalibrationEnabled']
-  requested = config['followStopRequestedMeters'] if calibrated else config['followStopDistanceMeters'] + offset
-  raw_request = requested - offset if calibrated else config['followStopDistanceMeters']
-  raw_effective = max(4.5, min(12., raw_request))
-  limited = abs(raw_request - raw_effective) > 1e-6
-  return dict(requestedStopGapMeters=round(requested, 2), distanceOffsetMeters=offset,
-    rawStopTargetMeters=round(raw_effective, 2), calibratedStopTargetMeters=round(raw_effective + offset, 2),
-    stopTargetLimited=limited, stopCalibrationEnabled=calibrated,
-    stopCalibrationNote=('请求值受原有跟停约束限制；不会执行小于原约束的距离。' if limited else '跟停请求已换算为模型参考距离。') +
-      ' 校准距离＝视觉参考距离＋偏移；偏移是实测校准，不移动障碍物或改变碰撞约束。')
+  requested = float(config['followStopDistanceMeters'])
+  effective = max(1., min(20., requested)) if math.isfinite(requested) else 5.
+  return dict(requestedStopGapMeters=round(requested if math.isfinite(requested) else 5., 2),
+    rawStopTargetMeters=round(effective, 2), stopTargetLimited=not math.isfinite(requested) or abs(requested-effective)>1e-6,
+    stopCalibrationNote='按C3X显示测距设置1～20米，直接作为跟停舒适参考目标；不加减前杠偏移。碰撞、前车减速和原生模型约束仍可能扩大实际距离。')
 
 
 class CruiseRecovery:

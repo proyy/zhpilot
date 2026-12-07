@@ -13,6 +13,7 @@ from opendbc.car import Bus, structs, create_button_events
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.gwm.values import CAR, DBC, CanBus, CarControllerParams, GEAR_MAP, RAPTOR_GEAR_MAP
 from opendbc.car.interfaces import CarStateBase
+from opendbc.car.gwm.signal_pattern import SignalPattern
 
 GearShifter = structs.CarState.GearShifter
 ButtonType = structs.CarState.ButtonEvent.Type
@@ -39,6 +40,8 @@ class CarState(CarStateBase):
     self.eps_stock_data = None
     self.acc_state_stock_data = None
     self.can_input_timestamp = 0
+    self.signal_pattern = SignalPattern()
+    self.turn_signal_pattern = {}
 
   def update(self, can_parsers) -> tuple[structs.CarState, structs.CarStateSP]:
     cp = can_parsers[Bus.pt]
@@ -91,6 +94,11 @@ class CarState(CarStateBase):
 
     # body / lights (doorOpen considers all doors)
     lights = cp.vl["LIGHTS"]
+    lamp_time=min(cp.ts_nanos['LIGHTS']['LEFT_TURN_SIGNAL'],cp.ts_nanos['LIGHTS']['RIGHT_TURN_SIGNAL'])
+    lamp_now=cp._last_update_nanos
+    self.turn_signal_pattern=self.signal_pattern.update(left=lights['LEFT_TURN_SIGNAL']==1,
+      right=lights['RIGHT_TURN_SIGNAL']==1,now_ns=lamp_now,
+      valid=lamp_time>0 and 0<=lamp_now-lamp_time<=300_000_000)
     ret.leftBlinker, ret.rightBlinker = self.update_blinker_from_lamp(
       50, lights["LEFT_TURN_SIGNAL"] == 1, lights["RIGHT_TURN_SIGNAL"] == 1)
     if self.CP.enableBsm:
