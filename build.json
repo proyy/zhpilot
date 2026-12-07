@@ -1,11 +1,11 @@
 {
-  "channel": "gwm-v3.2.9-c3x-offline-candidate4",
+  "channel": "gwm-v3.2.9-c3x-offline-candidate11-green-turn-debug",
   "openpilot": {
-    "version": "2026.002.005-gwm-v3.2.9-c3x-offline-candidate4",
-    "release_notes": "V3.2.9 候选4：统一油门与起步调参边界、跟停校准、十公里打灯意图选择、可信场景巡航恢复与目标参考显示。附加车辆行人检测仅驻车显示，不参与规划。",
-    "git_commit": "local-v3.2.9-c3x-offline-candidate4",
+    "version": "2026.002.005-gwm-v3.2.9-c3x-offline-candidate11-green-turn-debug",
+    "release_notes": "候选11：模式迁移启用三闪分类；停止线补偿限为1米；模型通行意图确认后释放停车保持；跟车加速响应1～10倍。未新增独立灯色分类器。",
+    "git_commit": "local-v3.2.9-c3x-offline-candidate11-green-turn-debug",
     "git_origin": "local/zhpilot-c3x",
-    "git_commit_date": "2026-12-05",
+    "git_commit_date": "2026-12-06",
     "build_style": "C3X source update; Panda H7 is built on device from the included Panda SCons source"
   }
 }

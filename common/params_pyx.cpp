@@ -9,7 +9,7 @@
         "language": "c++",
         "name": "common.params_pyx",
         "sources": [
-            "common/params_pyx.pyx"
+            "/data/openpilot/common/params_pyx.pyx"
         ]
     },
     "module_name": "common.params_pyx"
@@ -1565,7 +1565,7 @@ struct __pyx_obj_6common_10params_pyx_Params;
 
 /* "common/params_pyx.pyx":75
  *   pass
- *
+ * 
  * cdef class Params:             # <<<<<<<<<<<<<<
  *   cdef c_Params* p
  *   cdef str d
@@ -2915,7 +2915,7 @@ return 0;
 /* #### Code section: module_code ### */
 
 /* "common/params_pyx.pyx":50
- *
+ * 
  * PYTHON_2_CPP = {
  *   (str, STRING): lambda v: v,             # <<<<<<<<<<<<<<
  *   (builtins.bool, BOOL): lambda v: "1" if v else "0",
@@ -2923,7 +2923,7 @@ return 0;
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_2lambda(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_2lambda(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -2931,7 +2931,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_2lambda = {"lambda", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_2lambda, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_2lambda(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_2lambda(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3032,7 +3032,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda(CYTHON_UNUSED 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_3lambda1(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_3lambda1(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3040,7 +3040,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_3lambda1 = {"lambda1", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_3lambda1, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_3lambda1(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_3lambda1(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3158,7 +3158,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda1(CYTHON_UNUSED
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_4lambda2(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_4lambda2(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3166,7 +3166,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_4lambda2 = {"lambda2", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_4lambda2, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_4lambda2(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_4lambda2(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3288,7 +3288,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda2(CYTHON_UNUSED
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_5lambda3(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_5lambda3(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3296,7 +3296,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_5lambda3 = {"lambda3", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_5lambda3, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_5lambda3(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_5lambda3(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3397,7 +3397,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda3(CYTHON_UNUSED
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6lambda4(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6lambda4(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3405,7 +3405,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6lambda4 = {"lambda4", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6lambda4, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6lambda4(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6lambda4(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3527,7 +3527,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda4(CYTHON_UNUSED
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_7lambda5(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_7lambda5(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3535,7 +3535,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_7lambda5 = {"lambda5", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_7lambda5, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_7lambda5(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_7lambda5(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3645,7 +3645,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda5(CYTHON_UNUSED
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_8lambda6(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_8lambda6(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3653,7 +3653,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_8lambda6 = {"lambda6", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_8lambda6, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_8lambda6(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_8lambda6(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3794,11 +3794,11 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda6(CYTHON_UNUSED
  *   JSON: json.loads,
  *   BYTES: lambda v: v,             # <<<<<<<<<<<<<<
  * }
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_9lambda7(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_9lambda7(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3806,7 +3806,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_9lambda7 = {"lambda7", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_9lambda7, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_9lambda7(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_9lambda7(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -3899,7 +3899,7 @@ static PyObject *__pyx_lambda_funcdef_6common_10params_pyx_lambda7(CYTHON_UNUSED
 }
 
 /* "EnumTypeToPy":2
- *
+ * 
  * @cname("__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py")             # <<<<<<<<<<<<<<
  * cdef __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(ParamKeyType c_val):
  *     cdef object __pyx_enum
@@ -3925,7 +3925,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(
  * cdef __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(ParamKeyType c_val):
  *     cdef object __pyx_enum
  *     __pyx_enum = ParamKeyType             # <<<<<<<<<<<<<<
- *
+ * 
  *     if 0:
 */
   __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_ParamKeyType); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 5, __pyx_L1_error)
@@ -4181,7 +4181,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_3 = NULL;
     __Pyx_INCREF(__pyx_v___pyx_enum);
-    __pyx_t_4 = __pyx_v___pyx_enum;
+    __pyx_t_4 = __pyx_v___pyx_enum; 
     __pyx_t_5 = __Pyx_PyLong_From_int(__pyx_v_underlying_c_val); if (unlikely(!__pyx_t_5)) __PYX_ERR(1, 25, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_6 = 1;
@@ -4211,7 +4211,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(
   }
 
   /* "EnumTypeToPy":2
- *
+ * 
  * @cname("__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py")             # <<<<<<<<<<<<<<
  * cdef __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(ParamKeyType c_val):
  *     cdef object __pyx_enum
@@ -4252,7 +4252,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(
  * cdef __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(ParamKeyFlag c_val):
  *     cdef object __pyx_enum
  *     __pyx_enum = ParamKeyFlag             # <<<<<<<<<<<<<<
- *
+ * 
  *     if 0:
 */
   __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_ParamKeyFlag); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 5, __pyx_L1_error)
@@ -4541,7 +4541,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_3 = NULL;
     __Pyx_INCREF(__pyx_v___pyx_enum);
-    __pyx_t_4 = __pyx_v___pyx_enum;
+    __pyx_t_4 = __pyx_v___pyx_enum; 
     __pyx_t_5 = __Pyx_PyLong_From_int(__pyx_v_underlying_c_val); if (unlikely(!__pyx_t_5)) __PYX_ERR(1, 27, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_6 = 1;
@@ -4571,7 +4571,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(
   }
 
   /* "EnumTypeToPy":2
- *
+ * 
  * @cname("__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py")             # <<<<<<<<<<<<<<
  * cdef __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(ParamKeyFlag c_val):
  *     cdef object __pyx_enum
@@ -4594,7 +4594,7 @@ static PyObject *__Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(
 
 /* "string.from_py":12
  *     cdef const char* __Pyx_PyObject_AsStringAndSize(object, Py_ssize_t*) except NULL
- *
+ * 
  * @cname("__pyx_convert_string_from_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(object o) except *:
  *     cdef Py_ssize_t length = 0
@@ -4624,7 +4624,7 @@ static std::string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(P
  *     cdef Py_ssize_t length = 0
  *     cdef const char* data = __Pyx_PyObject_AsStringAndSize(o, &length)             # <<<<<<<<<<<<<<
  *     return string(data, <size_t> length)
- *
+ * 
 */
   __pyx_t_1 = __Pyx_PyObject_AsStringAndSize(__pyx_v_o, (&__pyx_v_length)); if (unlikely(__pyx_t_1 == ((void *)NULL))) __PYX_ERR(1, 15, __pyx_L1_error)
   __pyx_v_data = __pyx_t_1;
@@ -4633,7 +4633,7 @@ static std::string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(P
  *     cdef Py_ssize_t length = 0
  *     cdef const char* data = __Pyx_PyObject_AsStringAndSize(o, &length)
  *     return string(data, <size_t> length)             # <<<<<<<<<<<<<<
- *
+ * 
 */
   try {
     __pyx_t_2 = std::string(__pyx_v_data, ((size_t)__pyx_v_length));
@@ -4646,7 +4646,7 @@ static std::string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(P
 
   /* "string.from_py":12
  *     cdef const char* __Pyx_PyObject_AsStringAndSize(object, Py_ssize_t*) except NULL
- *
+ * 
  * @cname("__pyx_convert_string_from_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(object o) except *:
  *     cdef Py_ssize_t length = 0
@@ -4662,7 +4662,7 @@ static std::string __pyx_convert_string_from_py_6libcpp_6string_std__in_string(P
 
 /* "string.to_py":31
  *     cdef object __Pyx_PyObject_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyObject_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyObject_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4722,7 +4722,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyObject_string_to_py_6libcpp_6stri
 
   /* "string.to_py":31
  *     cdef object __Pyx_PyObject_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyObject_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyObject_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4741,7 +4741,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyObject_string_to_py_6libcpp_6stri
 
 /* "string.to_py":39
  *     cdef object __Pyx_PyUnicode_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyUnicode_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyUnicode_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4801,7 +4801,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyUnicode_string_to_py_6libcpp_6str
 
   /* "string.to_py":39
  *     cdef object __Pyx_PyUnicode_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyUnicode_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyUnicode_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4820,7 +4820,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyUnicode_string_to_py_6libcpp_6str
 
 /* "string.to_py":47
  *     cdef object __Pyx_PyBytes_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyBytes_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyBytes_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4880,7 +4880,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyBytes_string_to_py_6libcpp_6strin
 
   /* "string.to_py":47
  *     cdef object __Pyx_PyBytes_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyBytes_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyBytes_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4899,7 +4899,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyBytes_string_to_py_6libcpp_6strin
 
 /* "string.to_py":55
  *     cdef object __Pyx_PyByteArray_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyByteArray_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyByteArray_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4956,7 +4956,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyByteArray_string_to_py_6libcpp_6s
 
   /* "string.to_py":55
  *     cdef object __Pyx_PyByteArray_FromStringAndSize(const char*, size_t)
- *
+ * 
  * @cname("__pyx_convert_PyByteArray_string_to_py_6libcpp_6string_std__in_string")             # <<<<<<<<<<<<<<
  * cdef inline object __pyx_convert_PyByteArray_string_to_py_6libcpp_6string_std__in_string(const string& s):
  *     if s.size() > <size_t> PY_SSIZE_T_MAX:
@@ -4975,7 +4975,7 @@ static CYTHON_INLINE PyObject *__pyx_convert_PyByteArray_string_to_py_6libcpp_6s
 
 /* "vector.to_py":79
  *     const Py_ssize_t PY_SSIZE_T_MAX
- *
+ * 
  * @cname("__pyx_convert_vector_to_py_std_3a__3a_string")             # <<<<<<<<<<<<<<
  * cdef object __pyx_convert_vector_to_py_std_3a__3a_string(const vector[X]& v):
  *     if v.size() > <size_t> PY_SSIZE_T_MAX:
@@ -5014,7 +5014,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
  *     if v.size() > <size_t> PY_SSIZE_T_MAX:
  *         raise MemoryError()             # <<<<<<<<<<<<<<
  *     v_size_signed = <Py_ssize_t> v.size()
- *
+ * 
 */
     PyErr_NoMemory(); __PYX_ERR(1, 82, __pyx_L1_error)
 
@@ -5031,16 +5031,16 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
  *     if v.size() > <size_t> PY_SSIZE_T_MAX:
  *         raise MemoryError()
  *     v_size_signed = <Py_ssize_t> v.size()             # <<<<<<<<<<<<<<
- *
+ * 
  *     o = PyList_New(v_size_signed)
 */
   __pyx_v_v_size_signed = ((Py_ssize_t)__pyx_v_v.size());
 
   /* "vector.to_py":85
  *     v_size_signed = <Py_ssize_t> v.size()
- *
+ * 
  *     o = PyList_New(v_size_signed)             # <<<<<<<<<<<<<<
- *
+ * 
  *     cdef Py_ssize_t i
 */
   __pyx_t_2 = PyList_New(__pyx_v_v_size_signed); if (unlikely(!__pyx_t_2)) __PYX_ERR(1, 85, __pyx_L1_error)
@@ -5050,7 +5050,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
 
   /* "vector.to_py":90
  *     cdef object item
- *
+ * 
  *     for i in range(v_size_signed):             # <<<<<<<<<<<<<<
  *         item = v[i]
  *         Py_INCREF(item)
@@ -5061,7 +5061,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
     __pyx_v_i = __pyx_t_5;
 
     /* "vector.to_py":91
- *
+ * 
  *     for i in range(v_size_signed):
  *         item = v[i]             # <<<<<<<<<<<<<<
  *         Py_INCREF(item)
@@ -5077,7 +5077,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
  *         item = v[i]
  *         Py_INCREF(item)             # <<<<<<<<<<<<<<
  *         __Pyx_PyList_SET_ITEM(o, i, item)
- *
+ * 
 */
     Py_INCREF(__pyx_v_item);
 
@@ -5085,7 +5085,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
  *         item = v[i]
  *         Py_INCREF(item)
  *         __Pyx_PyList_SET_ITEM(o, i, item)             # <<<<<<<<<<<<<<
- *
+ * 
  *     return o
 */
     __pyx_t_6 = __Pyx_PyList_SET_ITEM(__pyx_v_o, __pyx_v_i, __pyx_v_item); if (unlikely(__pyx_t_6 == ((int)-1))) __PYX_ERR(1, 93, __pyx_L1_error)
@@ -5093,7 +5093,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
 
   /* "vector.to_py":95
  *         __Pyx_PyList_SET_ITEM(o, i, item)
- *
+ * 
  *     return o             # <<<<<<<<<<<<<<
 */
   __Pyx_XDECREF(__pyx_r);
@@ -5103,7 +5103,7 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
 
   /* "vector.to_py":79
  *     const Py_ssize_t PY_SSIZE_T_MAX
- *
+ * 
  * @cname("__pyx_convert_vector_to_py_std_3a__3a_string")             # <<<<<<<<<<<<<<
  * cdef object __pyx_convert_vector_to_py_std_3a__3a_string(const vector[X]& v):
  *     if v.size() > <size_t> PY_SSIZE_T_MAX:
@@ -5124,14 +5124,14 @@ static PyObject *__pyx_convert_vector_to_py_std_3a__3a_string(std::vector<std::s
 
 /* "common/params_pyx.pyx":69
  * }
- *
+ * 
  * def ensure_bytes(v):             # <<<<<<<<<<<<<<
  *   return v.encode() if isinstance(v, str) else v
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_1ensure_bytes(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_1ensure_bytes(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5139,7 +5139,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_1ensure_bytes = {"ensure_bytes", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_1ensure_bytes, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_1ensure_bytes(PyObject *__pyx_self,
+static PyObject *__pyx_pw_6common_10params_pyx_1ensure_bytes(PyObject *__pyx_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5229,14 +5229,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_ensure_bytes(CYTHON_UNUSED PyObje
   __Pyx_RefNannySetupContext("ensure_bytes", 0);
 
   /* "common/params_pyx.pyx":70
- *
+ * 
  * def ensure_bytes(v):
  *   return v.encode() if isinstance(v, str) else v             # <<<<<<<<<<<<<<
- *
+ * 
  * class UnknownKeyName(Exception):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_2 = PyUnicode_Check(__pyx_v_v);
+  __pyx_t_2 = PyUnicode_Check(__pyx_v_v); 
   if (__pyx_t_2) {
     __pyx_t_4 = __pyx_v_v;
     __Pyx_INCREF(__pyx_t_4);
@@ -5260,10 +5260,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_ensure_bytes(CYTHON_UNUSED PyObje
 
   /* "common/params_pyx.pyx":69
  * }
- *
+ * 
  * def ensure_bytes(v):             # <<<<<<<<<<<<<<
  *   return v.encode() if isinstance(v, str) else v
- *
+ * 
 */
 
   /* function exit code */
@@ -5281,7 +5281,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_ensure_bytes(CYTHON_UNUSED PyObje
 
 /* "common/params_pyx.pyx":79
  *   cdef str d
- *
+ * 
  *   def __cinit__(self, d=""):             # <<<<<<<<<<<<<<
  *     cdef string path = <string>d.encode()
  *     with nogil:
@@ -5373,7 +5373,7 @@ static int __pyx_pf_6common_10params_pyx_6Params___cinit__(struct __pyx_obj_6com
   __Pyx_RefNannySetupContext("__cinit__", 0);
 
   /* "common/params_pyx.pyx":80
- *
+ * 
  *   def __cinit__(self, d=""):
  *     cdef string path = <string>d.encode()             # <<<<<<<<<<<<<<
  *     with nogil:
@@ -5411,7 +5411,7 @@ static int __pyx_pf_6common_10params_pyx_6Params___cinit__(struct __pyx_obj_6com
  *     with nogil:
  *       self.p = new c_Params(path)             # <<<<<<<<<<<<<<
  *     self.d = d
- *
+ * 
 */
         try {
           __pyx_t_5 = new Params(__pyx_v_path);
@@ -5450,7 +5450,7 @@ static int __pyx_pf_6common_10params_pyx_6Params___cinit__(struct __pyx_obj_6com
  *     with nogil:
  *       self.p = new c_Params(path)
  *     self.d = d             # <<<<<<<<<<<<<<
- *
+ * 
  *   def __reduce__(self):
 */
   __pyx_t_1 = __pyx_v_d;
@@ -5464,7 +5464,7 @@ static int __pyx_pf_6common_10params_pyx_6Params___cinit__(struct __pyx_obj_6com
 
   /* "common/params_pyx.pyx":79
  *   cdef str d
- *
+ * 
  *   def __cinit__(self, d=""):             # <<<<<<<<<<<<<<
  *     cdef string path = <string>d.encode()
  *     with nogil:
@@ -5485,14 +5485,14 @@ static int __pyx_pf_6common_10params_pyx_6Params___cinit__(struct __pyx_obj_6com
 
 /* "common/params_pyx.pyx":85
  *     self.d = d
- *
+ * 
  *   def __reduce__(self):             # <<<<<<<<<<<<<<
  *     return (type(self), (self.d,))
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_3__reduce__(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_3__reduce__(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5500,7 +5500,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_3__reduce__ = {"__reduce__", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_3__reduce__, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_3__reduce__(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_3__reduce__(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5544,10 +5544,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_2__reduce__(struct __pyx_
   __Pyx_RefNannySetupContext("__reduce__", 0);
 
   /* "common/params_pyx.pyx":86
- *
+ * 
  *   def __reduce__(self):
  *     return (type(self), (self.d,))             # <<<<<<<<<<<<<<
- *
+ * 
  *   def __dealloc__(self):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -5570,10 +5570,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_2__reduce__(struct __pyx_
 
   /* "common/params_pyx.pyx":85
  *     self.d = d
- *
+ * 
  *   def __reduce__(self):             # <<<<<<<<<<<<<<
  *     return (type(self), (self.d,))
- *
+ * 
 */
 
   /* function exit code */
@@ -5590,10 +5590,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_2__reduce__(struct __pyx_
 
 /* "common/params_pyx.pyx":88
  *     return (type(self), (self.d,))
- *
+ * 
  *   def __dealloc__(self):             # <<<<<<<<<<<<<<
  *     del self.p
- *
+ * 
 */
 
 /* Python wrapper */
@@ -5612,20 +5612,20 @@ static void __pyx_pw_6common_10params_pyx_6Params_5__dealloc__(PyObject *__pyx_v
 static void __pyx_pf_6common_10params_pyx_6Params_4__dealloc__(struct __pyx_obj_6common_10params_pyx_Params *__pyx_v_self) {
 
   /* "common/params_pyx.pyx":89
- *
+ * 
  *   def __dealloc__(self):
  *     del self.p             # <<<<<<<<<<<<<<
- *
+ * 
  *   def clear_all(self, tx_flag=ParamKeyFlag.ALL):
 */
   delete __pyx_v_self->p;
 
   /* "common/params_pyx.pyx":88
  *     return (type(self), (self.d,))
- *
+ * 
  *   def __dealloc__(self):             # <<<<<<<<<<<<<<
  *     del self.p
- *
+ * 
 */
 
   /* function exit code */
@@ -5633,14 +5633,14 @@ static void __pyx_pf_6common_10params_pyx_6Params_4__dealloc__(struct __pyx_obj_
 
 /* "common/params_pyx.pyx":91
  *     del self.p
- *
+ * 
  *   def clear_all(self, tx_flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     self.p.clearAll(tx_flag)
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_7clear_all(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_7clear_all(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5648,7 +5648,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_7clear_all = {"clear_all", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_7clear_all, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_7clear_all(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_7clear_all(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5737,10 +5737,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_6clear_all(struct __pyx_o
   __Pyx_RefNannySetupContext("clear_all", 0);
 
   /* "common/params_pyx.pyx":92
- *
+ * 
  *   def clear_all(self, tx_flag=ParamKeyFlag.ALL):
  *     self.p.clearAll(tx_flag)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def check_key(self, key):
 */
   __pyx_t_1 = ((enum ParamKeyFlag)__Pyx_PyLong_As_enum__ParamKeyFlag(__pyx_v_tx_flag)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 92, __pyx_L1_error)
@@ -5748,10 +5748,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_6clear_all(struct __pyx_o
 
   /* "common/params_pyx.pyx":91
  *     del self.p
- *
+ * 
  *   def clear_all(self, tx_flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     self.p.clearAll(tx_flag)
- *
+ * 
 */
 
   /* function exit code */
@@ -5768,14 +5768,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_6clear_all(struct __pyx_o
 
 /* "common/params_pyx.pyx":94
  *     self.p.clearAll(tx_flag)
- *
+ * 
  *   def check_key(self, key):             # <<<<<<<<<<<<<<
  *     key = ensure_bytes(key)
  *     if not self.p.checkKey(key):
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_9check_key(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_9check_key(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5783,7 +5783,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_9check_key = {"check_key", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_9check_key, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_9check_key(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_9check_key(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -5875,7 +5875,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_8check_key(struct __pyx_o
   __Pyx_INCREF(__pyx_v_key);
 
   /* "common/params_pyx.pyx":95
- *
+ * 
  *   def check_key(self, key):
  *     key = ensure_bytes(key)             # <<<<<<<<<<<<<<
  *     if not self.p.checkKey(key):
@@ -5923,7 +5923,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_8check_key(struct __pyx_o
  *     if not self.p.checkKey(key):
  *       raise UnknownKeyName(key)             # <<<<<<<<<<<<<<
  *     return key
- *
+ * 
 */
     __pyx_t_3 = NULL;
     __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_UnknownKeyName); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 97, __pyx_L1_error)
@@ -5965,7 +5965,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_8check_key(struct __pyx_o
  *     if not self.p.checkKey(key):
  *       raise UnknownKeyName(key)
  *     return key             # <<<<<<<<<<<<<<
- *
+ * 
  *   def python2cpp(self, proposed_type, expected_type, value, key):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -5975,7 +5975,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_8check_key(struct __pyx_o
 
   /* "common/params_pyx.pyx":94
  *     self.p.clearAll(tx_flag)
- *
+ * 
  *   def check_key(self, key):             # <<<<<<<<<<<<<<
  *     key = ensure_bytes(key)
  *     if not self.p.checkKey(key):
@@ -5997,14 +5997,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_8check_key(struct __pyx_o
 
 /* "common/params_pyx.pyx":100
  *     return key
- *
+ * 
  *   def python2cpp(self, proposed_type, expected_type, value, key):             # <<<<<<<<<<<<<<
  *     cast = PYTHON_2_CPP.get((proposed_type, expected_type))
  *     if cast:
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_11python2cpp(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_11python2cpp(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6012,7 +6012,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_11python2cpp = {"python2cpp", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_11python2cpp, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_11python2cpp(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_11python2cpp(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6132,7 +6132,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_10python2cpp(CYTHON_UNUSE
   __Pyx_RefNannySetupContext("python2cpp", 0);
 
   /* "common/params_pyx.pyx":101
- *
+ * 
  *   def python2cpp(self, proposed_type, expected_type, value, key):
  *     cast = PYTHON_2_CPP.get((proposed_type, expected_type))             # <<<<<<<<<<<<<<
  *     if cast:
@@ -6191,12 +6191,12 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_10python2cpp(CYTHON_UNUSE
  *     if cast:
  *       return cast(value)             # <<<<<<<<<<<<<<
  *     raise TypeError(f"Type mismatch while writing param {key}: {proposed_type=} {expected_type=} {value=}")
- *
+ * 
 */
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_4 = NULL;
     __Pyx_INCREF(__pyx_v_cast);
-    __pyx_t_3 = __pyx_v_cast;
+    __pyx_t_3 = __pyx_v_cast; 
     __pyx_t_5 = 1;
     #if CYTHON_UNPACK_METHODS
     if (unlikely(PyMethod_Check(__pyx_t_3))) {
@@ -6234,7 +6234,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_10python2cpp(CYTHON_UNUSE
  *     if cast:
  *       return cast(value)
  *     raise TypeError(f"Type mismatch while writing param {key}: {proposed_type=} {expected_type=} {value=}")             # <<<<<<<<<<<<<<
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):
 */
   __pyx_t_3 = NULL;
@@ -6276,7 +6276,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_10python2cpp(CYTHON_UNUSE
 
   /* "common/params_pyx.pyx":100
  *     return key
- *
+ * 
  *   def python2cpp(self, proposed_type, expected_type, value, key):             # <<<<<<<<<<<<<<
  *     cast = PYTHON_2_CPP.get((proposed_type, expected_type))
  *     if cast:
@@ -6302,14 +6302,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_10python2cpp(CYTHON_UNUSE
 
 /* "common/params_pyx.pyx":106
  *     raise TypeError(f"Type mismatch while writing param {key}: {proposed_type=} {expected_type=} {value=}")
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):             # <<<<<<<<<<<<<<
  *     if value is None:
  *       return None
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_13_cpp2python(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_13_cpp2python(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6317,7 +6317,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_13_cpp2python = {"_cpp2python", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_13_cpp2python, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_13_cpp2python(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_13_cpp2python(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6443,7 +6443,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
   __Pyx_RefNannySetupContext("_cpp2python", 0);
 
   /* "common/params_pyx.pyx":107
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):
  *     if value is None:             # <<<<<<<<<<<<<<
  *       return None
@@ -6464,7 +6464,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
     goto __pyx_L0;
 
     /* "common/params_pyx.pyx":107
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):
  *     if value is None:             # <<<<<<<<<<<<<<
  *       return None
@@ -6560,7 +6560,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
  *     except (KeyError, TypeError, ValueError):
  *       cloudlog.warning(f"Failed to cast param {key} with {value=} from type {t=}")             # <<<<<<<<<<<<<<
  *       return self._cpp2python(t, default, None, key)
- *
+ * 
 */
       __pyx_t_11 = NULL;
       __Pyx_GetModuleGlobalName(__pyx_t_12, __pyx_mstate_global->__pyx_n_u_cloudlog); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 112, __pyx_L6_except_error)
@@ -6613,7 +6613,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
  *     except (KeyError, TypeError, ValueError):
  *       cloudlog.warning(f"Failed to cast param {key} with {value=} from type {t=}")
  *       return self._cpp2python(t, default, None, key)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):
 */
       __Pyx_XDECREF(__pyx_r);
@@ -6665,7 +6665,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
 
   /* "common/params_pyx.pyx":106
  *     raise TypeError(f"Type mismatch while writing param {key}: {proposed_type=} {expected_type=} {value=}")
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):             # <<<<<<<<<<<<<<
  *     if value is None:
  *       return None
@@ -6693,14 +6693,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_12_cpp2python(struct __py
 
 /* "common/params_pyx.pyx":115
  *       return self._cpp2python(t, default, None, key)
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_15get(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_15get(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6708,7 +6708,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_15get = {"get", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_15get, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_15get(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_15get(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -6838,7 +6838,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
   __Pyx_RefNannySetupContext("get", 0);
 
   /* "common/params_pyx.pyx":116
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -6881,7 +6881,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
  *     cdef string val
  *     with nogil:             # <<<<<<<<<<<<<<
  *       val = self.p.get(k, block)
- *
+ * 
 */
   {
       PyThreadState * _save;
@@ -6893,7 +6893,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
  *     cdef string val
  *     with nogil:
  *       val = self.p.get(k, block)             # <<<<<<<<<<<<<<
- *
+ * 
  *     default_val = (default.value() if default.has_value() else None) if return_default else None
 */
         __pyx_v_val = __pyx_v_self->p->get(__pyx_v_k, __pyx_v_block);
@@ -6904,7 +6904,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
  *     cdef string val
  *     with nogil:             # <<<<<<<<<<<<<<
  *       val = self.p.get(k, block)
- *
+ * 
 */
       /*finally:*/ {
         /*normal exit:*/{
@@ -6918,7 +6918,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
 
   /* "common/params_pyx.pyx":123
  *       val = self.p.get(k, block)
- *
+ * 
  *     default_val = (default.value() if default.has_value() else None) if return_default else None             # <<<<<<<<<<<<<<
  *     if val == b"":
  *       if block:
@@ -6951,7 +6951,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
   __pyx_t_1 = 0;
 
   /* "common/params_pyx.pyx":124
- *
+ * 
  *     default_val = (default.value() if default.has_value() else None) if return_default else None
  *     if val == b"":             # <<<<<<<<<<<<<<
  *       if block:
@@ -6994,7 +6994,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
  *       else:
  *         return self._cpp2python(t, default_val, None, key)             # <<<<<<<<<<<<<<
  *     return self._cpp2python(t, val, default_val, key)
- *
+ * 
 */
     /*else*/ {
       __Pyx_XDECREF(__pyx_r);
@@ -7017,7 +7017,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
     }
 
     /* "common/params_pyx.pyx":124
- *
+ * 
  *     default_val = (default.value() if default.has_value() else None) if return_default else None
  *     if val == b"":             # <<<<<<<<<<<<<<
  *       if block:
@@ -7029,7 +7029,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
  *       else:
  *         return self._cpp2python(t, default_val, None, key)
  *     return self._cpp2python(t, val, default_val, key)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def get_bool(self, key, bool block=False):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -7055,7 +7055,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
 
   /* "common/params_pyx.pyx":115
  *       return self._cpp2python(t, default, None, key)
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -7078,14 +7078,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_14get(struct __pyx_obj_6c
 
 /* "common/params_pyx.pyx":133
  *     return self._cpp2python(t, val, default_val, key)
- *
+ * 
  *   def get_bool(self, key, bool block=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef bool r
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_17get_bool(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_17get_bool(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7093,7 +7093,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_17get_bool = {"get_bool", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_17get_bool, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_17get_bool(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_17get_bool(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7201,7 +7201,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_16get_bool(struct __pyx_o
   __Pyx_RefNannySetupContext("get_bool", 0);
 
   /* "common/params_pyx.pyx":134
- *
+ * 
  *   def get_bool(self, key, bool block=False):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     cdef bool r
@@ -7239,7 +7239,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_16get_bool(struct __pyx_o
  *     with nogil:
  *       r = self.p.getBool(k, block)             # <<<<<<<<<<<<<<
  *     return r
- *
+ * 
 */
         __pyx_v_r = __pyx_v_self->p->getBool(__pyx_v_k, __pyx_v_block);
       }
@@ -7265,7 +7265,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_16get_bool(struct __pyx_o
  *     with nogil:
  *       r = self.p.getBool(k, block)
  *     return r             # <<<<<<<<<<<<<<
- *
+ * 
  *   def _put_cast(self, key, dat):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -7277,7 +7277,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_16get_bool(struct __pyx_o
 
   /* "common/params_pyx.pyx":133
  *     return self._cpp2python(t, val, default_val, key)
- *
+ * 
  *   def get_bool(self, key, bool block=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef bool r
@@ -7297,14 +7297,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_16get_bool(struct __pyx_o
 
 /* "common/params_pyx.pyx":140
  *     return r
- *
+ * 
  *   def _put_cast(self, key, dat):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_19_put_cast(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_19_put_cast(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7312,7 +7312,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_19_put_cast = {"_put_cast", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_19_put_cast, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_19_put_cast(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_19_put_cast(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7415,7 +7415,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_18_put_cast(struct __pyx_
   __Pyx_RefNannySetupContext("_put_cast", 0);
 
   /* "common/params_pyx.pyx":141
- *
+ * 
  *   def _put_cast(self, key, dat):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -7440,7 +7440,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_18_put_cast(struct __pyx_
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)             # <<<<<<<<<<<<<<
  *     return ensure_bytes(self.python2cpp(type(dat), t, dat, key))
- *
+ * 
 */
   __pyx_v_t = __pyx_v_self->p->getKeyType(__pyx_v_k);
 
@@ -7448,7 +7448,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_18_put_cast(struct __pyx_
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
  *     return ensure_bytes(self.python2cpp(type(dat), t, dat, key))             # <<<<<<<<<<<<<<
- *
+ * 
  *   def put(self, key, dat, bool block = False):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -7495,7 +7495,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_18_put_cast(struct __pyx_
 
   /* "common/params_pyx.pyx":140
  *     return r
- *
+ * 
  *   def _put_cast(self, key, dat):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -7519,14 +7519,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_18_put_cast(struct __pyx_
 
 /* "common/params_pyx.pyx":145
  *     return ensure_bytes(self.python2cpp(type(dat), t, dat, key))
- *
+ * 
  *   def put(self, key, dat, bool block = False):             # <<<<<<<<<<<<<<
  *     """
  *     Warning: block=True blocks until the param is written to disk!
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_21put(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_21put(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7535,7 +7535,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 ); /*proto*/
 PyDoc_STRVAR(__pyx_doc_6common_10params_pyx_6Params_20put, "\n    Warning: block=True blocks until the param is written to disk!\n    In very rare cases this can take over a second, and your code will hang.\n    Use block=False in time sensitive code, but in general try to avoid\n    writing params as much as possible.\n    ");
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_21put = {"put", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_21put, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_6common_10params_pyx_6Params_20put};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_21put(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_21put(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7739,7 +7739,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_20put(struct __pyx_obj_6c
  *         self.p.put(k, dat_bytes)
  *       else:
  *         self.p.putNonBlocking(k, dat_bytes)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def put_bool(self, key, bool val, bool block = False):
 */
         /*else*/ {
@@ -7767,7 +7767,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_20put(struct __pyx_obj_6c
 
   /* "common/params_pyx.pyx":145
  *     return ensure_bytes(self.python2cpp(type(dat), t, dat, key))
- *
+ * 
  *   def put(self, key, dat, bool block = False):             # <<<<<<<<<<<<<<
  *     """
  *     Warning: block=True blocks until the param is written to disk!
@@ -7789,14 +7789,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_20put(struct __pyx_obj_6c
 
 /* "common/params_pyx.pyx":160
  *         self.p.putNonBlocking(k, dat_bytes)
- *
+ * 
  *   def put_bool(self, key, bool val, bool block = False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_23put_bool(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_23put_bool(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7804,7 +7804,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_23put_bool = {"put_bool", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_23put_bool, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_23put_bool(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_23put_bool(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -7920,7 +7920,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_22put_bool(struct __pyx_o
   __Pyx_RefNannySetupContext("put_bool", 0);
 
   /* "common/params_pyx.pyx":161
- *
+ * 
  *   def put_bool(self, key, bool val, bool block = False):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     with nogil:
@@ -7986,7 +7986,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_22put_bool(struct __pyx_o
  *         self.p.putBool(k, val)
  *       else:
  *         self.p.putBoolNonBlocking(k, val)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def remove(self, key):
 */
         /*else*/ {
@@ -8014,7 +8014,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_22put_bool(struct __pyx_o
 
   /* "common/params_pyx.pyx":160
  *         self.p.putNonBlocking(k, dat_bytes)
- *
+ * 
  *   def put_bool(self, key, bool val, bool block = False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
@@ -8036,14 +8036,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_22put_bool(struct __pyx_o
 
 /* "common/params_pyx.pyx":168
  *         self.p.putBoolNonBlocking(k, val)
- *
+ * 
  *   def remove(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_25remove(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_25remove(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8051,7 +8051,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_25remove = {"remove", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_25remove, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_25remove(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_25remove(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8141,7 +8141,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
   __Pyx_RefNannySetupContext("remove", 0);
 
   /* "common/params_pyx.pyx":169
- *
+ * 
  *   def remove(self, key):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     with nogil:
@@ -8166,7 +8166,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
  *     cdef string k = self.check_key(key)
  *     with nogil:             # <<<<<<<<<<<<<<
  *       self.p.remove(k)
- *
+ * 
 */
   {
       PyThreadState * _save;
@@ -8178,7 +8178,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
  *     cdef string k = self.check_key(key)
  *     with nogil:
  *       self.p.remove(k)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def get_param_path(self, key=""):
 */
         (void)(__pyx_v_self->p->remove(__pyx_v_k));
@@ -8189,7 +8189,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
  *     cdef string k = self.check_key(key)
  *     with nogil:             # <<<<<<<<<<<<<<
  *       self.p.remove(k)
- *
+ * 
 */
       /*finally:*/ {
         /*normal exit:*/{
@@ -8203,7 +8203,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
 
   /* "common/params_pyx.pyx":168
  *         self.p.putBoolNonBlocking(k, val)
- *
+ * 
  *   def remove(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
@@ -8225,14 +8225,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_24remove(struct __pyx_obj
 
 /* "common/params_pyx.pyx":173
  *       self.p.remove(k)
- *
+ * 
  *   def get_param_path(self, key=""):             # <<<<<<<<<<<<<<
  *     cdef string key_bytes = ensure_bytes(key)
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_27get_param_path(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_27get_param_path(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8240,7 +8240,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_27get_param_path = {"get_param_path", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_27get_param_path, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_27get_param_path(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_27get_param_path(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8334,11 +8334,11 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_26get_param_path(struct _
   __Pyx_RefNannySetupContext("get_param_path", 0);
 
   /* "common/params_pyx.pyx":174
- *
+ * 
  *   def get_param_path(self, key=""):
  *     cdef string key_bytes = ensure_bytes(key)             # <<<<<<<<<<<<<<
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
- *
+ * 
 */
   __pyx_t_2 = NULL;
   __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_ensure_bytes); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 174, __pyx_L1_error)
@@ -8371,7 +8371,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_26get_param_path(struct _
  *   def get_param_path(self, key=""):
  *     cdef string key_bytes = ensure_bytes(key)
  *     return self.p.getParamPath(key_bytes).decode("utf-8")             # <<<<<<<<<<<<<<
- *
+ * 
  *   def get_type(self, key):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -8383,7 +8383,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_26get_param_path(struct _
 
   /* "common/params_pyx.pyx":173
  *       self.p.remove(k)
- *
+ * 
  *   def get_param_path(self, key=""):             # <<<<<<<<<<<<<<
  *     cdef string key_bytes = ensure_bytes(key)
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
@@ -8404,14 +8404,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_26get_param_path(struct _
 
 /* "common/params_pyx.pyx":177
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
- *
+ * 
  *   def get_type(self, key):             # <<<<<<<<<<<<<<
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_29get_type(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_29get_type(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8419,7 +8419,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_29get_type = {"get_type", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_29get_type, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_29get_type(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_29get_type(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8508,10 +8508,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_28get_type(struct __pyx_o
   __Pyx_RefNannySetupContext("get_type", 0);
 
   /* "common/params_pyx.pyx":178
- *
+ * 
  *   def get_type(self, key):
  *     return self.p.getKeyType(self.check_key(key))             # <<<<<<<<<<<<<<
- *
+ * 
  *   def all_keys(self, flag=ParamKeyFlag.ALL):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -8535,10 +8535,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_28get_type(struct __pyx_o
 
   /* "common/params_pyx.pyx":177
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
- *
+ * 
  *   def get_type(self, key):             # <<<<<<<<<<<<<<
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
 */
 
   /* function exit code */
@@ -8555,14 +8555,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_28get_type(struct __pyx_o
 
 /* "common/params_pyx.pyx":180
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
  *   def all_keys(self, flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     return self.p.allKeys(flag)
- *
+ * 
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_31all_keys(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_31all_keys(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8570,7 +8570,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_31all_keys = {"all_keys", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_31all_keys, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_31all_keys(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_31all_keys(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8660,10 +8660,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_30all_keys(struct __pyx_o
   __Pyx_RefNannySetupContext("all_keys", 0);
 
   /* "common/params_pyx.pyx":181
- *
+ * 
  *   def all_keys(self, flag=ParamKeyFlag.ALL):
  *     return self.p.allKeys(flag)             # <<<<<<<<<<<<<<
- *
+ * 
  *   def get_default_value(self, key):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -8676,10 +8676,10 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_30all_keys(struct __pyx_o
 
   /* "common/params_pyx.pyx":180
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
  *   def all_keys(self, flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     return self.p.allKeys(flag)
- *
+ * 
 */
 
   /* function exit code */
@@ -8695,14 +8695,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_30all_keys(struct __pyx_o
 
 /* "common/params_pyx.pyx":183
  *     return self.p.allKeys(flag)
- *
+ * 
  *   def get_default_value(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_33get_default_value(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_33get_default_value(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8710,7 +8710,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_33get_default_value = {"get_default_value", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_33get_default_value, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_33get_default_value(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_33get_default_value(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8807,7 +8807,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_32get_default_value(struc
   __Pyx_RefNannySetupContext("get_default_value", 0);
 
   /* "common/params_pyx.pyx":184
- *
+ * 
  *   def get_default_value(self, key):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -8841,7 +8841,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_32get_default_value(struc
  *     cdef ParamKeyType t = self.p.getKeyType(k)
  *     cdef optional[string] default = self.p.getKeyDefaultValue(k)             # <<<<<<<<<<<<<<
  *     return self._cpp2python(t, default.value(), None, key) if default.has_value() else None
- *
+ * 
 */
   __pyx_v_default = __pyx_v_self->p->getKeyDefaultValue(__pyx_v_k);
 
@@ -8849,7 +8849,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_32get_default_value(struc
  *     cdef ParamKeyType t = self.p.getKeyType(k)
  *     cdef optional[string] default = self.p.getKeyDefaultValue(k)
  *     return self._cpp2python(t, default.value(), None, key) if default.has_value() else None             # <<<<<<<<<<<<<<
- *
+ * 
  *   def cpp2python(self, key, value):
 */
   __Pyx_XDECREF(__pyx_r);
@@ -8889,7 +8889,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_32get_default_value(struc
 
   /* "common/params_pyx.pyx":183
  *     return self.p.allKeys(flag)
- *
+ * 
  *   def get_default_value(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -8912,14 +8912,14 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_32get_default_value(struc
 
 /* "common/params_pyx.pyx":189
  *     return self._cpp2python(t, default.value(), None, key) if default.has_value() else None
- *
+ * 
  *   def cpp2python(self, key, value):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
 */
 
 /* Python wrapper */
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_35cpp2python(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_35cpp2python(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -8927,7 +8927,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
 static PyMethodDef __pyx_mdef_6common_10params_pyx_6Params_35cpp2python = {"cpp2python", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6common_10params_pyx_6Params_35cpp2python, __Pyx_METH_FASTCALL|METH_KEYWORDS, 0};
-static PyObject *__pyx_pw_6common_10params_pyx_6Params_35cpp2python(PyObject *__pyx_v_self,
+static PyObject *__pyx_pw_6common_10params_pyx_6Params_35cpp2python(PyObject *__pyx_v_self, 
 #if CYTHON_METH_FASTCALL
 PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 #else
@@ -9027,7 +9027,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_34cpp2python(struct __pyx
   __Pyx_RefNannySetupContext("cpp2python", 0);
 
   /* "common/params_pyx.pyx":190
- *
+ * 
  *   def cpp2python(self, key, value):
  *     cdef string k = self.check_key(key)             # <<<<<<<<<<<<<<
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -9080,7 +9080,7 @@ static PyObject *__pyx_pf_6common_10params_pyx_6Params_34cpp2python(struct __pyx
 
   /* "common/params_pyx.pyx":189
  *     return self._cpp2python(t, default.value(), None, key) if default.has_value() else None
- *
+ * 
  *   def cpp2python(self, key, value):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -9607,7 +9607,7 @@ static CYTHON_SMALL_CODE int __pyx_pymod_exec_params_pyx(PyObject *__pyx_pyinit_
         Py_FatalError("failed to import 'refnanny' module");
   }
   #endif
-
+  
 __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_init_runtime_version();
   if (__Pyx_check_binary_version(__PYX_LIMITED_VERSION_HEX, __Pyx_get_runtime_version(), CYTHON_COMPILING_IN_LIMITED_API) < (0)) __PYX_ERR(0, 1, __pyx_L1_error)
@@ -9644,10 +9644,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   /*--- Execution code ---*/
 
   /* "EnumBase":10
- *
+ * 
  * cdef object __Pyx_EnumBase
  * from enum import IntEnum as __Pyx_EnumBase             # <<<<<<<<<<<<<<
- *
+ * 
  * cdef object __Pyx_FlagBase
 */
   {
@@ -9676,7 +9676,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
   /* "EnumBase":13
- *
+ * 
  * cdef object __Pyx_FlagBase
  * from enum import IntFlag as __Pyx_FlagBase             # <<<<<<<<<<<<<<
 */
@@ -9706,18 +9706,18 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
   /* "EnumType":23
- *
- *
+ * 
+ * 
  * ParamKeyFlag = __Pyx_FlagBase('ParamKeyFlag', [             # <<<<<<<<<<<<<<
  *     ('PERSISTENT', __Pyx_PyLong_From_enum__ParamKeyFlag(PERSISTENT)),
  *     ('CLEAR_ON_MANAGER_START', __Pyx_PyLong_From_enum__ParamKeyFlag(CLEAR_ON_MANAGER_START)),
 */
   __pyx_t_4 = NULL;
   __Pyx_INCREF(__Pyx_FlagBase);
-  __pyx_t_5 = __Pyx_FlagBase;
+  __pyx_t_5 = __Pyx_FlagBase; 
 
   /* "EnumType":24
- *
+ * 
  * ParamKeyFlag = __Pyx_FlagBase('ParamKeyFlag', [
  *     ('PERSISTENT', __Pyx_PyLong_From_enum__ParamKeyFlag(PERSISTENT)),             # <<<<<<<<<<<<<<
  *     ('CLEAR_ON_MANAGER_START', __Pyx_PyLong_From_enum__ParamKeyFlag(CLEAR_ON_MANAGER_START)),
@@ -9799,7 +9799,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
  *     ('CLEAR_ON_IGNITION_ON', __Pyx_PyLong_From_enum__ParamKeyFlag(CLEAR_ON_IGNITION_ON)),
  *     ('BACKUP', __Pyx_PyLong_From_enum__ParamKeyFlag(BACKUP)),             # <<<<<<<<<<<<<<
  *     ('ALL', __Pyx_PyLong_From_enum__ParamKeyFlag(ALL)),
- *
+ * 
 */
   __pyx_t_6 = __Pyx_PyLong_From_enum__ParamKeyFlag(BACKUP); if (unlikely(!__pyx_t_6)) __PYX_ERR(1, 30, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
@@ -9811,7 +9811,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
  *     ('CLEAR_ON_IGNITION_ON', __Pyx_PyLong_From_enum__ParamKeyFlag(CLEAR_ON_IGNITION_ON)),
  *     ('BACKUP', __Pyx_PyLong_From_enum__ParamKeyFlag(BACKUP)),
  *     ('ALL', __Pyx_PyLong_From_enum__ParamKeyFlag(ALL)),             # <<<<<<<<<<<<<<
- *
+ * 
  * ], module=globals().get("__module__", 'common.params_pyx'))
 */
   __pyx_t_6 = __Pyx_PyLong_From_enum__ParamKeyFlag(ALL); if (unlikely(!__pyx_t_6)) __PYX_ERR(1, 31, __pyx_L1_error)
@@ -9821,8 +9821,8 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
 
   /* "EnumType":23
- *
- *
+ * 
+ * 
  * ParamKeyFlag = __Pyx_FlagBase('ParamKeyFlag', [             # <<<<<<<<<<<<<<
  *     ('PERSISTENT', __Pyx_PyLong_From_enum__ParamKeyFlag(PERSISTENT)),
  *     ('CLEAR_ON_MANAGER_START', __Pyx_PyLong_From_enum__ParamKeyFlag(CLEAR_ON_MANAGER_START)),
@@ -9840,9 +9840,9 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "EnumType":33
  *     ('ALL', __Pyx_PyLong_From_enum__ParamKeyFlag(ALL)),
- *
+ * 
  * ], module=globals().get("__module__", 'common.params_pyx'))             # <<<<<<<<<<<<<<
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:
 */
   __pyx_t_14 = __Pyx_Globals(); if (unlikely(!__pyx_t_14)) __PYX_ERR(1, 33, __pyx_L1_error)
@@ -9873,17 +9873,17 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "EnumType":35
  * ], module=globals().get("__module__", 'common.params_pyx'))
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:             # <<<<<<<<<<<<<<
- *
- *
+ * 
+ * 
 */
   __pyx_t_16 = (PY_VERSION_HEX >= 0x030B0000);
   if (__pyx_t_16) {
 
     /* "EnumType":40
- *
- *
+ * 
+ * 
  *     ParamKeyFlag._member_names_ = list(ParamKeyFlag.__members__)             # <<<<<<<<<<<<<<
 */
     __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_ParamKeyFlag); if (unlikely(!__pyx_t_2)) __PYX_ERR(1, 40, __pyx_L1_error)
@@ -9902,26 +9902,26 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
     /* "EnumType":35
  * ], module=globals().get("__module__", 'common.params_pyx'))
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:             # <<<<<<<<<<<<<<
- *
- *
+ * 
+ * 
 */
   }
 
   /* "EnumType":23
- *
- *
+ * 
+ * 
  * ParamKeyType = __Pyx_FlagBase('ParamKeyType', [             # <<<<<<<<<<<<<<
  *     ('STRING', __Pyx_PyLong_From_enum__ParamKeyType(STRING)),
  *     ('BOOL', __Pyx_PyLong_From_enum__ParamKeyType(BOOL)),
 */
   __pyx_t_2 = NULL;
   __Pyx_INCREF(__Pyx_FlagBase);
-  __pyx_t_13 = __Pyx_FlagBase;
+  __pyx_t_13 = __Pyx_FlagBase; 
 
   /* "EnumType":24
- *
+ * 
  * ParamKeyType = __Pyx_FlagBase('ParamKeyType', [
  *     ('STRING', __Pyx_PyLong_From_enum__ParamKeyType(STRING)),             # <<<<<<<<<<<<<<
  *     ('BOOL', __Pyx_PyLong_From_enum__ParamKeyType(BOOL)),
@@ -9990,7 +9990,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
  *     ('TIME', __Pyx_PyLong_From_enum__ParamKeyType(TIME)),
  *     ('JSON', __Pyx_PyLong_From_enum__ParamKeyType(JSON)),             # <<<<<<<<<<<<<<
  *     ('BYTES', __Pyx_PyLong_From_enum__ParamKeyType(BYTES)),
- *
+ * 
 */
   __pyx_t_14 = __Pyx_PyLong_From_enum__ParamKeyType(JSON); if (unlikely(!__pyx_t_14)) __PYX_ERR(1, 29, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_14);
@@ -10002,7 +10002,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
  *     ('TIME', __Pyx_PyLong_From_enum__ParamKeyType(TIME)),
  *     ('JSON', __Pyx_PyLong_From_enum__ParamKeyType(JSON)),
  *     ('BYTES', __Pyx_PyLong_From_enum__ParamKeyType(BYTES)),             # <<<<<<<<<<<<<<
- *
+ * 
  * ], module=globals().get("__module__", 'common.params_pyx'))
 */
   __pyx_t_14 = __Pyx_PyLong_From_enum__ParamKeyType(BYTES); if (unlikely(!__pyx_t_14)) __PYX_ERR(1, 30, __pyx_L1_error)
@@ -10012,8 +10012,8 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_DECREF(__pyx_t_14); __pyx_t_14 = 0;
 
   /* "EnumType":23
- *
- *
+ * 
+ * 
  * ParamKeyType = __Pyx_FlagBase('ParamKeyType', [             # <<<<<<<<<<<<<<
  *     ('STRING', __Pyx_PyLong_From_enum__ParamKeyType(STRING)),
  *     ('BOOL', __Pyx_PyLong_From_enum__ParamKeyType(BOOL)),
@@ -10030,9 +10030,9 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "EnumType":32
  *     ('BYTES', __Pyx_PyLong_From_enum__ParamKeyType(BYTES)),
- *
+ * 
  * ], module=globals().get("__module__", 'common.params_pyx'))             # <<<<<<<<<<<<<<
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:
 */
   __pyx_t_8 = __Pyx_Globals(); if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 32, __pyx_L1_error)
@@ -10063,17 +10063,17 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "EnumType":34
  * ], module=globals().get("__module__", 'common.params_pyx'))
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:             # <<<<<<<<<<<<<<
- *
- *
+ * 
+ * 
 */
   __pyx_t_16 = (PY_VERSION_HEX >= 0x030B0000);
   if (__pyx_t_16) {
 
     /* "EnumType":39
- *
- *
+ * 
+ * 
  *     ParamKeyType._member_names_ = list(ParamKeyType.__members__)             # <<<<<<<<<<<<<<
 */
     __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_ParamKeyType); if (unlikely(!__pyx_t_5)) __PYX_ERR(1, 39, __pyx_L1_error)
@@ -10092,10 +10092,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
     /* "EnumType":34
  * ], module=globals().get("__module__", 'common.params_pyx'))
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:             # <<<<<<<<<<<<<<
- *
- *
+ * 
+ * 
 */
   }
 
@@ -10140,9 +10140,9 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":11
  * from libcpp.optional cimport optional
- *
+ * 
  * from openpilot.common.swaglog import cloudlog             # <<<<<<<<<<<<<<
- *
+ * 
  * cdef extern from "common/params.h":
 */
   {
@@ -10163,7 +10163,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
   __Pyx_DECREF(__pyx_t_13); __pyx_t_13 = 0;
 
   /* "common/params_pyx.pyx":50
- *
+ * 
  * PYTHON_2_CPP = {
  *   (str, STRING): lambda v: v,             # <<<<<<<<<<<<<<
  *   (builtins.bool, BOOL): lambda v: "1" if v else "0",
@@ -10437,7 +10437,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
  *   JSON: json.loads,
  *   BYTES: lambda v: v,             # <<<<<<<<<<<<<<
  * }
- *
+ * 
 */
   __pyx_t_8 = __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyType_to_py(BYTES); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 66, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
@@ -10454,10 +10454,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":69
  * }
- *
+ * 
  * def ensure_bytes(v):             # <<<<<<<<<<<<<<
  *   return v.encode() if isinstance(v, str) else v
- *
+ * 
 */
   __pyx_t_13 = __Pyx_CyFunction_New(&__pyx_mdef_6common_10params_pyx_1ensure_bytes, 0, __pyx_mstate_global->__pyx_n_u_ensure_bytes, NULL, __pyx_mstate_global->__pyx_n_u_common_params_pyx, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[8])); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 69, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_13);
@@ -10469,10 +10469,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":72
  *   return v.encode() if isinstance(v, str) else v
- *
+ * 
  * class UnknownKeyName(Exception):             # <<<<<<<<<<<<<<
  *   pass
- *
+ * 
 */
   __pyx_t_13 = PyTuple_Pack(1, ((PyObject *)(((PyTypeObject*)PyExc_Exception)))); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 72, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_13);
@@ -10499,10 +10499,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":85
  *     self.d = d
- *
+ * 
  *   def __reduce__(self):             # <<<<<<<<<<<<<<
  *     return (type(self), (self.d,))
- *
+ * 
 */
   __pyx_t_9 = __Pyx_CyFunction_New(&__pyx_mdef_6common_10params_pyx_6Params_3__reduce__, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_Params___reduce, NULL, __pyx_mstate_global->__pyx_n_u_common_params_pyx, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[9])); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 85, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
@@ -10514,10 +10514,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":91
  *     del self.p
- *
+ * 
  *   def clear_all(self, tx_flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     self.p.clearAll(tx_flag)
- *
+ * 
 */
   __pyx_t_9 = __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(ALL); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 91, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
@@ -10541,7 +10541,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":94
  *     self.p.clearAll(tx_flag)
- *
+ * 
  *   def check_key(self, key):             # <<<<<<<<<<<<<<
  *     key = ensure_bytes(key)
  *     if not self.p.checkKey(key):
@@ -10556,7 +10556,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":100
  *     return key
- *
+ * 
  *   def python2cpp(self, proposed_type, expected_type, value, key):             # <<<<<<<<<<<<<<
  *     cast = PYTHON_2_CPP.get((proposed_type, expected_type))
  *     if cast:
@@ -10571,7 +10571,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":106
  *     raise TypeError(f"Type mismatch while writing param {key}: {proposed_type=} {expected_type=} {value=}")
- *
+ * 
  *   def _cpp2python(self, t, value, default, key):             # <<<<<<<<<<<<<<
  *     if value is None:
  *       return None
@@ -10586,7 +10586,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":115
  *       return self._cpp2python(t, default, None, key)
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -10602,7 +10602,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":133
  *     return self._cpp2python(t, val, default_val, key)
- *
+ * 
  *   def get_bool(self, key, bool block=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef bool r
@@ -10618,7 +10618,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":140
  *     return r
- *
+ * 
  *   def _put_cast(self, key, dat):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -10633,7 +10633,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":145
  *     return ensure_bytes(self.python2cpp(type(dat), t, dat, key))
- *
+ * 
  *   def put(self, key, dat, bool block = False):             # <<<<<<<<<<<<<<
  *     """
  *     Warning: block=True blocks until the param is written to disk!
@@ -10649,7 +10649,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":160
  *         self.p.putNonBlocking(k, dat_bytes)
- *
+ * 
  *   def put_bool(self, key, bool val, bool block = False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
@@ -10665,7 +10665,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":168
  *         self.p.putBoolNonBlocking(k, val)
- *
+ * 
  *   def remove(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     with nogil:
@@ -10680,7 +10680,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":173
  *       self.p.remove(k)
- *
+ * 
  *   def get_param_path(self, key=""):             # <<<<<<<<<<<<<<
  *     cdef string key_bytes = ensure_bytes(key)
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
@@ -10696,10 +10696,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":177
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
- *
+ * 
  *   def get_type(self, key):             # <<<<<<<<<<<<<<
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
 */
   __pyx_t_9 = __Pyx_CyFunction_New(&__pyx_mdef_6common_10params_pyx_6Params_29get_type, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_Params_get_type, NULL, __pyx_mstate_global->__pyx_n_u_common_params_pyx, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[21])); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 177, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
@@ -10711,10 +10711,10 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":180
  *     return self.p.getKeyType(self.check_key(key))
- *
+ * 
  *   def all_keys(self, flag=ParamKeyFlag.ALL):             # <<<<<<<<<<<<<<
  *     return self.p.allKeys(flag)
- *
+ * 
 */
   __pyx_t_9 = __Pyx_Enum_6common_10params_pyx_enum__space_ParamKeyFlag_to_py(ALL); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 180, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
@@ -10738,7 +10738,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":183
  *     return self.p.allKeys(flag)
- *
+ * 
  *   def get_default_value(self, key):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -10753,7 +10753,7 @@ __Pyx_RefNannySetupContext("PyInit_params_pyx", 0);
 
   /* "common/params_pyx.pyx":189
  *     return self._cpp2python(t, default.value(), None, key) if default.has_value() else None
- *
+ * 
  *   def cpp2python(self, key, value):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -10842,9 +10842,9 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 
   /* "EnumType":33
  *     ('ALL', __Pyx_PyLong_From_enum__ParamKeyFlag(ALL)),
- *
+ * 
  * ], module=globals().get("__module__", 'common.params_pyx'))             # <<<<<<<<<<<<<<
- *
+ * 
  * if PY_VERSION_HEX >= 0x030B0000:
 */
   __pyx_mstate_global->__pyx_tuple[0] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_n_u_module_2, __pyx_mstate_global->__pyx_kp_u_common_params_pyx); if (unlikely(!__pyx_mstate_global->__pyx_tuple[0])) __PYX_ERR(1, 33, __pyx_L1_error)
@@ -10853,7 +10853,7 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 
   /* "common/params_pyx.pyx":115
  *       return self._cpp2python(t, default, None, key)
- *
+ * 
  *   def get(self, key, bool block=False, bool return_default=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef ParamKeyType t = self.p.getKeyType(k)
@@ -10864,7 +10864,7 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 
   /* "common/params_pyx.pyx":133
  *     return self._cpp2python(t, val, default_val, key)
- *
+ * 
  *   def get_bool(self, key, bool block=False):             # <<<<<<<<<<<<<<
  *     cdef string k = self.check_key(key)
  *     cdef bool r
@@ -10875,7 +10875,7 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 
   /* "common/params_pyx.pyx":173
  *       self.p.remove(k)
- *
+ * 
  *   def get_param_path(self, key=""):             # <<<<<<<<<<<<<<
  *     cdef string key_bytes = ensure_bytes(key)
  *     return self.p.getParamPath(key_bytes).decode("utf-8")
@@ -11147,12 +11147,12 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
 static int __Pyx_InitGlobals(void) {
   /* PythonCompatibility.init */
   if (likely(__Pyx_init_co_variables() == 0)); else
-
+  
   if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1, __pyx_L1_error)
 
   /* CommonTypesMetaclass.init */
   if (likely(__pyx_CommonTypesMetaclass_init(__pyx_m) == 0)); else
-
+  
   if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1, __pyx_L1_error)
 
   /* CachedMethodType.init */
@@ -11166,12 +11166,12 @@ static int __Pyx_InitGlobals(void) {
       }
   } // error handling follows
   #endif
-
+  
   if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1, __pyx_L1_error)
 
   /* CythonFunctionShared.init */
   if (likely(__pyx_CyFunction_init(__pyx_m) == 0)); else
-
+  
   if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1, __pyx_L1_error)
 
   return 0;
