@@ -16,6 +16,7 @@ from openpilot.common.zhpilot_app_params import get_control_params
 
 GREEN_LIGHT_X_THRESHOLD = 30
 LEAD_DEPART_DIST_THRESHOLD = 1.0
+TRIGGER_TIMER_THRESHOLD = 0.3
 
 
 
