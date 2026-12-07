@@ -1,0 +1,32 @@
+{
+  "name": "候选9调试预设",
+  "note": "三闪/第四闪意图模式，自动变道附加延时0.5秒；转弯保留同向确认。跟停按显示测距1～20米，由旧参数迁移，不在预设中覆盖。保存须P档、停稳并退出接管。",
+  "values": {
+    "laneCenterReentrySeconds": 1.0,
+    "rampEntrySpeedKph": 60.0,
+    "rampCruiseSpeedKph": 60.0,
+    "rampMergeSpeedKph": 80.0,
+    "rampComfortDecel": 1.0,
+    "rampPreviewSeconds": 6.0,
+    "SmartCruiseControlVision": true,
+    "turnGuardEnabled": true,
+    "turnEntryLatAccel": 1.3,
+    "turnEntryDecel": 1.0,
+    "turnMaxLatAccel": 2.0,
+    "turnResponseDelay": 0.7,
+    "turnPreviewSeconds": 5.0,
+    "ExperimentalMode": true,
+    "DynamicExperimentalControl": false,
+    "GreenLightAlert": true,
+    "LeadDepartAlert": true,
+    "LaneTurnDesire": true,
+    "blinkerIntentMode": 3,
+    "greenLightResponseSeconds": 1.0,
+    "launchAccelSlew": 2.0,
+    "uphillCompensationGain": 0.0,
+    "uphillMaxLoadAccel": 0.6,
+    "uphillCompensationSlew": 0.2,
+    "AutoLaneChangeTimer": 2,
+    "BlinkerPauseLateralControl": 0
+  }
+}

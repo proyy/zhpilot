@@ -12,14 +12,16 @@ class BlinkerIntent:
     self.confirm_time = self.active_time = self.center_time = self.peak_angle = 0.
 
   def update(self, *, left, right, speed, threshold, active, valid, blocked,
-             turn_enabled, steering_pressed, torque, angle, brake=False, intent_mode=0):
+             turn_enabled, steering_pressed, torque, angle, brake=False, intent_mode=0, classified_mode=None):
     direction = 1 if left and not right else -1 if right and not left else 0
     if direction != self.direction:
       self.direction = direction
       self.confirmed = False
       self.confirm_time = self.active_time = self.center_time = self.peak_angle = 0.
       # Classify once. Slowing a lane change must never turn it into a turn.
-      self.mode = ("turn" if intent_mode==2 or (intent_mode==0 and turn_enabled and speed<threshold) else "lane_change") if direction else "none"
+      self.mode = ((classified_mode or 'pending') if intent_mode==3 else "turn" if intent_mode==2 or (intent_mode==0 and turn_enabled and speed<threshold) else "lane_change") if direction else "none"
+    if direction and self.mode=='pending' and classified_mode in ('turn','lane_change'):
+      self.mode=classified_mode
     valid = valid and all(math.isfinite(x) for x in (speed, threshold, torque, angle)) and speed >= -.1
     if direction and (not active or not valid or blocked or brake):
       self.mode = "blocked_lane_change" if self.mode in ("lane_change", "blocked_lane_change") else "blocked"
@@ -27,6 +29,9 @@ class BlinkerIntent:
       return 0
     if not turn_enabled:
       self.mode = "blocked"
+      return 0
+    if intent_mode==3 and not self.confirmed and speed>threshold:
+      self.confirm_time=0.
       return 0
     if speed > threshold + 1.:
       self.mode = "blocked"

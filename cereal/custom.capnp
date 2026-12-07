@@ -437,6 +437,17 @@ struct BackupManagerSP @0xf98d843bfd7004a3 {
 
 struct CarStateSP @0xb86e6369214c01c8 {
   speedLimit @0 :Float32;
+  turnSignalPattern @1 :TurnSignalPattern;
+
+  struct TurnSignalPattern {
+    valid @0 :Bool;
+    cycle @1 :UInt32;
+    direction @2 :Int8;
+    pulses @3 :UInt16;
+    state @4 :Text;
+    monoTime @5 :UInt64;
+    offSeconds @6 :Float32;
+  }
 }
 
 struct LiveMapDataSP @0xf416ec09499d9d19 {

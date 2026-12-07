@@ -1,4 +1,5 @@
 import numpy as np
+from openpilot.common.zhpilot_camera_view import camera_view_request
 import pyray as rl
 from cereal import log
 from msgq.visionipc import VisionStreamType
@@ -34,8 +35,6 @@ BORDER_COLORS = {
   **BORDER_COLORS_SP,
 }
 
-WIDE_CAM_MAX_SPEED = 10.0  # m/s (22 mph)
-ROAD_CAM_MIN_SPEED = 15.0  # m/s (34 mph)
 INF_POINT = np.array([1000.0, 0.0, 0.0])
 
 
@@ -124,20 +123,10 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
 
   def _switch_stream_if_needed(self, sm):
-    if sm['selfdriveState'].experimentalMode and WIDE_CAM in self.available_streams:
-      v_ego = sm['carState'].vEgo
-      if v_ego < WIDE_CAM_MAX_SPEED:
-        target = WIDE_CAM
-      elif v_ego > ROAD_CAM_MIN_SPEED:
-        target = ROAD_CAM
-      else:
-        # Hysteresis zone - keep current stream
-        target = self.stream_type
-    else:
-      target = ROAD_CAM
-
-    if self.stream_type != target:
-      self.switch_stream(target)
+    request = camera_view_request(sm, self.available_streams, ROAD_CAM, WIDE_CAM)
+    # Always reconcile a pending transition, including a request to stay on
+    # the current camera after a manoeuvre has been cancelled.
+    self.switch_stream(request['stream'])
 
   def _update_calibration(self):
     # Update device camera if not already set

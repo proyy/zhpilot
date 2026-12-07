@@ -54,7 +54,7 @@ class ObjectOverlay:
       for lead in reference_targets((sm['radarState'].leadOne,sm['radarState'].leadTwo)):
         points=[project(self.car,(lead.dRel,-lead.yRel+dy,height+dz)) for dy,dz in ((-.9,-1.5),(.9,-1.5),(-.9,0),(.9,0))]
         if all(p is not None for p in points):
-          self.frame(points,f'前车参考 {lead.dRel:.1f}米 / 校准 {max(0.,lead.dRel+config["followDistanceOffsetMeters"]):.1f}米',rect,rl.Color(0,220,255,230))
+          self.frame(points,f'前车测距 {lead.dRel:.1f}米',rect,rl.Color(0,220,255,230))
     enabled=config['objectDetectionEnabled']
     cool=str(sm['deviceState'].thermalStatus) not in ('red','danger')
     parked=(fresh('carState') and fresh('carControl') and cs.canValid and cs.standstill and abs(cs.vEgo)<=.01 and

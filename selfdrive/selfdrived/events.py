@@ -924,6 +924,25 @@ if HARDWARE.get_device_type() == 'mici':
   })
 
 
+# The pre-lane-change prompt must reflect the selected automatic policy.
+def configured_lane_change_alert(left):
+  def callback(CP, CS, sm, metric, soft_disable_time, personality):
+    from openpilot.common.params import Params
+    from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AUTO_LANE_CHANGE_TIMER
+    try: mode=int(Params().get('AutoLaneChangeTimer',return_default=True))
+    except (ValueError,TypeError): mode=0
+    if CP.brand=='gwm' and mode>0 and mode in AUTO_LANE_CHANGE_TIMER:
+      return Alert('等待自动向左变道' if left else '等待自动向右变道', f"设定延时 {AUTO_LANE_CHANGE_TIMER[mode]:g} 秒，请注意盲区",
+        AlertStatus.normal, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
+    return Alert('Steer Left' if left else 'Steer Right', 'Confirm Lane Change',
+      AlertStatus.normal, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlert.none, .1)
+  return callback
+
+
+EVENTS[EventName.preLaneChangeLeft][ET.WARNING]=configured_lane_change_alert(True)
+EVENTS[EventName.preLaneChangeRight][ET.WARNING]=configured_lane_change_alert(False)
+
+
 if __name__ == '__main__':
   # print all alerts by type and priority
   from cereal.services import SERVICE_LIST

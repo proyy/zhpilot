@@ -34,19 +34,19 @@ def main() -> None:
     safety = "opendbc_repo/opendbc/safety/modes/gwm.h"
     dbcs = ["opendbc_repo/opendbc/dbc/gwm_tank_500_pt.dbc", "opendbc_repo/opendbc/dbc/gwm_haval_raptor_pt.dbc"]
     inputs = {path: hashlib.sha256(subprocess.check_output(["git", "show", f"{commit}:{path}"], cwd=ROOT)).hexdigest()
-              for path in ["SConstruct", "panda/SConscript", "panda/board/main.c", safety, *dbcs]}
+              for path in [safety, *dbcs]}
     firmware = {"source_commit": commit, "target_path": "panda/board/obj/panda_h7.bin.signed", "source_sha256": inputs}
     style = "source-built-panda-development"
   version = git("show", f"{commit}:sunnypilot/common/version.h").split('"')[1]
-  metadata = json.loads(git("show", f"{commit}:build.json")) if git("ls-tree", commit, "build.json") else {}
-  metadata.setdefault("channel", f"dev-{tag}")
-  source = metadata.setdefault("openpilot", {})
-  source.setdefault("version", f"{version}-{tag}")
-  source.setdefault("release_notes", version_notes)
-  source.setdefault("git_origin", "")
-  source.setdefault("build_style", style)
-  source.update(git_commit=commit, git_commit_date=git("show", "-s", "--format=%ci", commit))
-  metadata["gwm_h7"] = firmware
+  metadata = {
+    "channel": f"dev-{tag}",
+    "openpilot": {
+      "version": f"{version}-{tag}", "release_notes": version_notes,
+      "git_commit": commit, "git_origin": "", "git_commit_date": git("show", "-s", "--format=%ci", commit),
+      "build_style": style,
+    },
+    "gwm_h7": firmware,
+  }
   payload = json.dumps(metadata, ensure_ascii=False, indent=2) + "\n"
   directory = args.output.resolve()
   directory.mkdir(parents=True, exist_ok=True)
@@ -54,8 +54,7 @@ def main() -> None:
   with tempfile.TemporaryDirectory(dir=directory) as tmp:
     raw = Path(tmp) / "tree.tar"
     subprocess.run(["git", "-c", "tar.umask=0022", "archive", "--format=tar", "--prefix=zhpilot/",
-                    f"--add-virtual-file=zhpilot/build.json:{payload}", "-o", str(raw), commit,
-                    "--", ".", ":(exclude)build.json"], cwd=ROOT, check=True)
+                    f"--add-virtual-file=zhpilot/build.json:{payload}", "-o", str(raw), commit], cwd=ROOT, check=True)
     packed = Path(tmp) / archive.name
     with raw.open("rb") as source, packed.open("wb") as target, gzip.GzipFile(filename="", mode="wb", fileobj=target,
                                                                              compresslevel=6, mtime=0) as compressed:

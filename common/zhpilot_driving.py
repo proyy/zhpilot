@@ -13,7 +13,8 @@ def stopped_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask):
   """
   if not math.isfinite(target_gap) or not math.isfinite(v_ego) or not all(math.isfinite(v) for v in predicted_speeds):
     return [0.0 for _ in predicted_speeds]
-  target_gap = min(12.0, max(4.5, float(target_gap)))
+  # Candidate9 uses the displayed measurement directly, with no bumper offset.
+  target_gap = min(20.0, max(1.0, float(target_gap)))
   weight = min(1.0, max(0.0, (5.0 - max(v_ego, 0.0)) / 3.0))
   return [(target_gap - 6.0) * weight / (max(v, 0.0) + 10.0) if lead else 0.0
           for v, lead in zip(predicted_speeds, lead_mask)]
@@ -43,7 +44,7 @@ def follow_policy_status(v_ego, personality, config):
   moving_adjust = moving_gap_reference(config[key], speed, [speed], [True], t_follow)[0] * (speed + 10.) if config['followDistanceEnabled'] else 0.
   return dict(requestedFollowMeters=config[key], nominalFollowGapMeters=round(native + stop_adjust + moving_adjust, 2),
               nativeMovingGapMeters=round(native, 2), followDistancePreferenceEnabled=config['followDistanceEnabled'],
-              configuredStopGapMeters=stop_policy['calibratedStopTargetMeters'], **stop_policy,
+              configuredStopGapMeters=stop_policy['rawStopTargetMeters'], **stop_policy,
               followPolicyNote='显示值为同速前车的稳态舒适目标；前车减速、视觉误差及模型停车可扩大实际间距。高速仍保留原时距，低速平滑过渡到跟停距离。')
 
 
@@ -86,29 +87,33 @@ def curve_speed_envelope(v_ego, velocities, yaw_rates, distances, max_lat, decel
 
 class LaneCenterCorrection:
   def __init__(self, dt=.01):
-    self.dt=dt; self.correction=0.
+    self.dt=dt; self.correction=0.; self.stable_time=0.
 
   def update(self, v_ego, desired, left_y, right_y, left_prob, right_prob, *, enabled,
-             offset_left=0., blocked=False):
+             offset_left=0., blocked=False, reentry_seconds=0.):
     values=(v_ego,desired,left_y,right_y,left_prob,right_prob,offset_left)
     valid=all(math.isfinite(x) for x in values)
     width=right_y-left_y if valid else 0.
     eligible=(valid and enabled and not blocked and v_ego>=5 and abs(desired)<.003 and
               2.6<=width<=4.3 and left_prob>=.8 and right_prob>=.8)
+    if not valid or not enabled or blocked or v_ego<5. or abs(desired)>=.003:
+      self.correction=0.;self.stable_time=0.
+      return desired
+    self.stable_time = min(2., self.stable_time+self.dt) if eligible else 0.
+    ready=eligible and math.isfinite(reentry_seconds) and self.stable_time>=max(0.,min(2.,reentry_seconds))-1e-9
     target=0.
-    if eligible:
+    if ready:
       # Device/model coordinates: y increases to the RIGHT. A positive app
       # offset requests LEFT; negative curvature steers toward negative y.
       error=max(-.3,min(.3,(left_y+right_y)*.5-max(-.2,min(.2,offset_left))))
       lookahead=max(15.,v_ego*1.5)
       limit=.12/max(v_ego**2,25.)
       target=max(-limit,min(limit,2*error/lookahead**2))
-    if not eligible:
-      # Do not carry centering into a lane change, override, or invalid model.
-      self.correction=0.
-    else:
-      alpha=self.dt/(1.+self.dt)
-      self.correction+=alpha*(target-self.correction)
+    # Confidence/width flicker should fade the small added correction rather
+    # than create repeated discontinuities. Overrides and maneuvers above
+    # still withdraw it immediately; the base model trajectory is never delayed.
+    alpha=self.dt/(1.+self.dt)
+    self.correction+=alpha*(target-self.correction)
     return desired+self.correction
 
 

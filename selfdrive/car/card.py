@@ -199,6 +199,10 @@ class Car:
     # Update carState from CAN
     CS, CS_SP = self.CI.update(can_list)
     CS_SP = convert_to_capnp(CS_SP)
+    if self.CP.brand=='gwm':
+      pattern=getattr(self.CI.CS,'turn_signal_pattern',{})
+      if pattern:
+        for key,value in pattern.items():setattr(CS_SP.turnSignalPattern,key,value)
 
     # Update radar tracks from CAN
     RD: structs.RadarDataT | None = self.RI.update(can_list)

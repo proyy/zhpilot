@@ -268,13 +268,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SmartCruiseControlMap", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"SmartCruiseControlVision", {PERSISTENT | BACKUP, BOOL, "0"}},
 
-    // GWM longitudinal calibration
-    {"ZhPilotAccelResponseScale", {PERSISTENT | BACKUP, FLOAT, "1.0", std::pair{0.5, 2.0}}},
-    {"ZhPilotBrakeResponseScale", {PERSISTENT | BACKUP, FLOAT, "1.0", std::pair{1.0, 1.5}}},
-    {"ZhPilotTurnEntryLatAccel", {PERSISTENT | BACKUP, FLOAT, "1.3", std::pair{0.5, 2.0}}},
-    {"ZhPilotTurnEntryDecel", {PERSISTENT | BACKUP, FLOAT, "1.0", std::pair{0.2, 2.0}}},
-    {"ZhPilotTurnMaxLatAccel", {PERSISTENT | BACKUP, FLOAT, "2.0", std::pair{0.5, 2.0}}},
-
     // Torque lateral control custom params
     {"CustomTorqueParams", {PERSISTENT | BACKUP , BOOL}},
     {"EnforceTorqueControl", {PERSISTENT | BACKUP, BOOL}},

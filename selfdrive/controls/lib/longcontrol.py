@@ -86,9 +86,9 @@ class LongControl:
         # Follow the planner, including app response and lead/curve restrictions.
         # Slew-limit release rather than holding a fixed launch acceleration.
         target = np.clip(a_target, 0., accel_limits[1])
-        # Positive launch rise can be tuned. Do not speed up brake release or
-        # introduce brake/gas overlap; hill-hold handoff is not implemented here.
-        rise = get_control_params()['launchAccelSlew'] if self.last_output_accel >= 0. else 1.
+        # Apply the configured rise while releasing the prior negative request
+        # too. Output still ramps through zero, preserving brake/gas separation.
+        rise = get_control_params()['launchAccelSlew']
         output_accel = np.clip(target, self.last_output_accel - DT_CTRL, self.last_output_accel + rise * DT_CTRL)
       else:
         output_accel = self.CP.startAccel
