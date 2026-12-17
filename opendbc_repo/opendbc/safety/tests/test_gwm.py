@@ -113,7 +113,7 @@ class TestGwmReceive(unittest.TestCase):
     self.assertTrue(host(demand))
 
     normal = _stock_acc_packet(packer, 6, 13, 3)
-    self.assertEqual(safety.safety_fwd_packet(normal), CanBus.main)
+    self.assertEqual(safety.safety_fwd_packet(normal), -1)  # host demand is still fresh
     self.assertTrue(host(demand))
     for msg in (demand, gwmcan.create_steer_command(packer, CanBus, {}, 0, 0, True)):
       addr = msg[0]

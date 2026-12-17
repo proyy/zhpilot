@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 import threading
 import os
 import platform
@@ -10,7 +15,17 @@ from cereal import messaging
 from openpilot.tools.webcam.camera import Camera
 from openpilot.common.realtime import Ratekeeper
 
-ROAD_CAM = os.getenv("ROAD_CAM", "0")
+from openpilot.common.zhpilot_platform import camera_device_selector, default_camera_profile, resolve_camera_request
+
+_requested_road_cam = os.getenv("ROAD_CAM", "0")
+ROAD_CAM = resolve_camera_request(_requested_road_cam)
+if _requested_road_cam.strip().lower() == "usb:imx678":
+  # Adaptive IMX678 mode: macOS = 4K, Xiaomi Pad = 1080p (same as zpilot).
+  _w, _h, _fps = default_camera_profile()
+  os.environ.setdefault("CAMERA_WIDTH", str(_w))
+  os.environ.setdefault("CAMERA_HEIGHT", str(_h))
+  os.environ.setdefault("CAMERA_FPS", str(_fps))
+  os.environ.setdefault("CAMERA_FOURCC", "MJPG")
 WIDE_CAM = os.getenv("WIDE_CAM")
 DRIVER_CAM = os.getenv("DRIVER_CAM")
 
@@ -31,7 +46,7 @@ class Camerad:
 
     self.cameras = []
     for c in CAMERAS:
-      cam_device = f"/dev/video{c.cam_id}" if platform.system() != "Darwin" else c.cam_id
+      cam_device = camera_device_selector(c.cam_id)
       cam = Camera(c.msg_name, c.stream_type, cam_device)
       self.cameras.append(cam)
       self.vipc_server.create_buffers(c.stream_type, 20, cam.W, cam.H)

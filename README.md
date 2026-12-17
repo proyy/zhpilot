@@ -1,4 +1,6 @@
-# zhpilot — 长城 GWM 车型 openpilot 适配（坦克 500 / 猛龙 / 大狗 / 三代 H6 已适配，共创招募中）
+# zhpilot — 长城 GWM 车型 openpilot 适配（坦克 500 / 猛龙 / 大狗 / H6 系列已适配，共创招募中）
+
+项目地址：https://github.com/proyy/zhpilot ｜ 开源许可见 [LICENSE.md](LICENSE.md) ｜ 风险声明见下方免责声明
 
 [![GitHub stars](https://img.shields.io/github/stars/proyy/zhpilot?style=social)](https://github.com/proyy/zhpilot/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/proyy/zhpilot?style=social)](https://github.com/proyy/zhpilot/forks)
@@ -35,12 +37,12 @@ zhpilot 是 GWM 全车型基于 openpilot / sunnypilot 的独立适配分支，�
 |---|---|:---:|:---:|:---:|---|
 | GWM 坦克 500（Tank 500） | 2022–26 | ✅ | ✅ 已测 | ✅ 已测 | **全链路适配，台架测试通过** |
 | GWM 哈弗猛龙（Haval Raptor） | 2023–24 | ✅ | ✅ 已测 | ✅ 已测 | **全链路适配，台架测试通过** |
-| GWM 哈弗大狗（Haval Big Dog） | — | ✅ | ✅ 适配 | ✅ 适配 | **全链路适配完成，待合并** |
-| GWM 哈弗 H6（三代） | — | ✅ | ✅ 适配 | ✅ 适配 | **全链路适配完成，待合并** |
-| GWM 哈弗 H6 PHEV | 2024 | ✅ | — | — | DBC 就绪，适配待验证 |
+| GWM 哈弗大狗（Haval Big Dog / DG） | 2020–26 | ✅ | ✅ 适配 | ✅ 适配 | **全链路适配（雷达/BSM/safety），待实车验证** |
+| GWM 哈弗 H6 三代 / H6 PHEV | 2024（MK3） | ✅ | ✅ 适配 | ✅ 适配 | **全链路适配（扭矩转向），待实车验证** |
+| GWM 哈弗 H6 PHEV19 | 2026（MK4） | ✅ | ✅ 适配（角度） | ✅ 适配 | **全链路适配（角度转向），待实车验证** |
 | 其它 GWM 车型（坦克 300/400/700、哈弗 H9/M6 等） | — | — | — | — | 欢迎贡献者认领 |
 
-> **测试说明**：坦克 500 与猛龙的**横向（转向）与纵向（制动/油门）已在台架/日志回放测试通过**——转向指令整帧逐字节对齐实发 EPS 帧、坦克 61 点纵向标定 0 回归、panda 安全校验全过。**道路执行效果仍需实车在安全合规条件下验证**，请勿直接上路。
+> **测试说明**：坦克 500 与猛龙的**横向（转向）与纵向（制动/油门）已在台架/日志回放测试通过**——转向指令整帧逐字节对齐实发 EPS 帧、坦克 61 点纵向标定 0 回归、panda 安全校验全过。大狗、H6 PHEV（MK3）与 H6 PHEV19（MK4）已通过离线测试（DBC 校验/指纹/编码器/安全模型），尚未实车验证。**道路执行效果仍需实车在安全合规条件下验证**，请勿直接上路。
 
 支持车型列表见 [docs/CARS.md](docs/CARS.md)。
 
@@ -67,6 +69,19 @@ AGNOS 12 上，启动脚本会把随包 Raylib 6 替换为设备自带的 Raylib
 ## 硬件
 - comma C3X（`tizi`），前视 + 广角摄像头配置（`DISABLE_DRIVER=1`，无驾驶员监控摄像头）。
 - 内置 panda（STM32H7），GWM 安全模型随固件编译并自动刷入。
+
+## 平台与启动（C3X / macOS / 小米 Pad 5 / USB）
+- C3X：`./start_zhpilot.sh`，原启动链不变。
+- macOS：`./launch_macos.sh`；小米 Pad 5（Linux aarch64，非 AGNOS）：`./launch_pad5.sh`。
+  共用 `scripts/zhpilot_platform_env.sh`，可用 `~/.config/zhpilot/environment` 覆盖环境变量。
+- USB IMX678 摄像头：`ROAD_CAM=usb:imx678` 严格按设备名解析（自动跳过 UVC metadata 节点），
+  自适应档位 macOS 4K@20 / Pad 1080p@20（`CAMERA_WIDTH/HEIGHT/FPS/FOURCC` 可覆盖），默认 `USE_WEBCAM=1`。
+- 外部 USB CAN（红熊 USB / Red Panda）：非 C3X launcher 默认 `ZHPILOT_ALLOW_USB_PANDA=1`，
+  无内置 panda 时接受单个外置 USB panda；C3X 行为不变。
+- 首次启动自动准备依赖 + 编译：无 `uv` 时自动安装；`uv sync --frozen --extra dev --extra testing`
+  装 Python 依赖（含 webcam 的 opencv）；`scons` 编译 msgq / rednose EKF / common params 绑定与
+  panda 固件（已就绪则跳过）。`ZHPILOT_PLATFORM_SKIP_DEPS=1` / `ZHPILOT_PLATFORM_SKIP_BUILD=1` 可跳过。
+- 说明：macOS / Pad 尚未实机验证；平台新代码见 `common/zhpilot_platform.py` 与 `scripts/zhpilot_platform_*`。
 
 ## 全链路适配
 DBC、状态（carstate）、控制（carcontroller）、执行（gwmcan）、panda 安全（`opendbc/safety/modes/gwm.h`）均按两车分别适配：

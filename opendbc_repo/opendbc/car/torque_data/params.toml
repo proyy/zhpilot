@@ -15,6 +15,11 @@ legend = ["LAT_ACCEL_FACTOR", "MAX_LAT_ACCEL_MEASURED", "FRICTION"]
 # cornering fit torque = (253/latAccelFactor)*lat_accel + friction*sign (R2~0.87).
 # Open-loop estimate; refine with closed-loop steer sweeps.
 "GWM_HAVAL_RAPTOR_23_24" = [3.76, 3.76, 0.13]
+# DG: values from the zpilot DG port (torque_data/override.toml).
+"GWM_HAVAL_DG" = [2.2292490118577075, 1.5, 0.171]
+# H6 PHEV 2024: no torque sweep exists yet; DG values are a placeholder only.
+# Marked unverified in ZHPILOT_DG_H6_ADAPTATION.md; do not treat as calibrated.
+"GWM_HAVAL_H6_PHEV_2024" = [2.2292490118577075, 1.5, 0.171]
 "HONDA_ACCORD" = [1.6893333799149202, 0.3246749081720698, 0.2120497022936265]
 "HONDA_CIVIC_BOSCH" = [1.691708637466905, 0.40132900729454185, 0.25460295304024094]
 "HONDA_CIVIC" = [1.6528895627785531, 0.4018518740819229, 0.25458812851328544]

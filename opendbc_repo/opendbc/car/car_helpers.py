@@ -1,3 +1,8 @@
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 import os
 import time
 from collections import deque
@@ -9,14 +14,25 @@ from opendbc.car.structs import CarParams, CarParamsT
 from opendbc.car.fingerprints import eliminate_incompatible_cars, all_legacy_fingerprint_cars
 from opendbc.car.fw_versions import ObdCallback, get_fw_versions_ordered, get_present_ecus, match_fw_to_car
 from opendbc.car.mock.values import CAR as MOCK
-from opendbc.car.gwm.values import DBC as GWM_DBC
-from opendbc.car.gwm.fingerprints import camera_idle_profile
+from opendbc.car.gwm.values import DBC as GWM_DBC, CAR as GWM_CAR
+from opendbc.car.gwm.fingerprints import camera_idle_profile, FINGERPRINT_EXCLUDED_ADDRS
 from opendbc.car.values import BRANDS
 from opendbc.car.vin import get_vin, is_valid_vin, VIN_UNKNOWN
 
 from opendbc.sunnypilot.car.interfaces import setup_interfaces as sunnypilot_interfaces
 
 FRAME_FINGERPRINT = 100  # 1s
+# Diagnostic request/response traffic that overlaps the GWM fingerprint window
+# but is not part of the periodic vehicle protocol (DG boot, see zpilot).
+_GWM_EXCLUDED_FINGERPRINT_ADDRS = frozenset().union(*FINGERPRINT_EXCLUDED_ADDRS.values())
+_GWM_CARS = frozenset(GWM_CAR)
+# Tank 500 and Raptor share the same 32-address chassis set; only the 0x143
+# camera idle frame tells them apart. DG/H6 have their own address signatures.
+_GWM_AMBIGUOUS = frozenset((GWM_CAR.GWM_TANK_500, GWM_CAR.GWM_HAVAL_RAPTOR_23_24))
+# H6 PHEV 2024 shares 26 addresses with Raptor and adds none (H6 is Raptor minus
+# 0x07C/0x12E/0x18B/0x222/0x236/0x29F), so seen-address elimination alone leaves
+# the pair unresolved. The Raptor idle 0x143 frame (or the timeout) separates them.
+_GWM_H6_OR_RAPTOR = frozenset((GWM_CAR.GWM_HAVAL_RAPTOR_23_24, GWM_CAR.GWM_HAVAL_H6_PHEV_2024))
 
 
 def load_interfaces(brand_names):
@@ -69,7 +85,15 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
         for b in candidate_cars:
           # Ignore extended messages and VIN query response.
           if can.src == b and can.address < 0x800 and can.address not in (0x7df, 0x7e0, 0x7e8):
-            candidate_cars[b] = eliminate_incompatible_cars(can, candidate_cars[b])
+            if can.address in _GWM_EXCLUDED_FINGERPRINT_ADDRS:
+              # These DG boot diagnostics are real fingerprint addresses for
+              # several GM models (e.g. CHEVROLET_VOLT 0x776): only GWM
+              # candidates skip them, everyone else uses the normal elimination.
+              cand = candidate_cars[b]
+              candidate_cars[b] = ([c for c in cand if c in _GWM_CARS] +
+                                   eliminate_incompatible_cars(can, [c for c in cand if c not in _GWM_CARS]))
+            else:
+              candidate_cars[b] = eliminate_incompatible_cars(can, candidate_cars[b])
 
       # if we only have one car choice and the time since we got our first
       # message has elapsed, exit
@@ -78,12 +102,24 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
           # fingerprint done
           car_fingerprint = candidate_cars[b][0]
 
-      # With the Raptor's body asleep, the two GWM chassis address sets coincide.
-      # Resolve only this remaining pair using three consecutive native camera frames.
-      if car_fingerprint is None and frame > FRAME_FINGERPRINT and set(candidate_cars[0]) == GWM_DBC.keys() and len(gwm_idle) == 3:
+      # GWM after the generic fingerprint window.
+      # - Tank / Raptor share one chassis address set; three consecutive native
+      #   camera 0x143 idle frames tell them apart.
+      # - H6 PHEV 2024 is a strict address subset of Raptor. If neither a
+      #   Raptor idle frame nor any Raptor-only address shows up within 0.5 s
+      #   the remaining subset platform is H6.
+      if car_fingerprint is None and frame > FRAME_FINGERPRINT and len(gwm_idle) == 3:
+        cset = set(candidate_cars[0])
         first = gwm_idle[0]
-        if first is not None and all(sample == (first[0], (first[1] + i) % 15) for i, sample in enumerate(gwm_idle)):
+        idle_ok = (first is not None and first[0] in cset and
+                   all(sample == (first[0], (first[1] + i) % 15) for i, sample in enumerate(gwm_idle)))
+        if idle_ok and cset == _GWM_AMBIGUOUS:
           car_fingerprint = first[0]
+        elif cset == _GWM_H6_OR_RAPTOR:
+          if idle_ok and first[0] == GWM_CAR.GWM_HAVAL_RAPTOR_23_24:
+            car_fingerprint = first[0]
+          elif frame > FRAME_FINGERPRINT + 50:
+            car_fingerprint = GWM_CAR.GWM_HAVAL_H6_PHEV_2024
 
       # bail if no cars left or we've been waiting for more than 2s
       failed = (all(len(cc) == 0 for cc in candidate_cars.values()) and frame > FRAME_FINGERPRINT) or frame > 200

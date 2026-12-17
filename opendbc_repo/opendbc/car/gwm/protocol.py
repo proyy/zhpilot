@@ -1,3 +1,8 @@
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 """GWM command boundary handling and passive protocol fault evidence."""
 import json
 from collections import deque
@@ -7,13 +12,14 @@ from opendbc.car.carlog import carlog
 TEMPLATE_MAX_AGE_NS = 100_000_000
 
 
-def fresh_template(data: bytes | None, timestamp: int, now_nanos: int) -> bool:
+def fresh_template(data: bytes | None, timestamp: int, now_nanos: int, expected_length: int = 64) -> bool:
   # A cached payload must not become a new live E2E template indefinitely.
-  return data is not None and len(data) == 64 and timestamp > 0 and 0 <= now_nanos - timestamp <= TEMPLATE_MAX_AGE_NS
+  return data is not None and len(data) == expected_length and timestamp > 0 and 0 <= now_nanos - timestamp <= TEMPLATE_MAX_AGE_NS
 
 
 class TemplateFreshness:
-  def __init__(self):
+  def __init__(self, expected_length: int = 64):
+    self.expected_length = expected_length
     self.timestamp = 0
     self.received_at = None
 
@@ -23,7 +29,7 @@ class TemplateFreshness:
     if timestamp > self.timestamp:
       self.timestamp = timestamp
       self.received_at = local_now
-    return (timestamp == self.timestamp and fresh_template(data, timestamp, can_now) and
+    return (timestamp == self.timestamp and fresh_template(data, timestamp, can_now, self.expected_length) and
             self.received_at is not None and 0 <= local_now - self.received_at <= TEMPLATE_MAX_AGE_NS)
 
 

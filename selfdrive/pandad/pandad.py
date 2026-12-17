@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 # simple pandad wrapper that updates the panda first
 import os
 import usb1
@@ -72,6 +77,13 @@ def check_panda_support(panda_serials: list[str]) -> list[str]:
     panda.close()
     if is_internal:
       return [serial]
+
+  # zhpilot: non-C3X hosts (macOS / Xiaomi Pad 5 / Linux PC) have no internal
+  # SPI panda. The platform launchers opt in to a single external USB CAN
+  # adapter (红熊 USB / Red Panda) that speaks the panda USB protocol. C3X never
+  # sets this variable and keeps the original internal-only rule.
+  if os.getenv("ZHPILOT_ALLOW_USB_PANDA") == "1" and len(panda_serials) == 1:
+    return list(panda_serials)
 
   return []
 
