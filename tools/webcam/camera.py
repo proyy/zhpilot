@@ -4,6 +4,7 @@
 # Risk: bench / learning use only — NOT for road use. Use at your own risk.
 
 import os
+import sys
 
 import av
 import cv2 as cv
@@ -38,19 +39,59 @@ class Camera:
     self.stream_type = stream_type
     self.cur_frame_id = 0
 
-    print(f"Opening {cam_type_state} at {camera_id}")
-
-    self.cap = cv.VideoCapture(camera_id)
-
     width, height, fps, fourcc = capture_settings()
-    if len(fourcc) == 4:
-      self.cap.set(cv.CAP_PROP_FOURCC, cv.VideoWriter_fourcc(*fourcc))
-    self.cap.set(cv.CAP_PROP_FRAME_WIDTH, float(width))
-    self.cap.set(cv.CAP_PROP_FRAME_HEIGHT, float(height))
-    self.cap.set(cv.CAP_PROP_FPS, fps)
+    darwin = sys.platform == "darwin"
+    # A strict IMX678 request must not silently accept a different camera
+    # (macOS can hand out the 1552x1552 MacBook stream). Validate the negotiated
+    # mode and try the other native AVFoundation indices if it is wrong.
+    strict = darwin and os.environ.get("ROAD_CAM", "").strip().lower() == "usb:imx678"
 
-    self.W = self.cap.get(cv.CAP_PROP_FRAME_WIDTH)
-    self.H = self.cap.get(cv.CAP_PROP_FRAME_HEIGHT)
+    candidates = [camera_id]
+    if darwin and strict:
+      try:
+        from openpilot.common.zhpilot_platform import list_avfoundation_video_devices
+        devices = list_avfoundation_video_devices()
+      except Exception:
+        devices = []
+      candidates = [camera_id] + [i for i, _ in devices if i != camera_id]
+
+    self.cap = None
+    for ci in candidates:
+      print(f"Opening {cam_type_state} at {ci}")
+
+      if darwin:
+        # Atomic mode negotiation while opening (zw/wg opencv AFOUNDATION):
+        # the IMX678 exposes 3840x2160 as NV12; setting properties afterwards
+        # can leave the default 1552x1552 stream in place.
+        cap = cv.VideoCapture(int(ci), cv.CAP_AVFOUNDATION,
+                              [cv.CAP_PROP_FRAME_WIDTH, float(width),
+                               cv.CAP_PROP_FRAME_HEIGHT, float(height),
+                               cv.CAP_PROP_FPS, float(fps)])
+      else:
+        cap = cv.VideoCapture(ci)
+        if len(fourcc) == 4:
+          cap.set(cv.CAP_PROP_FOURCC, cv.VideoWriter_fourcc(*fourcc))
+        cap.set(cv.CAP_PROP_FRAME_WIDTH, float(width))
+        cap.set(cv.CAP_PROP_FRAME_HEIGHT, float(height))
+        cap.set(cv.CAP_PROP_FPS, fps)
+
+      if not cap.isOpened():
+        cap.release()
+        continue
+
+      w = int(cap.get(cv.CAP_PROP_FRAME_WIDTH))
+      h = int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+      if strict and (w, h) != (width, height):
+        print(f"AVFoundation index {ci} negotiated {w}x{h}, required {width}x{height}; trying next camera")
+        cap.release()
+        continue
+      self.cap = cap
+      self.W = w
+      self.H = h
+      break
+
+    if self.cap is None:
+      raise RuntimeError(f"{cam_type_state}: no usable camera (requested {width}x{height}, candidates={candidates})")
 
   @classmethod
   def bgr2nv12(self, bgr):

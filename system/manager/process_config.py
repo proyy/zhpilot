@@ -15,6 +15,12 @@ from openpilot.sunnypilot.models.helpers import get_active_model_runner
 from openpilot.sunnypilot.sunnylink.utils import sunnylink_need_register, sunnylink_ready, use_sunnylink_uploader
 
 WEBCAM = os.getenv("USE_WEBCAM") is not None
+USE_LOCATION = os.getenv("USE_LOCATION", "0") == "1"
+
+
+def location_services(started: bool, params: Params, CP: car.CarParams) -> bool:
+  """Location/pose chain is opt-in on standalone hosts (USE_LOCATION=0 default)."""
+  return started and USE_LOCATION
 
 def never(started: bool, params: Params, CP: car.CarParams) -> bool:
   return False
@@ -131,10 +137,10 @@ procs = [
   PythonProcess("sensord", "system.sensord.sensord", only_onroad, enabled=not PC),
   PythonProcess("ui", "selfdrive.ui.ui", always_run, restart_if_crash=True),
   PythonProcess("soundd", "selfdrive.ui.soundd", driverview),
-  PythonProcess("locationd", "selfdrive.locationd.locationd", only_onroad),
+  PythonProcess("locationd", "selfdrive.locationd.locationd", location_services),
   NativeProcess("_pandad", "selfdrive/pandad", ["./pandad"], always_run, enabled=False),
   PythonProcess("calibrationd", "selfdrive.locationd.calibrationd", only_onroad),
-  PythonProcess("torqued", "selfdrive.locationd.torqued", only_onroad),
+  PythonProcess("torqued", "selfdrive.locationd.torqued", location_services),
   PythonProcess("controlsd", "selfdrive.controls.controlsd", and_(not_joystick, iscar)),
   PythonProcess("joystickd", "tools.joystick.joystickd", or_(joystick, notcar)),
   PythonProcess("selfdrived", "selfdrive.selfdrived.selfdrived", only_onroad),
@@ -144,8 +150,8 @@ procs = [
   PythonProcess("qcomgpsd", "system.qcomgpsd.qcomgpsd", qcomgps, enabled=TICI),
   PythonProcess("pandad", "selfdrive.pandad.pandad", always_run),
   PythonProcess("can_captured", "selfdrive.debug.can_capture_daemon", always_run, enabled=not PC, restart_if_crash=True),
-  PythonProcess("paramsd", "selfdrive.locationd.paramsd", only_onroad),
-  PythonProcess("lagd", "selfdrive.locationd.lagd", only_onroad),
+  PythonProcess("paramsd", "selfdrive.locationd.paramsd", location_services),
+  PythonProcess("lagd", "selfdrive.locationd.lagd", location_services),
   PythonProcess("ubloxd", "system.ubloxd.ubloxd", ublox, enabled=TICI),
   PythonProcess("pigeond", "system.ubloxd.pigeond", ublox, enabled=TICI),
   PythonProcess("plannerd", "selfdrive.controls.plannerd", not_long_maneuver),
@@ -186,7 +192,7 @@ procs += [
   PythonProcess("mapd_manager", "sunnypilot.mapd.mapd_manager", always_run, enabled=not ZHPILOT_OFFLINE),
 
   # locationd
-  NativeProcess("locationd_llk", "sunnypilot/selfdrive/locationd", ["./locationd"], only_onroad),
+  NativeProcess("locationd_llk", "sunnypilot/selfdrive/locationd", ["./locationd"], location_services),
 ]
 
 if os.path.exists("./github_runner.sh"):

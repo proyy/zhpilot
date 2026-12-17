@@ -15,6 +15,7 @@ a generic "HBVCAM" is never promoted to IMX678 geometry.
 """
 from __future__ import annotations
 
+import json
 import os
 import platform
 import re
@@ -100,6 +101,49 @@ def _avfoundation_ffmpeg_candidates(explicit: str | None):
       yield candidate
 
 
+_NATIVE_AVFOUNDATION_ENUMERATOR = r"""
+import AVFoundation
+import Foundation
+
+// Match OpenCV's AVFoundation backend (cap_avfoundation.mm):
+// video devices followed by muxed devices. FFmpeg's own numeric indices are
+// NOT interchangeable (it adds additional virtual cameras and reorders).
+let devices = AVCaptureDevice.devices(for: .video) + AVCaptureDevice.devices(for: .muxed)
+let payload: [[String: Any]] = devices.enumerated().map { index, device in
+  ["index": index, "name": device.localizedName, "uniqueID": device.uniqueID]
+}
+let data = try! JSONSerialization.data(withJSONObject: payload)
+FileHandle.standardOutput.write(data)
+"""
+
+_native_avfoundation_devices: list[tuple[int, str]] | None = None
+
+
+def list_avfoundation_video_devices_native() -> list[tuple[int, str]]:
+  """AVFoundation device list in the order OpenCV's backend enumerates.
+
+  FFmpeg's `-f avfoundation -list_devices` index can point at a different
+  camera than OpenCV's index (observed: it opened the 1552x1552 MacBook
+  camera instead of the USB IMX678). Query AVCaptureDevice directly instead.
+  """
+  global _native_avfoundation_devices
+  if _native_avfoundation_devices is not None:
+    return _native_avfoundation_devices
+  try:
+    result = subprocess.run(
+      ["/usr/bin/swift", "-"], input=_NATIVE_AVFOUNDATION_ENUMERATOR,
+      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=30, check=False)
+    payload = json.loads(result.stdout)
+    devices = [(int(item["index"]), str(item["name"])) for item in payload
+               if isinstance(item, dict) and "index" in item and "name" in item]
+    if devices:
+      _native_avfoundation_devices = devices
+      return devices
+  except (FileNotFoundError, json.JSONDecodeError, subprocess.SubprocessError, OSError, ValueError, KeyError):
+    pass
+  return []
+
+
 def list_avfoundation_video_devices(ffmpeg: str | None = None) -> list[tuple[int, str]]:
   """Best-effort macOS AVFoundation video device list (via ffmpeg, when installed).
 
@@ -107,6 +151,10 @@ def list_avfoundation_video_devices(ffmpeg: str | None = None) -> list[tuple[int
   puts an ffmpeg in .venv/bin (which the launcher puts first in PATH) that is
   built without AVFoundation and rejects -list_devices.
   """
+  native = list_avfoundation_video_devices_native()
+  if native:
+    return native
+
   for candidate in _avfoundation_ffmpeg_candidates(ffmpeg):
     try:
       result = subprocess.run(
