@@ -72,6 +72,7 @@ class Camerad:
     dat = messaging.new_message(pub_type, valid=True)
     msg = {
       "frameId": frame_id,
+      "sensor": os.getenv("ROAD_CAMERA_SENSOR") or ("imx678" if _requested_road_cam.strip().lower() == "usb:imx678" else "unknown"),
       "transform": [1.0, 0.0, 0.0,
                     0.0, 1.0, 0.0,
                     0.0, 0.0, 1.0]

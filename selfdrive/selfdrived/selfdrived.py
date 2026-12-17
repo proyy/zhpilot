@@ -88,7 +88,18 @@ class SelfdriveD(CruiseHelper):
 
     self.gps_location_service = get_gps_location_service(self.params)
     self.gps_packets = [self.gps_location_service]
-    self.sensor_packets = ["accelerometer", "gyroscope"]
+
+    # Local (PC/Pad) feature profile: USE_IMU/USE_GPS/USE_LOCATION=0 means the
+    # manager intentionally does not publish these streams. Do not report
+    # their absence as sensor/comm failures on such installs.
+    if SIMULATION or REPLAY:
+      self.imu_feature_expected = self.gps_feature_expected = self.location_feature_expected = True
+    else:
+      self.imu_feature_expected = os.getenv("USE_IMU", "1") != "0"
+      self.gps_feature_expected = os.getenv("USE_GPS", "1") != "0"
+      self.location_feature_expected = os.getenv("USE_LOCATION", "1") != "0"
+
+    self.sensor_packets = ["accelerometer", "gyroscope"] if self.imu_feature_expected else []
     self.camera_packets = ["roadCameraState", "wideRoadCameraState"]
     dm_packets = []
     if DRIVER_CAMERA_AVAILABLE:
@@ -99,6 +110,8 @@ class SelfdriveD(CruiseHelper):
     self.car_state_sock = messaging.sub_sock('carState', timeout=20)
 
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan'] + ['modelDataV2SP']
+    if not self.location_feature_expected:
+      ignore += ['livePose', 'liveParameters', 'liveTorqueParameters', 'liveDelay']
     if SIMULATION:
       ignore += ['driverCameraState', 'managerState']
     if REPLAY:
@@ -423,7 +436,7 @@ class SelfdriveD(CruiseHelper):
     else:
       self.logged_comm_issue = None
 
-    if not self.CP.notCar:
+    if not self.CP.notCar and self.location_feature_expected:
       if not self.sm['livePose'].posenetOK:
         self.events.add(EventName.posenetInvalid)
       if not self.sm['livePose'].inputsOK:
@@ -432,7 +445,7 @@ class SelfdriveD(CruiseHelper):
         self.events.add(EventName.paramsdTemporaryError)
 
     # conservative HW alert. if the data or frequency are off, locationd will throw an error
-    if any((self.sm.frame - self.sm.recv_frame[s])*DT_CTRL > 10. for s in self.sensor_packets):
+    if self.imu_feature_expected and any((self.sm.frame - self.sm.recv_frame[s])*DT_CTRL > 10. for s in self.sensor_packets):
       self.events.add(EventName.sensorDataInvalid)
 
     if not REPLAY:
@@ -468,7 +481,7 @@ class SelfdriveD(CruiseHelper):
     # GPS checks
     gps_ok = self.sm.recv_frame[self.gps_location_service] > 0 and (self.sm.frame - self.sm.recv_frame[self.gps_location_service]) * DT_CTRL < 2.0
     # zhpilot: 对齐备份——GPS 弱告警行驶 2km 后自动抑制，避免持续误报（内存态，免新增参数键）
-    if not self.disable_no_gps_warn:
+    if not self.disable_no_gps_warn and self.gps_feature_expected:
       if not gps_ok and self.sm['livePose'].inputsOK and (self.distance_traveled > 1500):
         self.events.add(EventName.noGps)
         if self.distance_traveled > 2000:

@@ -50,6 +50,7 @@ if [[ "$(printf '%s' "${ROAD_CAM}" | tr '[:upper:]' '[:lower:]')" == "usb:imx678
       ;;
   esac
   export CAMERA_FOURCC="${CAMERA_FOURCC:-MJPG}"
+  export ROAD_CAMERA_SENSOR="${ROAD_CAMERA_SENSOR:-imx678}"
 fi
 
 # An external USB CAN adapter (红熊 USB / Red Panda) is the only panda on

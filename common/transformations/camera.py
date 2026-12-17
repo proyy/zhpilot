@@ -1,4 +1,7 @@
 import itertools
+import math
+import os
+
 import numpy as np
 from dataclasses import dataclass
 
@@ -52,6 +55,21 @@ _ar_ox_config = DeviceCameraConfig(CameraConfig(1928, 1208, 2648.0), _ar_ox_fish
 _os_config = DeviceCameraConfig(CameraConfig(2688 // 2, 1520 // 2, 1522.0 * 3 / 4), _os_fisheye, _os_fisheye)
 _neo_config = DeviceCameraConfig(CameraConfig(1164, 874, 910.0), CameraConfig(816, 612, 650.0), _NoneCameraConfig())
 
+
+def camera_config_from_diagonal_fov(width: int, height: int, diagonal_fov_degrees: float) -> CameraConfig:
+  if (not np.isfinite((width, height, diagonal_fov_degrees)).all() or width <= 0 or height <= 0
+      or not 0.0 < diagonal_fov_degrees < 180.0):
+    raise ValueError("camera dimensions and diagonal FOV must be finite and valid")
+  focal_length = math.hypot(width, height) / (2.0 * math.tan(math.radians(diagonal_fov_degrees / 2.0)))
+  return CameraConfig(width, height, focal_length)
+
+
+# USB IMX678 camera (HBVCAM UVC) geometry: declared 58 deg diagonal lens.
+# Dimensions follow CAMERA_WIDTH/HEIGHT (macOS 3840x2160, Pad 1920x1080).
+_imx678_camera = camera_config_from_diagonal_fov(
+  int(os.getenv("CAMERA_WIDTH", "3840")), int(os.getenv("CAMERA_HEIGHT", "2160")), 58.0)
+_imx678_config = DeviceCameraConfig(_imx678_camera, _imx678_camera, _imx678_camera)
+
 DEVICE_CAMERAS = {
   # A "device camera" is defined by a device type and sensor
 
@@ -66,6 +84,8 @@ DEVICE_CAMERAS = {
 
   # simulator (emulates a tici)
   ("pc", "unknown"): _ar_ox_config,
+  # HBVCAM UVC IMX678 webcam (see tools/webcam/camerad.py ROAD_CAMERA_SENSOR)
+  ("pc", "imx678"): _imx678_config,
 }
 prods = itertools.product(('tici', 'tizi', 'mici'), (('ar0231', _ar_ox_config), ('ox03c10', _ar_ox_config), ('os04c10', _os_config)))
 DEVICE_CAMERAS.update({(d, c[0]): c[1] for d, c in prods})
