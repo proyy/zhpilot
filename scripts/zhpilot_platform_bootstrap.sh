@@ -154,6 +154,17 @@ zhpilot_platform_bootstrap() {
       }
     fi
 
+    # pandad: the shipped C++ pandad is Linux aarch64 (and SPI-only). Build a
+    # Darwin USB-capable one (panda_comms USB handle + spi_darwin stub).
+    if [ "$(uname -s)" = "Darwin" ] && { [ ! -x selfdrive/pandad/pandad ] || file selfdrive/pandad/pandad 2>/dev/null | grep -q ELF; }; then
+      echo "==> 编译 pandad (Darwin / USB panda) ..."
+      rm -f selfdrive/pandad/pandad
+      "$scons" -f scripts/zhpilot_platform_pandad_sconstruct.py -Q || {
+        echo "!! pandad 编译失败" >&2
+        return 1
+      }
+    fi
+
     # root SConstruct: panda H7 firmware embedding the GWM safety code.
     if [ -f "$ZHPILOT_ROOT/SConstruct" ]; then
       echo "==> 编译 panda 固件（根 SConstruct）..."

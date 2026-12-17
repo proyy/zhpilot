@@ -107,7 +107,7 @@ C3X 上的 AGNOS 12 启动脚本会做 Raylib 5.5.0.2 兼容与 Weston 准备，
 
 1. 无 `uv` 时自动安装；`uv sync --frozen --extra dev --extra testing` 安装 Python 依赖（含 webcam 的 opencv）。
 2. `scons` 编译：`msgq`（ipc_pyx / visionipc_pyx）、`rednose` EKF、`common/params_pyx`、panda 固件（根 `SConstruct`）。
-3. macOS 额外编译：`loggerd` / `encoderd` / `bootlog`（Darwin 版）、acados MPC（longitudinal / lateral）。
+3. macOS 额外编译：`loggerd` / `encoderd` / `bootlog`（Darwin 版）、acados MPC（longitudinal / lateral）、`pandad`（Darwin USB 版）。
 4. 编译驾驶模型：`selfdrive/modeld/models/driving_supercombo.onnx` → 本机 tinygrad 后端的 pickle（macOS=METAL，Pad5=CL）。
 5. Pad5 额外安装：`third_party/raylib_weston` 的 weston raylib wheel。
 
