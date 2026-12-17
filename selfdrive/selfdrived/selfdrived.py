@@ -23,7 +23,7 @@ from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 
 from openpilot.system.version import get_build_metadata
-from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE, HARDWARE
+from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE, HARDWARE, PC
 
 from openpilot.sunnypilot.mads.mads import ModularAssistiveDrivingSystem
 from openpilot.sunnypilot import get_sanitize_int_param
@@ -400,7 +400,12 @@ class SelfdriveD(CruiseHelper):
         elif not self.sm.all_freq_ok(self.camera_packets):
           self.events.add(EventName.cameraFrameRate)
     if not REPLAY and self.rk.lagging:
-      self.events.add(EventName.selfdrivedLagging)
+      # Standalone PC/macOS hosts have no RT scheduling; the 100Hz Python loop
+      # settles around 83Hz (avg_dt ~11.8ms, measured on this Mac) which trips
+      # the strict 1/0.9*interval threshold after calibration completes and
+      # blocks engagement. Only flag a genuinely slow loop (avg_dt > 15ms).
+      if not PC or self.rk.avg_dt.get_average() > 0.015:
+        self.events.add(EventName.selfdrivedLagging)
     if self.sm['radarState'].radarErrors.canError:
       self.events.add(EventName.canError)
     elif self.sm['radarState'].radarErrors.radarUnavailableTemporary:
