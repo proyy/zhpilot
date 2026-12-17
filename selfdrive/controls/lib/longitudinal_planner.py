@@ -5,6 +5,7 @@ import numpy as np
 
 import cereal.messaging as messaging
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
+from openpilot.common.time_helpers import boot_time_ns
 from openpilot.common.constants import CV
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import DT_MDL
@@ -168,7 +169,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
 
     if app_tuning:
       gps_service=self.resolver._gps_location_service
-      now_boot=time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+      now_boot=boot_time_ns()
       v_cruise=map_speed_target(v_cruise, sm['liveMapDataSP'].speedLimit,
         enabled=app_tuning['cruiseUseMapSpeed'], map_valid=bool(sm.valid['liveMapDataSP'] and sm['liveMapDataSP'].speedLimitValid),
         message_age=(now_boot-sm.logMonoTime['liveMapDataSP'])/1e9,
@@ -309,7 +310,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       elif not (self.scc.vision.is_active or self.scc.map.is_active or self.turn_guard.active or model_stop_assist):
         output_a_target *= follow_accel_gain(app_tuning['accelResponse'], v_ego, lead_one.status or lead_two.status)
     if app_tuning:
-      model_age = (time.clock_gettime_ns(time.CLOCK_BOOTTIME)-sm.logMonoTime['modelV2'])/1e9
+      model_age = (boot_time_ns()-sm.logMonoTime['modelV2'])/1e9
       output_a_target = self.model_stop_brake_guard.update(
         output_a_target, enabled=not reset_state and (self.is_e2e(sm) or model_stop_assist),
         fresh=sm.all_checks(['modelV2', 'carState']) and car.canValid and 0 <= model_age <= .3,

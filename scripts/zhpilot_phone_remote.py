@@ -15,6 +15,7 @@ ROOT = Path("/data/zhpilot")
 os.environ.setdefault("OPENPILOT_PREFIX", "zhpilot")
 sys.path.insert(0, str(ROOT))
 
+from openpilot.common.time_helpers import boot_time_ns
 from openpilot.common.params import Params  # noqa: E402
 
 
@@ -140,7 +141,7 @@ def handle(request):
       sm.update(100)
       if all(sm.seen.values()):break
     def fresh(service):
-      return sm.seen[service] and sm.alive[service] and sm.valid[service] and 0<=time.clock_gettime_ns(time.CLOCK_BOOTTIME)-sm.logMonoTime[service]<=500_000_000
+      return sm.seen[service] and sm.alive[service] and sm.valid[service] and 0<=boot_time_ns()-sm.logMonoTime[service]<=500_000_000
     status = {"carStateValid": bool(fresh("carState")), "modelValid": bool(fresh("modelV2"))}
     if status["carStateValid"]:
       cs = sm["carState"]

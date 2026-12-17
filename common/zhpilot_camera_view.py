@@ -1,11 +1,13 @@
 """Camera DISPLAY selection only. Never selects or replaces model inputs."""
 import time
 
+from openpilot.common.time_helpers import boot_time_ns
+
 MAX_STATE_AGE_NS = 300_000_000
 
 
 def camera_view_request(sm, available_streams, road_stream, wide_stream, *, now_ns=None):
-  now = time.clock_gettime_ns(time.CLOCK_BOOTTIME) if now_ns is None else now_ns
+  now = boot_time_ns() if now_ns is None else now_ns
 
   def fresh(service):
     try:

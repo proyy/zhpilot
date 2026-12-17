@@ -3,6 +3,7 @@ import atexit,json,os,signal,shutil,subprocess,sys,time
 from pathlib import Path
 import numpy as np
 import pyray as rl
+from openpilot.common.time_helpers import boot_time_ns
 from openpilot.common.zhpilot_app_params import CONTROL_PARAM_FILE,get_control_params
 from openpilot.selfdrive.ui.object_detection.geometry import LABELS,project,ground_distance,reference_targets
 from openpilot.system.ui.lib.application import gui_app
@@ -46,7 +47,7 @@ class ObjectOverlay:
 
   def _render(self,rect,sm,frame_id):
     if self.video is None or self.car is None:return
-    config=get_control_params();now=time.monotonic();boot=time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+    config=get_control_params();now=time.monotonic();boot=boot_time_ns()
     fresh=lambda s:sm.seen[s] and sm.valid[s] and 0<=boot-sm.logMonoTime[s]<500_000_000
     cs,cc=sm['carState'],sm['carControl'];cal=sm['liveCalibration']
     height=float(cal.height[0]) if len(cal.height) else 1.22

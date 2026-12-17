@@ -5,6 +5,7 @@ from numbers import Number
 
 from cereal import car, log
 import cereal.messaging as messaging
+from openpilot.common.time_helpers import boot_time_ns
 from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.zhpilot_app_params import get_control_params
@@ -196,7 +197,7 @@ class Controls(ControlsExt):
     if self.CP.brand == 'gwm':
       pose = self.calibrated_pose
       lp_msg = self.sm['livePose']
-      now_boot = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+      now_boot = boot_time_ns()
       pose_valid = bool(pose is not None and self.pose_calibrator.calib_valid and
         self.sm.all_checks(['livePose','liveCalibration','modelV2','longitudinalPlan']) and
         0<=now_boot-self.sm.logMonoTime['livePose']<=200_000_000 and lp_msg.inputsOK and lp_msg.sensorsOK and

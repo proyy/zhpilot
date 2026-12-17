@@ -1,6 +1,7 @@
 """Optional parked-only display worker. Never publishes driving messages."""
 import os,time,json,signal,ctypes
 from pathlib import Path
+from openpilot.common.time_helpers import boot_time_ns
 
 
 def main():
@@ -25,11 +26,11 @@ def main():
 
   directory=CONTROL_PARAM_FILE.parent/'object_detection';directory.mkdir(exist_ok=True)
   def save(data):
-    data['observedBootNs']=time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+    data['observedBootNs']=boot_time_ns()
     p=directory/'status.tmp';p.write_text(json.dumps(data),encoding='utf-8');p.replace(directory/'status.json')
   sm=messaging.SubMaster(['carState','carControl'])
   def parked():
-    sm.update(0);now=time.clock_gettime_ns(time.CLOCK_BOOTTIME);cs,cc=sm['carState'],sm['carControl']
+    sm.update(0);now=boot_time_ns();cs,cc=sm['carState'],sm['carControl']
     return (all(sm.seen[s] and sm.valid[s] and 0<=now-sm.logMonoTime[s]<500_000_000 for s in sm.services) and
             cs.canValid and cs.standstill and str(cs.gearShifter)=='park' and abs(cs.vEgo)<=.01 and
             not(cc.enabled or cc.latActive or cc.longActive))
@@ -56,7 +57,7 @@ def main():
       if not client.is_connected() and not client.connect(False):time.sleep(.2);continue
       frame=client.recv(timeout_ms=100)
       if frame is None:continue
-      captured=time.clock_gettime_ns(time.CLOCK_BOOTTIME);frame_id=client.frame_id
+      captured=boot_time_ns();frame_id=client.frame_id
       # Copy only a 320x320 sample before inference; a reused IPC buffer must not
       # be held while the camera producer updates it.
       image=nv12_rgb(frame)
