@@ -184,13 +184,27 @@ class ModelState(ModelStateBase):
                 inputs: dict[str, np.ndarray], prepare_only: bool) -> dict[str, np.ndarray] | None:
     from tinygrad.tensor import Tensor
 
+    devtype = str(self.DEV).split(':', 1)[0]
     for key in bufs.keys():
-      ptr = np.frombuffer(bufs[key].data, dtype=np.uint8).ctypes.data
       yuv_size = self.frame_buf_params[key][3]
-      cache_key = (key, ptr)
-      if cache_key not in self._blob_cache:
-        self._blob_cache[cache_key] = Tensor.from_blob(ptr, (yuv_size,), dtype='uint8', device=self.DEV)
-      self.full_frames[key] = self._blob_cache[cache_key]
+      data = np.frombuffer(bufs[key].data, dtype=np.uint8)
+      if devtype in ('CPU', 'QCOM'):
+        # Zero-copy: these devices can map the VisionIPC shared-memory pointer.
+        ptr = data.ctypes.data
+        cache_key = (key, ptr)
+        if cache_key not in self._blob_cache:
+          self._blob_cache[cache_key] = Tensor.from_blob(ptr, (yuv_size,), dtype='uint8', device=self.DEV)
+        self.full_frames[key] = self._blob_cache[cache_key]
+      else:
+        # METAL/CL/CUDA: a VisionIPC pointer is NOT a backend-native allocation
+        # (not an MTLBuffer). Tensor.from_blob on METAL segfaults in
+        # useResourcesCommon; keep one real device buffer and copy the frame in.
+        t = self._blob_cache.get(key)
+        if t is None:
+          t = Tensor.empty(yuv_size, dtype='uint8', device=self.DEV).contiguous().realize()
+          self._blob_cache[key] = t
+        t._buffer().copyin(memoryview(data))
+        self.full_frames[key] = t
 
     desire_key = self.desire_key
     inputs[desire_key][0] = 0

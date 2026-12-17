@@ -67,7 +67,15 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
       assert(buf_info.width > 0 && buf_info.height > 0);
 
       for (const auto &encoder_info : cam_info.encoder_infos) {
-        auto &e = encoders.emplace_back(new Encoder(encoder_info, buf_info.width, buf_info.height));
+        EncoderInfo info = encoder_info;
+        // PC 4K (macOS IMX678) + BIG_BOX_LOSSLESS (FFVHUFF) produces multi-MB
+        // packets that exceed the 10MB roadEncodeData msgq (assert 3*msg<=size).
+        // Record at 1080p; the model still consumes the full 4K camera stream.
+        if (Hardware::PC() && buf_info.width > 1344 && info.frame_width < 0) {
+          info.frame_width = 1920;
+          info.frame_height = 1080;
+        }
+        auto &e = encoders.emplace_back(new Encoder(info, buf_info.width, buf_info.height));
         e->encoder_open();
       }
 
