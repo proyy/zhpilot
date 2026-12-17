@@ -66,6 +66,13 @@ BLOCK_XOR_BY_DBC = {
 # independent sequences (zpilot tracks them separately), so they are NOT here.
 DG_SYNCED_COUNTERS = {
   0x143: ("COUNTER_BRAKE", "COUNTER_MID"),
+  # 0x16F DG_ADAS_16F carries four equal block counters (verified across
+  # 400 consecutive frames: block1..4 always identical). Mark them synced so
+  # the parser checks equality once instead of treating each as its own
+  # COUNTER (which would corrupt the shared counter state and set canValid
+  # false after 5 frames).
+  0x16F: ("ADAS16F_COUNTER_BLOCK_1", "ADAS16F_COUNTER_BLOCK_2",
+          "ADAS16F_COUNTER_BLOCK_3", "ADAS16F_COUNTER_BLOCK_4"),
 }
 
 SYNCED_COUNTERS_BY_DBC = {

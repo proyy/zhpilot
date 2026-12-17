@@ -186,6 +186,9 @@ class DBC:
       synced = SYNCED_COUNTERS_BY_DBC.get(self.name, {})
       if self.name in GWM_PT_DBCS and addr in synced:
         counters = tuple(sigs[name] for name in synced[addr])
+        for c in counters:
+          c.type = SignalType.DEFAULT
+          c.counter_modulus = 0
         counters[0].type = SignalType.COUNTER
         counters[0].counter_modulus = 15
         self.msgs[addr].synced_counters = counters

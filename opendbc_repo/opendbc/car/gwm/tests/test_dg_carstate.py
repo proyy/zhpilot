@@ -100,6 +100,20 @@ class TestDgCarState(unittest.TestCase):
     self.assertTrue(cs.leftBlindspot)
     self.assertTrue(cs.rightBlindspot)
 
+  def test_dg_16f_block_counters_are_synced(self):
+    # 0x16F carries four equal block counters. They must be validated as one
+    # synced counter; treating all four as independent COUNTERs used to set
+    # canValid=false after 5 frames on a real DG route.
+    from opendbc.can.parser import CANParser
+    p = CANPacker('gwm_haval_dg')
+    cp = CANParser('gwm_haval_dg', [('DG_ADAS_16F', 50)], 0)
+    for i in range(20):
+      vals = {f'ADAS16F_COUNTER_BLOCK_{j}': i % 15 for j in (1, 2, 3, 4)}
+      addr, dat, _ = _frame(p, 0x16F, vals)
+      cp.update([(i * 20_000_000, [(addr, dat, 0)])])
+    self.assertEqual(cp.message_states[0x16F].counter_fail, 0)
+    self.assertTrue(cp.can_valid)
+
   def test_dg_bsm_missing_is_not_clear(self):
     cp = CarInterface.get_params(CAR.GWM_HAVAL_DG, {0: {0x16F: 64}}, [], True, False, False)
     cps = CarInterface.get_params_sp(cp, CAR.GWM_HAVAL_DG, {0: {0x16F: 64}}, [], True, False, False)
