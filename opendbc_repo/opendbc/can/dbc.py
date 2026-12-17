@@ -1,8 +1,13 @@
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 import re
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, partial
 
 from opendbc import DBC_PATH, get_generated_dbcs
 
@@ -16,7 +21,7 @@ from opendbc.car.volkswagen.mlbcan import volkswagen_mlb_checksum
 from opendbc.car.volkswagen.mqbcan import volkswagen_mqb_meb_checksum, xor_checksum
 from opendbc.car.tesla.teslacan import tesla_checksum
 from opendbc.car.body.bodycan import body_checksum
-from opendbc.car.gwm.checksums import BLOCK_XOR, GWM_PT_DBCS, SYNCED_COUNTERS, gwm_checksum
+from opendbc.car.gwm.checksums import BLOCK_XOR, BLOCK_XOR_BY_DBC, GWM_PT_DBCS, SYNCED_COUNTERS_BY_DBC, gwm_checksum
 from opendbc.car.psa.psacan import psa_checksum
 
 
@@ -154,10 +159,12 @@ class DBC:
 
         sig = Signal(sig_name, start_bit, msb, lsb, size, is_signed, factor, offset_val, is_little_endian)
         set_signal_type(sig, checksum_state, self.name, line_num)
-        if self.name in GWM_PT_DBCS and "CRC" in sig.name and sig.size == 8 and start_bit // 8 in BLOCK_XOR.get(address, {}):
+        block_xor = BLOCK_XOR_BY_DBC.get(self.name, BLOCK_XOR)
+        is_dg = self.name == "gwm_haval_dg"
+        if self.name in GWM_PT_DBCS and "CRC" in sig.name and sig.size == 8 and start_bit // 8 in block_xor.get(address, {}):
           sig.type = SignalType.GWM_BLOCK_CHECKSUM
-          sig.calc_checksum = gwm_checksum
-        if self.name in GWM_PT_DBCS and sig.name == "COUNTER" and float(m.group("maximum")) == 14:
+          sig.calc_checksum = partial(gwm_checksum, block_xor=block_xor)
+        if self.name in GWM_PT_DBCS and (sig.name == "COUNTER" or (is_dg and "COUNTER" in sig.name)) and float(m.group("maximum")) == 14:
           # Observed GWM primary counters roll from 14 to 0. A wire value of 15 is reserved.
           sig.type = SignalType.COUNTER
           sig.counter_modulus = 15
@@ -176,8 +183,9 @@ class DBC:
     for addr, sigs in signals_temp.items():
       self.msgs[addr].sigs = sigs
       self.msgs[addr].checksums = tuple(sig for sig in sigs.values() if sig.calc_checksum is not None)
-      if self.name in GWM_PT_DBCS and addr in SYNCED_COUNTERS:
-        counters = tuple(sigs[name] for name in SYNCED_COUNTERS[addr])
+      synced = SYNCED_COUNTERS_BY_DBC.get(self.name, {})
+      if self.name in GWM_PT_DBCS and addr in synced:
+        counters = tuple(sigs[name] for name in synced[addr])
         counters[0].type = SignalType.COUNTER
         counters[0].counter_modulus = 15
         self.msgs[addr].synced_counters = counters

@@ -1,3 +1,8 @@
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 import unittest
 
 from opendbc.can import CANDefine, CANPacker, CANParser
@@ -21,6 +26,11 @@ def fresh_inputs(ci, timestamp=1):
   cs.eps_stock_data=ci.CC.packer.make_can_msg(0x147,0,{})[1]
   cs.eps_stock_timestamp=cs.can_input_timestamp=timestamp
   cs.out.canValid=True
+  # candidate11 的 GWM stopped-steering guard 要求 vEgo > 0.3 m/s 才发横向命令；
+  # 控制器测试夹具按行驶中车辆提供速度（真实 controlsd 也只在行驶中 latActive）。
+  cs.out.vEgo = 10.0
+  cs.out.vEgoRaw = 10.0
+  cs.out.standstill = False
 
 
 class TestRaptorRadarTarget(unittest.TestCase):
@@ -336,6 +346,8 @@ class TestGwmProfiles(unittest.TestCase):
 
   def test_factory_longitudinal_switch(self):
     for model in CAR:
+      if model in (CAR.GWM_HAVAL_DG, CAR.GWM_HAVAL_H6_PHEV_2024, CAR.GWM_HAVAL_H6_PHEV19_MK4):
+        continue  # 新车型走各自 controller 路径，由各自测试覆盖
       cp = CarInterface.get_params(model, {}, [], False, False, False)
       self.assertFalse(cp.openpilotLongitudinalControl)
       self.assertEqual(cp.safetyConfigs[0].safetyParam & 7, 0)
@@ -351,6 +363,17 @@ class TestGwmProfiles(unittest.TestCase):
   def test_alpha_long_sets_safety_flags(self):
     for model in CAR:
       cp = CarInterface.get_params(model, {}, [], True, False, False)
+      if model == CAR.GWM_HAVAL_H6_PHEV_2024:
+        # H6 PHEV 2024 is now the Sato MK3 torque port: LONG_CONTROL only, profile 197.
+        self.assertTrue(cp.openpilotLongitudinalControl)
+        self.assertTrue(cp.alphaLongitudinalAvailable)
+        self.assertEqual(cp.safetyConfigs[0].safetyParam & 7, 1)
+        self.assertEqual(cp.safetyConfigs[0].safetyParam >> 4, 197)
+        continue
+      if model == CAR.GWM_HAVAL_H6_PHEV19_MK4:
+        # MK4 angle port: LONG_CONTROL only; profile 199 marks the MK4 safety branch.
+        self.assertEqual(cp.safetyConfigs[0].safetyParam & 7, 1)
+        continue
       self.assertTrue(cp.openpilotLongitudinalControl)
       self.assertEqual(cp.safetyConfigs[0].safetyParam & 7, 7)
 
@@ -373,6 +396,31 @@ class TestGwmProfiles(unittest.TestCase):
         return [[*chassis, CanData(0x143, bytes(data), 2)]]
 
       self.assertEqual(can_fingerprint(receive)[0], CAR.GWM_HAVAL_RAPTOR_23_24 if valid else None)
+
+  def test_dg_fingerprint_from_dbc(self):
+    from itertools import cycle
+    from opendbc.car.can_definitions import CanData
+    from opendbc.car.car_helpers import can_fingerprint
+    from opendbc.car.gwm.fingerprints import FINGERPRINTS
+    fmap = FINGERPRINTS[CAR.GWM_HAVAL_DG][0]
+    self.assertEqual(len(fmap), 63)
+    seq = cycle([[CanData(a, bytes(n), 0 if a < 0x100 else 2) for a, n in fmap.items()]])
+    def receive(wait_for_one=False, samples=seq):
+      return [next(samples)]
+    self.assertEqual(can_fingerprint(receive)[0], CAR.GWM_HAVAL_DG)
+
+  def test_h6_fingerprint_resolves_as_raptor_subset(self):
+    from itertools import cycle
+    from opendbc.car.can_definitions import CanData
+    from opendbc.car.car_helpers import can_fingerprint
+    from opendbc.car.gwm.fingerprints import FINGERPRINTS
+    fmap = FINGERPRINTS[CAR.GWM_HAVAL_H6_PHEV_2024][0]
+    self.assertEqual(len(fmap), 29)  # +0x222/0x29F from the matured Sato MK3 DBC
+    seq = cycle([[CanData(a, bytes(n), 0 if a < 0x100 else 2) for a, n in fmap.items()]])
+    def receive(wait_for_one=False, samples=seq):
+      return [next(samples)]
+    # H6 has no Raptor-unique address; the timeout path resolves the subset.
+    self.assertEqual(can_fingerprint(receive)[0], CAR.GWM_HAVAL_H6_PHEV_2024)
 
   def test_raptor_reference_only_layouts(self):
     dbc = "gwm_haval_raptor_pt"

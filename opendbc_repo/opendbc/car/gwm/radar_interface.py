@@ -1,3 +1,8 @@
+# zhpilot — GWM openpilot adaptation (open-source community project)
+# GitHub: https://github.com/proyy/zhpilot
+# License: see LICENSE.md / LICENSE (openpilot / sunnypilot upstream licenses)
+# Risk: bench / learning use only — NOT for road use. Use at your own risk.
+
 """Raptor OEM camera target reader using the merged vehicle DBC.
 
 300ms is this receiver's engineering freshness limit, NOT an OEM timeout.
@@ -10,6 +15,7 @@ from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.gwm.values import CAR, DBC
 from opendbc.car.interfaces import RadarInterfaceBase
+from opendbc.car.common.conversions import Conversions as CV
 
 
 FRESHNESS_NS = 300_000_000
@@ -30,6 +36,35 @@ ECHO_TOLERANCE_COUNTS = 2
 RADAR_UNAVAILABLE_GRACE_NS = 500_000_000
 
 
+# Haval DG selected front target (0x2B8 DG_ADAS_2B8). Values from the zpilot
+# DG radar decoder; the DBC carries distance (0.05 m), azimuth (signed deg) and
+# a status-dependent 10-bit longitudinal speed.
+DG_TARGET_SPEED_FACTOR_MPS = 0.0625
+DG_MIN_TARGET_DISTANCE = 0.5
+DG_MAX_TARGET_DISTANCE = 204.75
+DG_MAX_TARGET_LATERAL_POSITION = 6.0
+DG_MAX_TARGET_SPEED = 64.0
+DG_MIN_RELATIVE_SPEED = -70.0
+DG_MAX_RELATIVE_SPEED = 40.0
+DG_MAX_DISTANCE_JUMP = 6.0
+DG_MAX_LATERAL_JUMP = 2.5
+DG_MAX_REL_SPEED_JUMP = 4.0
+DG_MAX_RANGE_RATE_ERROR = 8.0
+DG_MIN_SAMPLE_PERIOD = 0.05
+DG_MAX_SAMPLE_PERIOD = 0.25
+DG_VALID_TARGET_STATUSES = (1, 2, 3)
+DG_MIN_CONFIRMATION_FRAMES = 2
+DG_TARGET_ADDR = 0x2B8
+
+
+def dg_target_longitudinal_speed_mps(status: int, raw_speed: int) -> float:
+  """Decode 0x2B8's status-dependent ten-bit target-speed representation."""
+  counts = raw_speed
+  if status != 1 and raw_speed & 0x200:
+    counts -= 0x400
+  return counts * DG_TARGET_SPEED_FACTOR_MPS
+
+
 def boot_time_ns():
   if hasattr(time, "CLOCK_BOOTTIME"):
     return time.clock_gettime_ns(time.CLOCK_BOOTTIME)
@@ -48,15 +83,16 @@ def target_pair_consistent(raw: int, echo: int, state: int, target_counter: int,
 
 
 def oem_longitudinal_ready(CP, radar_interface):
-  """Only the measured Raptor port is gated; other cars retain their old path."""
-  return not (CP.carFingerprint == CAR.GWM_HAVAL_RAPTOR_23_24 and
+  """Raptor/DG longitudinal is gated on their OEM target stream being healthy."""
+  return not (CP.carFingerprint in (CAR.GWM_HAVAL_RAPTOR_23_24, CAR.GWM_HAVAL_DG) and
               CP.openpilotLongitudinalControl and not radar_interface.oem_healthy)
 
 
 class RadarInterface(RadarInterfaceBase):
   def __init__(self, CP, CP_SP, clock=boot_time_ns):
     super().__init__(CP, CP_SP)
-    self.enabled = CP.carFingerprint == CAR.GWM_HAVAL_RAPTOR_23_24
+    self.dg = CP.carFingerprint == CAR.GWM_HAVAL_DG
+    self.enabled = self.dg or CP.carFingerprint == CAR.GWM_HAVAL_RAPTOR_23_24
     self.clock = clock
     self.oem_healthy = False
     self.oem_status = {"status": "waiting", "receiver_freshness_ms": 300}
@@ -72,8 +108,16 @@ class RadarInterface(RadarInterfaceBase):
     self.fault_reason = "waiting_for_pair"
     self.last_rejected_pair = None
     self.unhealthy_since_ns = 0
-    if self.enabled:
+    if self.enabled and not self.dg:
       self.rcp = CANParser(DBC[CP.carFingerprint][Bus.pt], [("CAM_2B8", 10), ("ACC", 10)], 2)
+    if self.dg:
+      dbc = DBC[CP.carFingerprint][Bus.pt]
+      self.dg_rcp = CANParser(dbc, [("DG_ADAS_2B8", 10)], 2)
+      self.dg_vcp = CANParser(dbc, [("DG_WHEEL_SPEED_FRONT", 50), ("DG_WHEEL_SPEED_REAR", 50)], 0)
+      self.dg_valid_target_frames = 0
+      self.dg_previous_target = None
+      self.dg_track_id = 0
+      self.dg_last_status = "waiting"
 
   def _set_health(self, healthy: bool, now: int) -> None:
     if healthy:
@@ -149,6 +193,8 @@ class RadarInterface(RadarInterfaceBase):
       self.fault_reason = "unpaired_or_stale"
 
   def update(self, can_packets):
+    if self.dg:
+      return self._update_dg(can_packets)
     if not self.enabled:
       return super().update(can_packets)
     self.frame += 1
@@ -189,4 +235,92 @@ class RadarInterface(RadarInterfaceBase):
       pt.yvRel = float("nan")
       pt.measured = True
       ret.points = [pt]
+    return ret
+
+  def _update_dg(self, can_packets):
+    """Haval DG 0x2B8 selected-target reader (simplified zpilot DG port)."""
+    self.frame += 1
+    updated = self.dg_rcp.update(can_packets)
+    self.dg_vcp.update(can_packets)
+    if DG_TARGET_ADDR not in updated:
+      return None
+    ret = structs.RadarData()
+    stream_ok = bool(self.dg_rcp.can_valid and self.dg_vcp.can_valid)
+    if not stream_ok:
+      ret.errors.canError = True
+    self.oem_healthy = False
+    if not stream_ok:
+      self.pts.pop(DG_TARGET_ADDR, None)
+      self.dg_previous_target = None
+      self.dg_valid_target_frames = 0
+      self.dg_last_status = "stream_invalid"
+      return ret
+
+    target = self.dg_rcp.vl["DG_ADAS_2B8"]
+    status = int(target["PRIMARY_TARGET_STATUS_RAW"])
+    distance = float(target["PRIMARY_TARGET_DISTANCE"])
+    azimuth = math.radians(float(target["PRIMARY_TARGET_AZIMUTH"]))
+    lateral_position = distance * math.tan(azimuth)
+    target_speed = dg_target_longitudinal_speed_mps(
+      status, int(target["PRIMARY_TARGET_LONGITUDINAL_SPEED_RAW"]))
+    wf = self.dg_vcp.vl["DG_WHEEL_SPEED_FRONT"]
+    wr = self.dg_vcp.vl["DG_WHEEL_SPEED_REAR"]
+    wheel_kph = (wf["FRONT_LEFT_WHEEL_SPEED"] + wf["FRONT_RIGHT_WHEEL_SPEED"] +
+                 wr["REAR_LEFT_WHEEL_SPEED"] + wr["REAR_RIGHT_WHEEL_SPEED"]) / 4.0
+    relative_speed = target_speed - wheel_kph * CV.KPH_TO_MS
+    timestamp = int(self.dg_rcp.ts_nanos["DG_ADAS_2B8"]["PRIMARY_TARGET_DISTANCE"])
+
+    plausible = (
+      status in DG_VALID_TARGET_STATUSES
+      and DG_MIN_TARGET_DISTANCE <= distance <= DG_MAX_TARGET_DISTANCE
+      and abs(lateral_position) <= DG_MAX_TARGET_LATERAL_POSITION
+      and abs(target_speed) <= DG_MAX_TARGET_SPEED
+      and DG_MIN_RELATIVE_SPEED <= relative_speed <= DG_MAX_RELATIVE_SPEED
+      and timestamp > 0
+    )
+    # status 0 is the OEM "no selected target" report: a healthy clear stream.
+    clear = status == 0
+    self.oem_healthy = bool(plausible or clear)
+    if clear or not plausible:
+      self.pts.pop(DG_TARGET_ADDR, None)
+      self.dg_previous_target = None
+      self.dg_valid_target_frames = 0
+      self.dg_last_status = "clear" if clear else f"implausible_status_{status}"
+      return ret
+
+    continuous = False
+    if self.dg_previous_target is not None:
+      p_ts, p_status, p_dist, p_lat, p_vrel = self.dg_previous_target
+      dt = (timestamp - p_ts) * 1e-9
+      distance_rate = (distance - p_dist) / dt if dt > 0.0 else float("inf")
+      continuous = (
+        p_status in DG_VALID_TARGET_STATUSES
+        and DG_MIN_SAMPLE_PERIOD <= dt <= DG_MAX_SAMPLE_PERIOD
+        and abs(distance - p_dist) <= DG_MAX_DISTANCE_JUMP
+        and abs(lateral_position - p_lat) <= DG_MAX_LATERAL_JUMP
+        and abs(relative_speed - p_vrel) <= DG_MAX_REL_SPEED_JUMP
+        and abs(distance_rate - relative_speed) <= DG_MAX_RANGE_RATE_ERROR
+      )
+    self.dg_valid_target_frames = (self.dg_valid_target_frames + 1) if continuous else 1
+    self.dg_previous_target = (timestamp, status, distance, lateral_position, relative_speed)
+    self.dg_last_status = "target"
+
+    if self.dg_valid_target_frames < DG_MIN_CONFIRMATION_FRAMES:
+      self.pts.pop(DG_TARGET_ADDR, None)
+      return ret
+
+    if DG_TARGET_ADDR not in self.pts:
+      point = structs.RadarData.RadarPoint()
+      point.trackId = self.dg_track_id
+      self.dg_track_id += 1
+      self.pts[DG_TARGET_ADDR] = point
+    point = self.pts[DG_TARGET_ADDR]
+    point.dRel = distance
+    # DG azimuth is right-positive; RadarData is left-positive.
+    point.yRel = -lateral_position
+    point.vRel = relative_speed
+    point.aRel = float("nan")
+    point.yvRel = float("nan")
+    point.measured = True
+    ret.points = list(self.pts.values())
     return ret
