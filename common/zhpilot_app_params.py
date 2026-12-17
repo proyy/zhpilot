@@ -12,6 +12,7 @@ from pathlib import Path
 CONTROL_PARAM_FILE = Path("/data/params/zhpilot_app/control.json")
 CONTROL_DEFAULTS = {
   'distanceConventionVersion': 3,
+  '_stopGoComfortProfileVersion': 1,
   'laneCenterReentrySeconds': 1.0,
   'rampEntrySpeedKph': 60.0,
   'rampCruiseSpeedKph': 60.0,
@@ -23,25 +24,28 @@ CONTROL_DEFAULTS = {
   'uphillCompensationSlew': .2,
   'cruiseClearRoadAssist': True,
   'cruiseUseMapSpeed': True,
-  'blinkerIntentMode': 3,
-  '_blinkerIntentPatternMigrationVersion': 1,
+  'blinkerIntentMode': 0,
+  '_blinkerIntentPatternMigrationVersion': 2,
   'greenLightResponseSeconds': 1.0,
   'objectDetectionEnabled': False,
   'objectLeadReferenceBoxes': True,
 
   "accelResponse": 1.0,
+  "opOnlyActivation": True,
+  "radarVisionFallback": True,
   "brakeResponse": 1.0,
   "turnEntryLatAccel": 1.3,
   "turnEntryDecel": 1.0,
   "turnMaxLatAccel": 2.0,
   "lateralMaxAccel": 3.0,
   "lateralMaxJerk": 5.0,
-  "followStopDistanceMeters": 5.0,
+  "followStopDistanceMeters": 3.0,
+  "leadDistanceOffsetMeters": 0.0,
   "laneCenterAssist": True,
   "laneCenterOffsetMeters": 0.0,
   "modelStopAssist": False,
   "gasResponse": 1.0,
-  "launchAccelSlew": 2.0,
+  "launchAccelSlew": 1.0,
   "followDistanceEnabled": True,
   "followStandardMeters": 40.0,
   "followRelaxedMeters": 30.0,
@@ -61,11 +65,13 @@ CONTROL_LIMITS = {
   'uphillCompensationSlew': (.1, .5),
   'cruiseClearRoadAssist': (0, 1),
   'cruiseUseMapSpeed': (0, 1),
-  'blinkerIntentMode': (0, 3),
+  'blinkerIntentMode': (0, 2),
   'objectDetectionEnabled': (0, 1),
   'objectLeadReferenceBoxes': (0, 1),
 
   "accelResponse": (1.0, 10.0),
+  "opOnlyActivation": (0, 1),
+  "radarVisionFallback": (0, 1),
   "greenLightResponseSeconds": (1.0, 3.0),
   "brakeResponse": (1.0, 1.5),
   "turnEntryLatAccel": (0.5, 2.0),
@@ -73,7 +79,8 @@ CONTROL_LIMITS = {
   "turnMaxLatAccel": (0.5, 2.0),
   "lateralMaxAccel": (1.5, 3.0),
   "lateralMaxJerk": (1.0, 5.0),
-  "followStopDistanceMeters": (1.0, 20.0),
+  "followStopDistanceMeters": (3.0, 10.0),
+  "leadDistanceOffsetMeters": (0.0, 0.0),
   "laneCenterAssist": (0, 1),
   "laneCenterOffsetMeters": (-.2, .2),
   "modelStopAssist": (0, 1),
@@ -120,12 +127,23 @@ def normalize_control_values(raw):
     raw = {}
   raw = dict(raw)
   try:
+    stopgo_profile_version = int(raw.get('_stopGoComfortProfileVersion', 0))
+  except (ValueError, TypeError, OverflowError):
+    stopgo_profile_version = 0
+  try:
     migration_version = int(raw.get('_blinkerIntentPatternMigrationVersion', 0))
   except (ValueError, TypeError, OverflowError):
     migration_version = 0
   if migration_version < 1:
-    raw['blinkerIntentMode'] = 3
-    raw['_blinkerIntentPatternMigrationVersion'] = 1
+    migration_version = 1
+  # Version 2 removes pulse-count classification. Legacy mode 3 becomes the
+  # existing automatic low-speed intent mode; existing choices 0-2 are kept.
+  try:
+    if int(raw.get('blinkerIntentMode', 0)) == 3:
+      raw['blinkerIntentMode'] = 0
+  except (ValueError, TypeError, OverflowError):
+    raw['blinkerIntentMode'] = 0
+  raw['_blinkerIntentPatternMigrationVersion'] = 2
   # Candidate9 uses the displayed sensor distance directly. Preserve the old
   # model reference on first read, so removing the bumper offset does not
   # silently reduce the previous physical stopping target by two metres.
@@ -143,7 +161,12 @@ def normalize_control_values(raw):
       legacy_raw = number('followStopDistanceMeters', 5.)
       if raw.get('followStopCalibrationEnabled', True) is not False and 'followStopRequestedMeters' in raw:
         legacy_raw = min(10., max(1., number('followStopRequestedMeters', 7.))) - min(5., max(-5., number('followDistanceOffsetMeters', 2.)))
-    raw['followStopDistanceMeters'] = min(12., max(3., legacy_raw))
+    raw['followStopDistanceMeters'] = min(10., max(3., legacy_raw))
+  # Apply this profile migration after legacy distance-convention conversion.
+  # The APP may still change the preference after it stores profile version 1.
+  if stopgo_profile_version < 1:
+    raw['followStopDistanceMeters'] = 3.0
+    raw['_stopGoComfortProfileVersion'] = 1
   values = dict(CONTROL_DEFAULTS)
   for key, (lower, upper) in CONTROL_LIMITS.items():
     value = raw.get(key, values[key])
@@ -161,7 +184,7 @@ def normalize_control_values(raw):
       if isinstance(CONTROL_DEFAULTS[key], int) and not number.is_integer():
         continue
       values[key] = min(max(number, lower), upper)
-  values['_blinkerIntentPatternMigrationVersion'] = 1
+  values['_blinkerIntentPatternMigrationVersion'] = 2
   return values
 
 

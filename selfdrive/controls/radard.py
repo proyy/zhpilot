@@ -11,6 +11,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL, Priority, config_realtime_process
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.simple_kalman import KF1D
+from openpilot.common.zhpilot_app_params import get_control_params
 
 from opendbc.car import structs
 from opendbc.car.hyundai.values import HyundaiFlags
@@ -28,6 +29,21 @@ V_EGO_STATIONARY = 4.   # no stationary object flag below this speed
 
 RADAR_TO_CENTER = 2.7   # (deprecated) RADAR is ~ 2.7m ahead from center of car
 RADAR_TO_CAMERA = 1.52  # RADAR is ~ 1.5m ahead from center of mesh frame
+
+
+def apply_lead_distance_offset(lead: dict[str, Any], offset: float) -> dict[str, Any]:
+  """Apply bounded calibration once, before control consumers."""
+  adjusted = dict(lead)
+  if not adjusted.get("status"):
+    return adjusted
+  try:
+    distance = float(adjusted["dRel"])
+    offset = min(0.0, max(-5.0, float(offset)))
+    if math.isfinite(distance) and math.isfinite(offset):
+      adjusted["dRel"] = max(0.0, distance + offset)
+  except (KeyError, TypeError, ValueError, OverflowError):
+    pass
+  return adjusted
 
 
 class KalmanParams:
@@ -119,8 +135,9 @@ def laplacian_pdf(x: float, mu: float, b: float):
   return math.exp(-abs(x-mu)/b)
 
 
-def match_vision_to_track(v_ego: float, lead: capnp._DynamicStructReader, tracks: dict[int, Track]):
-  offset_vision_dist = lead.x[0] - RADAR_TO_CAMERA
+def match_vision_to_track(v_ego: float, lead: capnp._DynamicStructReader, tracks: dict[int, Track],
+                          radar_to_camera: float = RADAR_TO_CAMERA):
+  offset_vision_dist = lead.x[0] - radar_to_camera
 
   def prob(c):
     prob_d = laplacian_pdf(c.dRel, offset_vision_dist, lead.xStd[0])
@@ -142,10 +159,11 @@ def match_vision_to_track(v_ego: float, lead: capnp._DynamicStructReader, tracks
     return None
 
 
-def get_RadarState_from_vision(lead_msg: capnp._DynamicStructReader, v_ego: float, model_v_ego: float, lead_prob: float):
+def get_RadarState_from_vision(lead_msg: capnp._DynamicStructReader, v_ego: float, model_v_ego: float, lead_prob: float,
+                               radar_to_camera: float = RADAR_TO_CAMERA):
   lead_v_rel_pred = lead_msg.v[0] - model_v_ego
   return {
-    "dRel": float(lead_msg.x[0] - RADAR_TO_CAMERA),
+    "dRel": float(lead_msg.x[0] - radar_to_camera),
     "yRel": float(-lead_msg.y[0]),
     "vRel": float(lead_v_rel_pred),
     "vLead": float(v_ego + lead_v_rel_pred),
@@ -162,10 +180,10 @@ def get_RadarState_from_vision(lead_msg: capnp._DynamicStructReader, v_ego: floa
 
 def get_lead(v_ego: float, ready: bool, tracks: dict[int, Track], lead_msg: capnp._DynamicStructReader,
              model_v_ego: float, lead_prob: float, CP: structs.CarParams, CP_SP: structs.CarParamsSP,
-             low_speed_override: bool = True) -> dict[str, Any]:
+             low_speed_override: bool = True, radar_to_camera: float = RADAR_TO_CAMERA) -> dict[str, Any]:
   # Determine leads, this is where the essential logic happens
   if len(tracks) > 0 and ready and lead_prob > .5:
-    track = match_vision_to_track(v_ego, lead_msg, tracks)
+    track = match_vision_to_track(v_ego, lead_msg, tracks, radar_to_camera=radar_to_camera)
   else:
     track = None
 
@@ -174,7 +192,8 @@ def get_lead(v_ego: float, ready: bool, tracks: dict[int, Track], lead_msg: capn
     lead_dict = track.get_RadarState(lead_prob)
     lead_dict = get_custom_yrel(CP, CP_SP, lead_dict, lead_msg)
   elif (track is None) and ready and (lead_prob > .5):
-    lead_dict = get_RadarState_from_vision(lead_msg, v_ego, model_v_ego, lead_prob)
+    lead_dict = get_RadarState_from_vision(lead_msg, v_ego, model_v_ego, lead_prob,
+                                           radar_to_camera=radar_to_camera)
 
   if low_speed_override:
     low_speed_tracks = [c for c in tracks.values() if c.potential_low_speed_lead(v_ego)]
@@ -216,10 +235,22 @@ class RadarD:
     self.radar_state_valid = False
 
     self.ready = False
+    self.lead_distance_offset = 0.0
+    self._offset_refresh = 0.0
 
   def update(self, sm: messaging.SubMaster, rr: car.RadarData):
     self.ready = sm.seen['modelV2']
     self.current_time = 1e-9*max(sm.logMonoTime.values())
+
+    self._offset_refresh -= DT_MDL
+    if self._offset_refresh <= 0.0:
+      self._offset_refresh = 1.0
+      if self.CP.brand == "gwm":
+        # V3.3.9 uses the unmodified OEM target range, including when a device
+        # still contains the old -2m setting in its persisted control.json.
+        self.lead_distance_offset = 0.0
+      else:
+        self.lead_distance_offset = 0.0
 
     if sm.recv_frame['carState'] != self.last_v_ego_frame:
       self.v_ego = sm['carState'].vEgo
@@ -257,6 +288,26 @@ class RadarD:
     else:
       model_v_ego = self.v_ego
     leads_v3 = sm['modelV2'].leadsV3
+    if self.CP.brand == 'gwm' and not self.CP.radarUnavailable:
+      no_errors = not any(rr.errors.to_dict().values())
+      self.radar_state_valid = self.radar_state_valid and no_errors
+      self.radar_state.leadOne = {'status': False}
+      self.radar_state.leadTwo = {'status': False}
+      if no_errors and self.tracks:
+        primary = min(self.tracks.values(), key=lambda tr: tr.dRel)
+        model_probability = float(leads_v3[0].prob) if len(leads_v3) else 0.0
+        self.radar_state.leadOne = apply_lead_distance_offset(primary.get_RadarState(model_probability), self.lead_distance_offset)
+        return
+      if not no_errors:
+        return
+      # Healthy OEM stream with no selected target: a clear road, or a lead
+      # beyond the OEM camera's ~119 m range.  Fall through to the standard
+      # camera/model lead selection so openpilot can keep a far lead instead of
+      # reporting "no radar target".  OEM target remains primary when present.
+      # The phone app can disable this fallback if vision distances are not
+      # trusted on a particular car; the radar validation fixes remain active.
+      if not get_control_params().get('radarVisionFallback', True):
+        return
     if len(leads_v3) > 1:
       for i in range(2):
         # Asymmetric filter on lead prob to keep lead when uncertain
@@ -266,10 +317,15 @@ class RadarD:
         else:
           self.lead_prob_filters[i].update(lead_prob)
 
-      self.radar_state.leadOne = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
-                                          self.CP, self.CP_SP, low_speed_override=True)
-      self.radar_state.leadTwo = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
-                                          self.CP, self.CP_SP, low_speed_override=False)
+      # GWM's OEM target and model leads are both referenced to the camera,
+      # unlike the comma radar's 1.52 m forward mounting offset.
+      radar_to_camera = 0.0 if (self.CP.brand == 'gwm' and not self.CP.radarUnavailable) else RADAR_TO_CAMERA
+      lead_one = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[0], model_v_ego, self.lead_prob_filters[0].x,
+                          self.CP, self.CP_SP, low_speed_override=True, radar_to_camera=radar_to_camera)
+      lead_two = get_lead(self.v_ego, self.ready, self.tracks, leads_v3[1], model_v_ego, self.lead_prob_filters[1].x,
+                          self.CP, self.CP_SP, low_speed_override=False, radar_to_camera=radar_to_camera)
+      self.radar_state.leadOne = apply_lead_distance_offset(lead_one, self.lead_distance_offset)
+      self.radar_state.leadTwo = apply_lead_distance_offset(lead_two, self.lead_distance_offset)
 
   def publish(self, pm: messaging.PubMaster):
     assert self.radar_state is not None

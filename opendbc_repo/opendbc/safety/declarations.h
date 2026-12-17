@@ -214,6 +214,7 @@ typedef safety_config (*safety_hook_init)(uint16_t param);
 typedef void (*rx_hook)(const CANPacket_t *msg);
 typedef bool (*tx_hook)(const CANPacket_t *msg);  // returns true if the message is allowed
 typedef bool (*fwd_hook)(int bus_num, int addr);      // returns true if the message should be blocked from forwarding
+typedef void (*fwd_modify_hook)(CANPacket_t *msg);    // mutable copy of a message that is about to be forwarded
 
 typedef struct {
   safety_hook_init init;
@@ -225,6 +226,7 @@ typedef struct {
   get_counter_t get_counter;
   get_quality_flag_valid_t get_quality_flag_valid;
   rx_hook observe_fwd;
+  fwd_modify_hook fwd_modify;
 } safety_hooks;
 
 bool safety_rx_hook(const CANPacket_t *msg);
@@ -325,6 +327,7 @@ extern safety_config current_safety_config;
 
 int safety_fwd_hook(int bus_num, int addr);
 int safety_fwd_packet(const CANPacket_t *msg);
+void safety_fwd_modify(CANPacket_t *msg);
 int set_safety_hooks(uint16_t mode, uint16_t param);
 
 extern const safety_hooks body_hooks;

@@ -60,6 +60,7 @@ static const TorqueSteeringLimits GWM_STEER_LIMITS = {
 
 static bool gwm_longitudinal = false;
 static bool gwm_long_keep = false;
+static bool gwm_stalk_blind = false;
 static bool gwm_ap_enable_prev = false;
 static bool gwm_ap_enable_armed = false;
 static bool gwm_acc_tx_active = false;
@@ -123,6 +124,21 @@ static bool gwm_command_integrity(const CANPacket_t *msg) {
     valid = valid && (msg->data[start] == gwm_block_checksum(msg, start, xors[i]));
   }
   return valid;
+}
+
+// The physical AP enable stalk is also the stock ACC button. When OP-only
+// activation is requested, the camera-side copy must not see that momentary
+// press, otherwise the factory camera starts its own ACC on the same press.
+// Only the forwarded copy is modified: the original frame still reaches the
+// safety RX hook and the host, which use AP_ENABLE_COMMAND to engage OP.
+static void gwm_modify_fwd(CANPacket_t *msg) {
+  if (gwm_stalk_blind && (msg->bus == GWM_MAIN_BUS) && (msg->addr == GWM_ADDR_STALK) && (GET_LEN(msg) == 8U)) {
+    // AP_ENABLE_COMMAND is bit 47 (byte 5 bit 7). Clear only that bit so the
+    // steering angle/rate and every other stalk command stay intact.
+    msg->data[5] &= (uint8_t)~0x80U;
+    // The camera validates the 0x0A1 CRC over bytes 1..7 (xorout 0x2D).
+    msg->data[0] = gwm_block_checksum(msg, 0U, 0x2DU);
+  }
 }
 
 static uint32_t gwm_get_checksum(const CANPacket_t *msg) {
@@ -338,6 +354,7 @@ static safety_config gwm_init(uint16_t param) {
   bool tank = (profile == 0U) || (profile == ((12U << 8U) | 181U));
   gwm_longitudinal = ((param & GWM_LONG_CONTROL) != 0U) && (tank || gwm_raptor);
   gwm_long_keep = (param & GWM_LONG_KEEP) != 0U;
+  gwm_stalk_blind = (param & GWM_STALK_BLIND) != 0U;
   gwm_long_state_owner = ((param & GWM_LONG_STATE_OWNER) != 0U) && gwm_longitudinal;
   gwm_ap_enable_prev = false;
   gwm_ap_enable_armed = false;
@@ -374,6 +391,7 @@ const safety_hooks gwm_hooks = {
   .tx = gwm_tx_hook,
   .fwd = gwm_fwd_hook,
   .observe_fwd = gwm_observe_fwd,
+  .fwd_modify = gwm_modify_fwd,
   .get_counter = gwm_get_counter,
   .get_checksum = gwm_get_checksum,
   .compute_checksum = gwm_compute_checksum,

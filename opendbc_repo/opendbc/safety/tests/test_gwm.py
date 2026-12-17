@@ -128,6 +128,39 @@ class TestGwmReceive(unittest.TestCase):
     self.assertEqual(safety.safety_fwd_hook(CanBus.camera, 0x12B), CanBus.main)
     self.assertEqual(safety.safety_fwd_hook(CanBus.camera, 0x23D), CanBus.main)
 
+  def test_op_only_activation_blinds_only_forwarded_copy(self):
+    safety = libsafety_py.libsafety
+    packer = CANPacker("gwm_haval_raptor_pt")
+    # Raptor profile with the LONG flags and the new STALK_BLIND flag.
+    param = 7 | 8 | (140 << 4)
+    self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, param), 0)
+
+    original = _stalk_packet(packer, 0, AP_ENABLE_COMMAND=1, AP_CANCEL_COMMAND=0)
+    before = bytes(original[0].data)
+
+    # This is the camera-side copy. The board creates it, then calls
+    # safety_fwd_modify before sending; the vehicle-side original is untouched.
+    forwarded = libsafety_py.make_CANPacket(original[0].addr, 0, before)
+    safety.safety_fwd_modify(forwarded)
+    after = bytes(forwarded[0].data)
+    self.assertEqual(after[5], before[5] & 0x7F)  # AP_ENABLE cleared
+    self.assertEqual(after[1:5], before[1:5])    # steering angle/rate preserved
+    self.assertEqual(after[6:8], before[6:8])    # other buttons/counter preserved
+    self.assertEqual(after[0], gwmcan.crc8(bytes(after[1:8]), BLOCK_XOR[0x0A1][0]))
+
+    # The physical frame still arms and engages openpilot.
+    self.assertEqual(bytes(original[0].data), before)
+    self.assertTrue(safety.safety_rx_hook(original))
+    self.assertFalse(safety.get_controls_allowed())
+    self.assertTrue(safety.safety_rx_hook(_stalk_packet(packer, 1)))
+    self.assertTrue(safety.get_controls_allowed())
+
+    # With the flag off the forwarded copy is unchanged (legacy shared button).
+    safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7 | (140 << 4))
+    legacy = libsafety_py.make_CANPacket(original[0].addr, 0, before)
+    safety.safety_fwd_modify(legacy)
+    self.assertEqual(bytes(legacy[0].data), before)
+
   def test_cancel_destination_and_physical_stalk(self):
     safety = libsafety_py.libsafety
     self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7), 0)

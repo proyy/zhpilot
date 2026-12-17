@@ -1,7 +1,9 @@
 {
-  "name": "候选9调试预设",
-  "note": "三闪/第四闪意图模式，自动变道附加延时0.5秒；转弯保留同向确认。跟停按显示测距1～20米，由旧参数迁移，不在预设中覆盖。保存须P档、停稳并退出接管。",
+  "name": "V3.3.9候选调试预设",
+  "note": "原车原始测距直接用于跟车，补偿固定0米、跟停参考默认3米且APP可调；危险区静止基准2.5米并保留速度相关制动距离和时距；模型停车按预测距离补足制动。保存须P档、停稳并退出接管。",
   "values": {
+    "followStopDistanceMeters": 3.0,
+    "leadDistanceOffsetMeters": 0.0,
     "laneCenterReentrySeconds": 1.0,
     "rampEntrySpeedKph": 60.0,
     "rampCruiseSpeedKph": 60.0,
@@ -20,7 +22,7 @@
     "GreenLightAlert": true,
     "LeadDepartAlert": true,
     "LaneTurnDesire": true,
-    "blinkerIntentMode": 3,
+    "blinkerIntentMode": 0,
     "greenLightResponseSeconds": 1.0,
     "launchAccelSlew": 2.0,
     "uphillCompensationGain": 0.0,

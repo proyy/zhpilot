@@ -5,11 +5,16 @@ MANEUVER_SPEED_MIN = 10. / 3.6
 
 
 def stop_distance_policy(config):
-  requested = float(config['followStopDistanceMeters'])
-  effective = max(1., min(20., requested)) if math.isfinite(requested) else 5.
-  return dict(requestedStopGapMeters=round(requested if math.isfinite(requested) else 5., 2),
-    rawStopTargetMeters=round(effective, 2), stopTargetLimited=not math.isfinite(requested) or abs(requested-effective)>1e-6,
-    stopCalibrationNote='按C3X显示测距设置1～20米，直接作为跟停舒适参考目标；不加减前杠偏移。碰撞、前车减速和原生模型约束仍可能扩大实际距离。')
+  try:
+    requested = float(config.get('followStopDistanceMeters', 3.0)) if isinstance(config, dict) else 3.0
+  except (TypeError, ValueError, OverflowError):
+    requested = 3.0
+  if not math.isfinite(requested):
+    requested = 3.0
+  target = min(10.0, max(3.0, requested))
+  return dict(requestedStopGapMeters=target, rawStopTargetMeters=target,
+    stopTargetLimited=target != requested,
+    stopCalibrationNote='默认3米，APP可调3～10米；使用原车测距且补偿为0。该值是MPC舒适参考，危险区随车速增加，实际间距还受制动和障碍约束影响。')
 
 
 class CruiseRecovery:

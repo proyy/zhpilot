@@ -1,10 +1,12 @@
 import colorsys
+import time
 import numpy as np
 import pyray as rl
 from cereal import messaging, car
 from dataclasses import dataclass, field
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.params import Params
+from openpilot.common.zhpilot_app_params import get_control_params
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
@@ -112,7 +114,12 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       self._longitudinal_control = sm['carParams'].openpilotLongitudinalControl
 
     model = sm['modelV2']
-    radar_state = sm['radarState'] if sm.valid['radarState'] else None
+    oem_source = sm.seen['carParams'] and sm['carParams'].carFingerprint == 'GWM_HAVAL_RAPTOR_23_24'
+    now_ns = time.clock_gettime_ns(time.CLOCK_BOOTTIME) if hasattr(time, 'CLOCK_BOOTTIME') else time.monotonic_ns()
+    oem_messages_fresh = not oem_source or all(
+      sm.valid[name] and sm.alive[name] and 0 <= now_ns-sm.logMonoTime[name] <= 300_000_000
+      for name in ('radarState', 'liveTracks'))
+    radar_state = sm['radarState'] if sm.valid['radarState'] and oem_messages_fresh else None
     lead_one = radar_state.leadOne if radar_state else None
     render_lead_indicator = self._longitudinal_control and radar_state is not None
 
@@ -132,6 +139,16 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       self._transform_dirty = False
 
     # Draw elements
+    if oem_source:
+      raw_tracks = sm['liveTracks']
+      if not oem_messages_fresh or any(raw_tracks.errors.to_dict().values()):
+        caption = '原车测距：数据无效或超时'
+      elif len(raw_tracks.points) and lead_one and lead_one.status:
+        stop_gap = get_control_params().get('followStopDistanceMeters', 3.0)
+        caption = f'原车测距 {raw_tracks.points[0].dRel:.1f}米 | 跟停参考{stop_gap:.1f}米'
+      else:
+        caption = '原车测距：无有效目标'
+      rl.draw_text_ex(gui_app.font(), caption, rl.Vector2(rect.x+25, rect.y+rect.height-205), 25., 0., rl.Color(245,245,245,255))
     self._draw_lane_lines()
     self._draw_path(sm)
 

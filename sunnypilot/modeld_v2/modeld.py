@@ -430,8 +430,7 @@ def main(demo=False):
       l_lane_change_prob = desire_state[log.Desire.laneChangeLeft]
       r_lane_change_prob = desire_state[log.Desire.laneChangeRight]
       lane_change_prob = l_lane_change_prob + r_lane_change_prob
-      pattern=sm['carStateSP'].turnSignalPattern if sm.all_checks(['carStateSP']) and 0<=time.clock_gettime_ns(time.CLOCK_BOOTTIME)-sm.logMonoTime['carStateSP']<=300_000_000 else None
-      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, signal_pattern=pattern)
+      DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob)
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       mdv2sp_send.modelDataV2SP.laneTurnDirection = DH.lane_turn_direction

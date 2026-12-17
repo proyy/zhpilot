@@ -290,6 +290,15 @@ int safety_fwd_packet(const CANPacket_t *msg) {
   return safety_fwd_hook(msg->bus, msg->addr);
 }
 
+void safety_fwd_modify(CANPacket_t *msg) {
+  // Only the forwarded copy is mutable. The original frame keeps going to the
+  // safety RX hook and to the host, so a brand-specific rewrite cannot change
+  // the inputs used for engagement or control checks.
+  if (current_hooks->fwd_modify != NULL) {
+    current_hooks->fwd_modify(msg);
+  }
+}
+
 // Given a CRC-8 poly, generate a static lookup table to use with a fast CRC-8
 // algorithm. Called at init time for safety modes using CRC-8.
 void gen_crc_lookup_table_8(uint8_t poly, uint8_t crc_lut[]) {

@@ -31,7 +31,7 @@ class GwmSafetyFlags(IntFlag):
   LONG_CONTROL = 1     # openpilot longitudinal control enabled
   LONG_KEEP = 2        # keep stock longitudinal state machine alive
   LONG_STATE_OWNER = 4 # openpilot owns the ACC state bytes
-  STALK_BLIND = 8      # blind the stalk/buttons path to the camera while engaged
+  STALK_BLIND = 8      # clear AP_ENABLE only in the camera-side 0x0A1 copy (OP-only activation)
 
 
 @dataclass

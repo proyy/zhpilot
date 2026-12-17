@@ -19,8 +19,6 @@ for p in [os.path.abspath("opendbc_repo")]:
 # Overridable: set RELEASE=1 + CERT=<release key> for a release-signed image.
 os.environ.setdefault("RELEASE", "")
 os.environ.setdefault("CERT", os.path.abspath("panda/board/certs/debug"))
-# Only the zhpilot vehicle build fixes the H7 routing for the GWM C3X harness.
-os.environ["ZHPILOT_C3X_GWM"] = "1"
 
 SetOption('num_jobs', max(1, (os.cpu_count() or 1) // 2))
 Decider('MD5')
