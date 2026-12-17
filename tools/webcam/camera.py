@@ -99,12 +99,20 @@ class Camera:
     return frame.reformat(format='nv12').to_ndarray()
 
   def read_frames(self):
+    flip = os.getenv("CAMERA_FLIP", "-1").strip().lower()
     while True:
       ret, frame = self.cap.read()
       if not ret:
         break
-      # Rotate the frame 180 degrees (flip both axes)
-      frame = cv.flip(frame, -1)
+      # CAMERA_FLIP: none/off = identity, vertical = vertical flip,
+      # horizontal = horizontal flip, both/180 = rotate 180 (historical default).
+      if flip in ("vertical", "v"):
+        frame = cv.flip(frame, 0)
+      elif flip in ("horizontal", "h"):
+        frame = cv.flip(frame, 1)
+      elif flip in ("both", "180", "-1", "rotate"):
+        frame = cv.flip(frame, -1)
+      # none/off: no transform (mac IMX678 is already upright)
       yuv = Camera.bgr2nv12(frame)
       yield yuv.data.tobytes()
     self.cap.release()

@@ -66,7 +66,7 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
   export DEV="${DEV:-METAL}" IMAGE="${IMAGE:-0}"
   export RAYLIB_BACKEND="${RAYLIB_BACKEND:-desktop}"
   # The mac IMX678 image is already upright (no 180-degree rotation).
-  export CAMERA_FLIP="${CAMERA_FLIP:-0}"
+  export CAMERA_FLIP="${CAMERA_FLIP:-none}"
 fi
 
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1

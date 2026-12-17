@@ -203,7 +203,28 @@ class ModelState(ModelStateBase):
         if t is None:
           t = Tensor.empty(yuv_size, dtype='uint8', device=self.DEV).contiguous().realize()
           self._blob_cache[key] = t
-        t._buffer().copyin(memoryview(data))
+        if len(data) == yuv_size:
+          mv = memoryview(data)
+        else:
+          # webcamerad publishes packed NV12 (3840*2160*3/2); the compiled
+          # warp expects the VENUS padded layout (stride 3840, y_height 2176,
+          # uv_height 1088, size 14667776). Repack into a cached padded buffer.
+          stride, y_height, uv_height, _ = self.frame_buf_params[key]
+          src_stride = int(getattr(bufs[key], 'stride', 0)) or int(bufs[key].width)
+          src_h = int(bufs[key].height)
+          src_uv = int(getattr(bufs[key], 'uv_offset', 0)) or src_stride * src_h
+          padded = self._blob_cache.get(('pad', key))
+          if padded is None:
+            padded = np.zeros(yuv_size, dtype=np.uint8)
+            self._blob_cache[('pad', key)] = padded
+          wcopy = min(src_stride, stride)
+          padded[:stride * y_height].reshape(y_height, stride)[:src_h, :wcopy] = \
+            data[:src_stride * src_h].reshape(src_h, src_stride)[:, :wcopy]
+          uv_h = src_h // 2
+          padded[stride * y_height:stride * (y_height + uv_height)].reshape(uv_height, stride)[:uv_h, :wcopy] = \
+            data[src_uv:src_uv + src_stride * uv_h].reshape(uv_h, src_stride)[:, :wcopy]
+          mv = memoryview(padded)
+        t._buffer().copyin(mv)
         self.full_frames[key] = t
 
     desire_key = self.desire_key
