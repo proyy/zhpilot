@@ -17,6 +17,7 @@ from opendbc.car.carlog import carlog
 from opendbc.car.fw_versions import ObdCallback
 from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
+from opendbc.car.gwm.radar_interface import oem_longitudinal_ready
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
 from openpilot.selfdrive.car.helpers import convert_carControlSP, convert_to_capnp
@@ -206,6 +207,13 @@ class Car:
 
     # Update radar tracks from CAN
     RD: structs.RadarDataT | None = self.RI.update(can_list)
+    # Transient OEM target-stream loss is reported through radarState as
+    # radarUnavailableTemporary. Do not reclassify it as a vehicle ACC fault
+    # (which causes immediate OP disengagement). The fail-closed longitudinal
+    # gate below remains active until the OEM target stream recovers; persistent
+    # radar loss still follows the existing soft-disable timeout.
+    if self.CP.brand == "gwm" and hasattr(self.RI, "oem_status") and self.sm.frame % 100 == 0:
+      cloudlog.info({"event": "gwm_oem_target", **self.RI.oem_status})
 
     self.sm.update(0)
 
@@ -283,6 +291,12 @@ class Car:
       self.params.put_bool("ControlsReady", True)
 
     if self.sm.all_alive(['carControl']):
+      if self.CP.brand == "gwm" and not oem_longitudinal_ready(self.CP, self.RI):
+        CC = CC.as_builder()
+        CC.longActive = False  # never apply the previous positive request after source failure
+      elif self.CP.carFingerprint == 'GWM_HAVAL_RAPTOR_23_24' and getattr(self.RI, 'accel_hold_until_ns', 0) > self.RI.clock():
+        CC = CC.as_builder()
+        CC.actuators.accel = min(CC.actuators.accel, 0.0)
       # send car controls over can
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
       self.last_actuators_output, can_sends = self.CI.apply(CC, convert_carControlSP(CC_SP), now_nanos)

@@ -1,3 +1,4 @@
+import math
 import numpy as np
 from cereal import car
 from openpilot.common.realtime import DT_CTRL
@@ -76,7 +77,30 @@ class LongControl:
 
     elif self.long_control_state == LongCtrlState.stopping:
       output_accel = self.last_output_accel
-      if output_accel > self.CP.stopAccel:
+      if host_longitudinal:
+        if CS.standstill:
+          # At zero speed, keep the calibrated hold request. If the prior
+          # moving stop was stronger, ease out toward the hold level rather
+          # than leaving that stronger request latched indefinitely.
+          if output_accel > self.CP.stopAccel:
+            output_accel = max(self.CP.stopAccel,
+                               output_accel - self.CP.stoppingDecelRate * DT_CTRL)
+          else:
+            output_accel = min(self.CP.stopAccel,
+                               output_accel + self.CP.stoppingDecelRate * DT_CTRL)
+        elif CS.vEgo > self.CP.vEgoStopping and math.isfinite(a_target):
+          # The planner/MPC already accounts for the stop trajectory and jerk
+          # cost. The generic stopping ramp used to add another fixed
+          # deceleration every control tick and hold it while moving, which
+          # could turn a gentle terminal plan into progressively harder braking.
+          # Follow its bounded target directly; never request positive torque
+          # while the stop state is active.
+          output_accel = min(a_target, 0.0)
+        elif math.isfinite(a_target):
+          # In the low-speed transition, retain braking requests but do not
+          # add the generic deceleration ramp on top of the planner target.
+          output_accel = min(a_target, 0.0)
+      elif output_accel > self.CP.stopAccel:
         output_accel = min(output_accel, 0.0)
         output_accel -= self.CP.stoppingDecelRate * DT_CTRL
       self.reset()

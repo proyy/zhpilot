@@ -12,6 +12,7 @@ from pathlib import Path
 from openpilot.common.zhpilot_app_params import CONTROL_DEFAULTS, CONTROL_LIMITS, normalize_control_values
 
 SCHEMA_VERSION = 1
+FIXED_CONTROL_VALUES = {'leadDistanceOffsetMeters': 0.0}
 
 
 def item(key, title, group, default, lower=0, upper=1, step=1, *, storage="params", unit="", choices=None, requires="", restart=False, description=""):
@@ -32,7 +33,7 @@ SCHEMA = [
   item('rampPreviewSeconds', '匝道减速预留时间', '匝道', 6.0, 3., 10., .5, storage='control', unit='秒', description='预存参数；未来按距离和当前车速计算减速准备，当前尚未执行。'),
   item('cruiseClearRoadAssist', '可信直行场景巡航恢复', '纵向', True, storage='control', requires='long', description='持续未识别前车、视觉可信且模型允许加速时，平缓恢复巡航。未检测到目标不代表前方无障碍；不覆盖模型减速、停车及弯道限制，也不触发自动起步。'),
   item('cruiseUseMapSpeed', '有效地图提示速度作为上限', '纵向', True, storage='control', requires='long', description='取巡航设定与有效地图提示速度的较小值。无有效地图数据时使用巡航；没有接入原车高德路线。'),
-  item('blinkerIntentMode', '本次打灯意图选择', '变道', 3, 0, 3, storage='control', choices={0:'按低速阈值自动选择',1:'明确变道',2:'明确转弯',3:'三闪停止变道/持续闪转弯'}, description='第三次闪灯后熄灭，确认无第四闪后申请变道；继续闪到第四次即判为转弯。选择此模式会自动启用低速转弯意图。10公里/小时以上仍需同向轻推确认；盲区占用、制动、接管退出或信号数据无效时不执行。'),
+  item('blinkerIntentMode', '转向灯意图模式', '变道', 0, 0, 2, storage='control', choices={0:'按低速阈值自动选择',1:'明确变道',2:'明确转弯'}, description='依据持续的左右转向灯状态和当前选择识别意图，不再按闪烁次数分类。变道/转弯仍受原有车速、方向盘确认、盲区、制动与接管保护约束。'),
   item('objectLeadReferenceBoxes', '实时前车定位参考框与距离', '横向', True, storage='control', description='显示现有模型的最多两个独立前车目标。参考框并非物体轮廓检测，原始与校准距离分别标注，不增加模型识别能力。'),
   item('objectDetectionEnabled', '驻车车辆及行人检测框', '横向', False, storage='control', requires='objects', description='独立CPU检测，仅P档、静止且退出接管时工作；行驶自动停止。尚未通过行驶实时性验收，显示带时间标记的静态参考结果，不参与控车或路线规划。'),
   item("lateralMaxAccel", "横向加速度上限", "横向", 3.0, 1.5, 3.0, .05, storage="control", unit="米/秒²", description="只允许收紧原有上限；默认值与 V3.2.8 相同。"),
@@ -57,13 +58,16 @@ SCHEMA = [
   item("BlinkerPauseLateralControl", "打灯时暂停低速横向", "变道", 0, 0, 1, choices={0: "关闭", 1: "开启"}),
   item("BlinkerMinLateralControlSpeed", "打灯暂停横向的速度阈值", "变道", 20, 0, 255, 5, unit="随设备速度单位"),
   item("BlinkerLateralReengageDelay", "关灯后恢复横向延迟", "变道", 0, 0, 10, unit="秒"),
-  item("AutoLaneChangeTimer", "打灯变道方式", "变道", 0, -1, 5, choices={-1:"关闭", 0:"轻推方向盘确认", 1:"自动（无附加延时）", 2:"自动（延时0.5秒）", 3:"自动（延时1秒）", 4:"自动（延时2秒）", 5:"自动（延时3秒）"}, description="车速达到10公里/小时且横向接管、有效CAN和盲区检查通过后，自动档按设定延时申请变道，不再要求轻推。三闪模式先等待确认没有第四闪，再开始计时。驾驶员反向转向、制动、数据失效或盲区占用会阻断本轮；转弯确认独立保留。"),
+  item("AutoLaneChangeTimer", "打灯变道方式", "变道", 0, -1, 5, choices={-1:"关闭", 0:"轻推方向盘确认", 1:"自动（无附加延时）", 2:"自动（延时0.5秒）", 3:"自动（延时1秒）", 4:"自动（延时2秒）", 5:"自动（延时3秒）"}, description="车速达到10公里/小时且横向接管、有效CAN和盲区检查通过后，自动档按设定延时申请变道，不再要求轻推。驾驶员反向转向、制动、数据失效或盲区占用会阻断本轮；转弯确认独立保留。"),
   item("AutoLaneChangeBsmDelay", "盲区清空后附加等待", "变道", False, requires="bsm", description="此开关只控制附加等待，不关闭盲区阻断保护。"),
   item("accelResponse", "跟车加速响应", "纵向", CONTROL_DEFAULTS["accelResponse"], CONTROL_LIMITS["accelResponse"][0], CONTROL_LIMITS["accelResponse"][1], .1, storage="control", requires="long", unit="倍", description="调节规划加速响应，范围1～10倍；最终加速度仍受原车辆上限、MPC停车、弯道和Panda安全约束，较大值可能更快达到原上限。"),
+  item("opOnlyActivation", "OP独立激活（原车ACC不启动）", "纵向", True, storage="control", requires="long", restart=True, description="开启时，AP激活键只激活openpilot；Panda向原车摄像头转发的拨杆帧会清除ACC激活位，原车ACC不会先启动再退出。关闭后恢复共用按键，OP接管纵向时原车ACC仍可能退出。修改需重新进入行车或重启生效。"),
+  item("radarVisionFallback", "OEM雷达无目标时使用视觉前车", "纵向", True, storage="control", requires="long", description="OEM摄像头报告清晰道路或前车超出其约119米量程时，用模型视觉前车回退；OEM目标存在时仍以OEM目标为主。关闭后只使用OEM目标。视觉距离与OEM距离引用不同，需封闭场地确认。"),
   item("gasResponse", "正向油门输出补偿", "纵向", 1.0, .8, 1.3, .01, storage="control", requires="long", unit="倍", description="对正向加速控制输出作标定补偿；默认保持原值，原油门及加速度上限保留。不能替代坡道驻车，也不保证防溜车。"),
   item("launchAccelSlew", "起步正向加速爬升速度", "纵向", 2.0, .5, 5., .05, storage="control", requires="long", unit="米/秒³", description="调节原生停车释放后的加速度爬升；仍须等规划器撤销停车请求，不能跨越停车/制动限制或增加制动与油门重叠。"),
   item("brakeResponse", "制动响应", "纵向", 1.0, 1.0, 1.15, .01, storage="control", requires="long", unit="倍"),
-  item("followStopDistanceMeters", "跟车停车距离（显示测距）", "纵向", 5.0, 1., 20., .1, storage="control", requires="long", unit="米", description="直接参考C3X显示测距，范围1～20米；不使用前杠目标或固定2米换算。原版本参数首次读取会换算为原模型参考距离，避免升级时目标自动缩短；碰撞约束和模型停车仍可能扩大实际距离。"),
+  item("followStopDistanceMeters", "跟车停车距离参考", "纵向", 3.0, 3., 10., .1, storage="control", requires="long", unit="米", description="默认3米，APP可调3～10米；以原车视觉雷达测距为目标距离且不作偏移。它是舒适规划参考，危险区仍随车速和跟车时距增加，不能保证实际停车距离等于设置值。"),
+  item("leadDistanceOffsetMeters", "原车测距补偿（已取消）", "纵向", 0.0, -5., 0., .1, storage="control", requires="gwm", unit="米", description="固定为0米。纵向和显示直接使用原车解码测距，旧的负补偿不再执行。"),
   item("followDistanceEnabled", "按驾驶风格设置行驶间距偏好", "纵向", True, storage="control", requires="long", description="标准 40 米、从容 30 米、激进 15 米为偏好值。高速保留原时距下限，低速平滑转为跟停距离；实际目标见实时状态。"),
   item("followStandardMeters", "标准模式间距偏好", "纵向", 40.0, 5., 80., 1., storage="control", requires="long", unit="米"),
   item("followRelaxedMeters", "从容模式间距偏好", "纵向", 30.0, 5., 80., 1., storage="control", requires="long", unit="米"),
@@ -79,7 +83,7 @@ SCHEMA = [
   item("CustomAccIncrementsEnabled", "自定义巡航速度步进", "纵向", False, requires="long", description="关闭时长城车型默认短按及长按均为 5；开启后使用下面的步长。步长为 5 或 10 时，按设定巡航速度向对应档位取整。"),
   item("CustomAccShortPressIncrement", "巡航短按速度步进", "纵向", 1, 1, 10, requires="long"),
   item("CustomAccLongPressIncrement", "巡航长按速度步进", "纵向", 5, 1, 10, choices={1:"一档", 5:"五档", 10:"十档"}, requires="long"),
-  item("GreenLightAlert", "绿灯模型通行意图与自动起步", "纵向", False, description="使用原有模型停车后通行意图触发起步释放；要求持续前向通行预测、正向规划加速度、有效车辆数据、无前车/驾驶员覆盖，并且MPC不再要求停车。不是独立灯色分类器，不会越过模型或MPC停车请求。"),
+  item("GreenLightAlert", "绿灯模型通行意图与自动起步", "纵向", True, description="默认开启模型停车后的通行意图起步许可。需模型持续给出通行预测和正向规划加速度、有效车辆/CAN数据、检测到的雷达与模型前车均不在车前5米内、车辆静止且驾驶员未踩踏板，并由原生MPC确认不再停车；还需实验纵向模式、巡航目标和路径有效。只释放原生规划停车保持，不发送固定油门值，也不是独立灯色/行人分类器。"),
   item("greenLightResponseSeconds", "绿灯通行意图确认时间", "纵向", CONTROL_DEFAULTS["greenLightResponseSeconds"], CONTROL_LIMITS["greenLightResponseSeconds"][0], CONTROL_LIMITS["greenLightResponseSeconds"][1], .1, storage="control", requires="long", unit="秒", description="模型持续给出通行意图的确认时间，1～3秒；确认后只释放原生规划停车保持，不写入固定油门命令。"),
   item("LeadDepartAlert", "前车起步提醒", "纵向", False, description="沿用原生前车驶离提醒；提醒和实际纵向起步分别判断。"),
   item("SmartCruiseControlVision", "视觉弯道预测控速", "转弯", False, requires="long"),
@@ -90,12 +94,14 @@ SCHEMA = [
   item("turnResponseDelay", "弯前减速响应预留时间", "转弯", .5, .2, 1.5, .05, storage="control", requires="long", unit="秒", description="增加预留时间可提前减速；不改变方向盘响应或硬件转向能力。"),
   item("turnPreviewSeconds", "弯道预测前视时间", "转弯", 4.0, 2., 6., .1, storage="control", requires="long", unit="秒"),
   item("turnGuardEnabled", "转弯前车丢失加速保护", "转弯", False, storage="turn", requires="long", description="复用 V3.2.8 已有保护：转弯中前车丢失时限制加速。"),
-  item("LaneTurnDesire", "低速打灯转弯意图", "转弯", False, description="三闪后持续闪灯判为转弯；无需另开此隐藏开关。需车速10公里/小时以上、同向轻推确认和盲区保护；回正、反向接管、关灯或退出横向后清除。"),
+  item("LaneTurnDesire", "低速打灯转弯意图", "转弯", False, description="依据持续转向灯状态及当前意图模式识别转弯，不再依据闪烁次数。仍需原有车速、同向确认和盲区保护；回正、反向接管、关灯或退出横向后清除。"),
   item("LaneTurnValue", "低速转弯意图最高车速", "转弯", 19.0, 5, 20, .5, unit="英里/小时"),
 ]
 for _p in SCHEMA:
   if _p["storage"] == "control":
-    _p["min"], _p["max"] = CONTROL_LIMITS[_p["key"]]
+    # Keep non-degenerate slider ranges for APP 2.3.0; the offset remains fixed.
+    if _p['key'] not in FIXED_CONTROL_VALUES:
+      _p["min"], _p["max"] = CONTROL_LIMITS[_p["key"]]
     _p["default"] = CONTROL_DEFAULTS[_p["key"]]
 
 SCHEMA_BY_KEY = {p["key"]: p for p in SCHEMA}
@@ -163,9 +169,13 @@ def read_values(params):
         raw = SPECIAL_FILES[p["storage"]].read_text().strip()
         value = raw == "1" if p["type"] == "bool" else float(raw)
       else:
-        value = params.get(p["key"], return_default=True)
-        if value is None:
-          value = p["default"]
+        if p["key"] == "GreenLightAlert":
+          from openpilot.common.zhpilot_green_start import defaulted_bool
+          value = defaulted_bool(params.get(p["key"]), p["default"])
+        else:
+          value = params.get(p["key"], return_default=True)
+          if value is None:
+            value = p["default"]
       values[p["key"]] = validate(p, value)
     except (OSError, ValueError, TypeError, OverflowError):
       values[p["key"]] = p["default"]
@@ -196,6 +206,8 @@ def get_tuning(params):
       reason = "请先启动车辆，完成长城车型识别"
     elif p["requires"] and not caps.get(p["requires"], False):
       reason = {"long":"需要启用并重启长城纵向控制", "bsm":"未识别到盲区雷达报文", "nnlc":"缺少本车型神经网络转向模型", "mads":"本车型固定使用原有横向启用方式", "objects":"缺少配套目标模型或普通调度启动工具", "map":"等待原车高德接入与地图数据验证"}[p["requires"]]
+    if p['key'] in FIXED_CONTROL_VALUES:
+      reason = '测距补偿固定为0米；跟停距离使用上方可调参考值'
     effective_note = ""
     if p['key'].startswith('TorqueParamsOverride') and p['key'] != 'TorqueParamsOverrideEnabled' and not values['TorqueParamsOverrideEnabled']:
       effective_note = "当前固定扭矩参数未启用；数值保存不代表已用于转向控制。"
@@ -208,8 +220,10 @@ def get_tuning(params):
     if p['key']=='followStopDistanceMeters':
       from openpilot.common.zhpilot_candidate4 import stop_distance_policy
       policy=stop_distance_policy(values)
-      effective_note=f"显示测距设定 {policy['requestedStopGapMeters']:.1f} 米；规划舒适参考目标 {policy['rawStopTargetMeters']:.1f} 米。"+policy['stopCalibrationNote']
-    if p['key']=='blinkerIntentMode' and int(values['blinkerIntentMode']) in (2,3):
+      effective_note=f"APP设定 {policy['requestedStopGapMeters']:.1f} 米；MPC舒适参考 {policy['rawStopTargetMeters']:.1f} 米。"+policy['stopCalibrationNote']
+    if p['key']=='leadDistanceOffsetMeters':
+      effective_note='测距补偿已取消：显示和纵向跟车使用同一原车原始距离；旧负补偿不执行。'
+    if p['key']=='blinkerIntentMode' and int(values['blinkerIntentMode']) == 2:
       effective_note='已启用转弯意图。变道按“打灯变道方式”执行；选择延时自动变道不再要求轻推。转弯仍需同向确认、车速达标且盲区无阻挡。'
     if p['key'] in ('AutoLaneChangeTimer','blinkerIntentMode') and values['BlinkerPauseLateralControl']:
       effective_note += ' 当前“打灯时暂停低速横向”开启，低于其阈值会暂停横向并阻断变道/转弯。'
@@ -276,13 +290,13 @@ def set_tuning(params, request):
     if key not in editable:
       raise ValueError("不允许修改参数：" + key)
     p = editable[key]
-    if not p["editable"]:
+    fixed_unchanged = key in FIXED_CONTROL_VALUES and value == FIXED_CONTROL_VALUES[key] and not isinstance(value, bool)
+    if not p["editable"] and not fixed_unchanged:
       raise ValueError(p["title"] + "：" + p["reason"])
     checked[key] = validate(p, value)
   combined = current["values"] | checked
-  # Mode 2/3 previously depended on a separate hidden parameter. Remove that
-  # second switch so the selected, explicit intent mode can actually run.
-  if combined.get("blinkerIntentMode") in (2, 3) and not combined.get("LaneTurnDesire"):
+  # Explicit turn intent needs the existing low-speed turn feature enabled.
+  if combined.get("blinkerIntentMode") == 2 and not combined.get("LaneTurnDesire"):
     p = editable["LaneTurnDesire"]
     if not p["editable"]:
       raise ValueError("低速转弯功能不可用：" + p["reason"])
@@ -307,7 +321,7 @@ def set_tuning(params, request):
   if any(editable[k]["storage"] == "control" for k in checked):
     controls = {k: combined[k] for k in CONTROL_DEFAULTS if k in combined}
     controls['distanceConventionVersion'] = 3
-    controls['_blinkerIntentPatternMigrationVersion'] = 1
+    controls['_blinkerIntentPatternMigrationVersion'] = 2
     atomic_write(control_path(params), json.dumps(normalize_control_values(controls), ensure_ascii=False) + "\n")
   persisted = read_values(params)
   if any(persisted[k] != value for k,value in checked.items()):

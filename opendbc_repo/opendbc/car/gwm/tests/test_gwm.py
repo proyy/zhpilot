@@ -4,6 +4,8 @@ from opendbc.can import CANDefine, CANPacker, CANParser
 from opendbc.car import structs
 from opendbc.car.gwm import gwmcan
 from opendbc.car.gwm.interface import CarInterface
+from opendbc.car.gwm.radar_interface import (ECHO_TOLERANCE_COUNTS, MAX_OBSERVED_RANGE_M,
+                                            target_pair_consistent)
 from opendbc.car.gwm.values import CAR, CanBus, CarControllerParams
 
 
@@ -19,6 +21,35 @@ def fresh_inputs(ci, timestamp=1):
   cs.eps_stock_data=ci.CC.packer.make_can_msg(0x147,0,{})[1]
   cs.eps_stock_timestamp=cs.can_input_timestamp=timestamp
   cs.out.canValid=True
+
+
+class TestRaptorRadarTarget(unittest.TestCase):
+  """OEM target pair validation from the 3.5.6 driving capture."""
+
+  def test_real_samples_are_accepted(self):
+    # (raw range, echo, state, target counter, counter, id)
+    # 59.5 m has echo one count lower; 119.1 m is the OEM range edge.
+    samples = [
+      (952, 118, 1, 8, 8, 26),
+      (889, 110, 1, 5, 5, 26),
+      (1906, 238, 1, 3, 3, 21),
+      (1488, 184, 2, 3, 3, 21),
+      (0, 0, 0, 1, 1, 0),
+    ]
+    for sample in samples:
+      with self.subTest(sample=sample):
+        self.assertTrue(target_pair_consistent(*sample))
+
+  def test_mixed_and_bad_pairs_are_rejected(self):
+    self.assertFalse(target_pair_consistent(952, 100, 1, 8, 8, 26))  # echo far off
+    self.assertFalse(target_pair_consistent(952, 118, 1, 8, 9, 26))  # counter mismatch
+    self.assertFalse(target_pair_consistent(952, 118, 1, 8, 8, 0))   # id missing while present
+    self.assertFalse(target_pair_consistent(952, 118, 0, 8, 8, 26))  # clear state but nonzero range
+    self.assertFalse(target_pair_consistent(952, 118, 1, 15, 15, 26))  # counter 15 is invalid
+
+  def test_range_edge_has_margin(self):
+    self.assertEqual(ECHO_TOLERANCE_COUNTS, 2)
+    self.assertGreaterEqual(MAX_OBSERVED_RANGE_M, 119.5625)
 
 
 class TestTank500(unittest.TestCase):

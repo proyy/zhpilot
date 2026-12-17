@@ -9,7 +9,7 @@ from openpilot.common.swaglog import cloudlog
 # WARNING: imports outside of constants will not trigger a rebuild
 from openpilot.selfdrive.modeld.constants import index_function
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
-from openpilot.common.zhpilot_driving import stopped_gap_reference, moving_gap_reference
+from openpilot.common.zhpilot_driving import stopped_gap_reference, configured_gap_reference, dynamic_danger_factor
 
 if __name__ == '__main__':  # generating code
   from acados.acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver
@@ -66,7 +66,9 @@ def get_jerk_factor(personality=log.LongitudinalPersonality.standard):
   elif personality==log.LongitudinalPersonality.standard:
     return 1.0
   elif personality==log.LongitudinalPersonality.aggressive:
-    return 0.5
+    # Keep aggressive following's configured target, but give braking and
+    # acceleration transitions the same jerk penalty as the other profiles.
+    return 1.0
   else:
     raise NotImplementedError("Longitudinal personality not supported")
 
@@ -340,16 +342,19 @@ class LongitudinalMpc:
     self.source = MPC_SOURCES[np.argmin(x_obstacles[0])]
 
     self.yref[:,:] = 0.0
-    # The generated solver still contains STOP_DISTANCE=6. Changing the Python
-    # constant alone cannot change it. Adjust its public yref input instead;
-    # keep actual obstacles and compiled collision constraints untouched.
+    # The configured distance replaces the native comfort reference whenever
+    # the APP follow-distance preference is enabled. This changes only the
+    # cost target; the per-stage danger constraint below retains its dynamic
+    # braking-distance and time-headway terms.
     lead_mask = np.argmin(x_obstacles, axis=1) < 2
     reference_speed = np.maximum(self.v_solution, 0.)
     if not np.all(np.isfinite(reference_speed)) or abs(reference_speed[0] - v_ego) > 2.:
       reference_speed = np.full(N+1, max(v_ego, 0.))
-    self.yref[:,0] = stopped_gap_reference(stop_distance, v_ego, reference_speed, lead_mask)
     if moving_distance is not None:
-      self.yref[:,0] += moving_gap_reference(moving_distance, v_ego, reference_speed, lead_mask, t_follow)
+      self.yref[:,0] = configured_gap_reference(stop_distance, moving_distance, v_ego,
+                                                reference_speed, lead_mask, t_follow)
+    else:
+      self.yref[:,0] = stopped_gap_reference(stop_distance, v_ego, reference_speed, lead_mask)
     for i in range(N):
       self.solver.set(i, "yref", self.yref[i])
     self.solver.set(N, "yref", self.yref[N][:COST_E_DIM])
@@ -359,7 +364,12 @@ class LongitudinalMpc:
     self.params[:,2] = np.min(x_obstacles, axis=1)
     self.params[:,3] = np.copy(self.a_prev)
     self.params[:,4] = t_follow
-    self.params[:,5] = LEAD_DANGER_FACTOR
+    # Keep the speed-dependent braking/headway terms while changing only the
+    # standstill danger-zone reference from the compiled 6m to 2.5m. The C
+    # solver already accepts this factor per horizon node, so no stale binary
+    # constant is left in the runtime constraint.
+    self.params[:,5] = np.asarray([dynamic_danger_factor(v, t_follow) if lead else LEAD_DANGER_FACTOR
+                                   for v, lead in zip(reference_speed, lead_mask)])
 
     self.run()
     if (np.any(lead_xv_0[FCW_IDXS,0] - self.x_sol[FCW_IDXS,0] < CRASH_DISTANCE) and

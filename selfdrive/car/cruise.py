@@ -146,11 +146,11 @@ class VCruiseHelper(VCruiseHelperSP):
     initial_experimental_mode = experimental_mode and not dynamic_experimental_control
     initial = V_CRUISE_INITIAL_EXPERIMENTAL_MODE if initial_experimental_mode else V_CRUISE_INITIAL
 
-    # The GWM C3X port uses a low parked start target. Once rolling, initialize
-    # from the measured vehicle speed instead of applying the generic 40 km/h floor.
+    # The GWM C3X port uses a 30 km/h parked initial set-speed target. This is
+    # not a minimum engagement speed. Once rolling, initialize from measured speed.
     if self.CP.brand == "gwm":
       if CS.standstill:
-        initial = 20
+        initial = 30
         target_speed = initial
       else:
         initial = V_CRUISE_MIN

@@ -13,10 +13,11 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
 from openpilot.common.zhpilot_app_params import get_control_params
+from openpilot.common.zhpilot_green_start import defaulted_bool
 
 GREEN_LIGHT_X_THRESHOLD = 30
 LEAD_DEPART_DIST_THRESHOLD = 1.0
-TRIGGER_TIMER_THRESHOLD = 0.3
+TRIGGER_TIMER_THRESHOLD = 0.3  # lead-depart trigger debounce; green-light timing is configured separately
 
 
 
@@ -36,7 +37,7 @@ class E2EAlertsHelper:
     self.prev_lead_depart_state = E2EStates.INACTIVE
 
     self.green_light_alert = False
-    self.green_light_alert_enabled = self._params.get_bool("GreenLightAlert")
+    self.green_light_alert_enabled = defaulted_bool(self._params.get("GreenLightAlert"), True)
     self.green_light_response_seconds = 1.0
     self.lead_depart_alert = False
     self.lead_depart_alert_enabled = self._params.get_bool("LeadDepartAlert")
@@ -57,7 +58,7 @@ class E2EAlertsHelper:
 
   def _read_params(self) -> None:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
-      self.green_light_alert_enabled = self._params.get_bool("GreenLightAlert")
+      self.green_light_alert_enabled = defaulted_bool(self._params.get("GreenLightAlert"), True)
       self.green_light_response_seconds = get_control_params('plannerd')['greenLightResponseSeconds']
       self.lead_depart_alert_enabled = self._params.get_bool("LeadDepartAlert")
 

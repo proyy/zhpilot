@@ -4,17 +4,34 @@ from openpilot.common.zhpilot_app_params import CONTROL_LIMITS
 from openpilot.common.zhpilot_candidate4 import stop_distance_policy
 
 
+def planned_stop(vx, px):
+  """Return the model's predicted stop distance, or None for invalid/non-stop trajectories."""
+  stop_velocity = 0.3
+  n = min(len(vx), len(px))
+  if (n < 2 or len(vx) != len(px) or not all(math.isfinite(v) for v in (*vx, *px)) or
+      any(px[i] < px[i - 1] for i in range(1, n)) or vx[n - 1] >= stop_velocity):
+    return None
+  i = n - 1
+  while i > 0 and vx[i - 1] < stop_velocity:
+    i -= 1
+  if i == 0:
+    return float(px[0])
+  f = (vx[i - 1] - stop_velocity) / max(vx[i - 1] - vx[i], 1e-3)
+  return float(px[i - 1] + f * (px[i] - px[i - 1]))
+
+
 def stopped_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask):
-  """Adjust existing MPC cost references, retaining its compiled collision constraint.
+  """Adjust the MPC comfort cost without changing obstacle coordinates.
 
   The native cost contains (distance - dynamic_gap - 6)/(v+10).
-  A negative reference moves the low-speed comfort target closer without moving
-  the real obstacle or weakening the solver's original danger-zone constraint.
+  A negative reference moves the low-speed comfort target toward the configured
+  value without moving the real obstacle. The separate speed-dependent danger
+  constraint is scaled per MPC stage by dynamic_danger_factor().
   """
   if not math.isfinite(target_gap) or not math.isfinite(v_ego) or not all(math.isfinite(v) for v in predicted_speeds):
     return [0.0 for _ in predicted_speeds]
-  # Candidate9 uses the displayed measurement directly, with no bumper offset.
-  target_gap = min(20.0, max(1.0, float(target_gap)))
+  # The configured reference is in the raw OEM radar distance convention.
+  target_gap = min(10.0, max(3.0, float(target_gap)))
   weight = min(1.0, max(0.0, (5.0 - max(v_ego, 0.0)) / 3.0))
   return [(target_gap - 6.0) * weight / (max(v, 0.0) + 10.0) if lead else 0.0
           for v, lead in zip(predicted_speeds, lead_mask)]
@@ -24,8 +41,8 @@ def moving_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask, t_follo
   """Only increase native moving comfort distance. Never reduce time headway.
 
   Transition from the stop target over 2--5 m/s; use the previous solution to
-  linearize the native speed-dependent cost. Braking-distance terms, obstacle
-  coordinates and the compiled danger constraint are unchanged.
+  linearize the native speed-dependent cost. Braking-distance terms and
+  obstacle coordinates are unchanged.
   """
   if not all(math.isfinite(x) for x in (target_gap, v_ego, t_follow, *predicted_speeds)):
     return [0. for _ in predicted_speeds]
@@ -34,18 +51,68 @@ def moving_gap_reference(target_gap, v_ego, predicted_speeds, lead_mask, t_follo
           if lead else 0. for v, lead in zip(predicted_speeds, lead_mask)]
 
 
+def configured_gap_reference(stop_target, moving_target, v_ego, predicted_speeds, lead_mask, t_follow,
+                              *, comfort_brake=2.5, native_stop_gap=6.0):
+  """Use configured stop/moving gaps as the MPC comfort target.
+
+  Cancel the compiled native comfort reference (braking-distance term, time
+  headway, and 6 m stop offset) for the cost function only. The independent
+  per-stage danger-zone constraint remains active in the solver.
+  """
+  values = (stop_target, moving_target, v_ego, t_follow, comfort_brake, native_stop_gap, *predicted_speeds)
+  if (not all(math.isfinite(x) for x in values) or len(predicted_speeds) != len(lead_mask) or
+      comfort_brake <= 0 or t_follow < 0):
+    return [0. for _ in predicted_speeds]
+
+  stop_target = min(10., max(3., float(stop_target)))
+  moving_target = min(80., max(5., float(moving_target)))
+  blend = min(1., max(0., (max(v_ego, 0.) - 2.) / 3.))
+  configured_target = stop_target + blend * (moving_target - stop_target)
+
+  references = []
+  for speed, lead in zip(predicted_speeds, lead_mask):
+    speed = max(0., speed)
+    native = native_stop_gap + speed ** 2 / (2. * comfort_brake) + t_follow * speed
+    references.append((configured_target - native) / (speed + 10.) if lead else 0.)
+  return references
+
+
+def dynamic_danger_factor(v_ego, t_follow, *, minimum_gap=2.5, native_stop_gap=6.0, comfort_brake=2.5):
+  """Scale the solver's compiled native gap to a 2.5 m stop floor plus dynamic terms.
+
+  The generated solver expresses its soft danger constraint as
+  ``factor * (native_stop_gap + v²/(2b) + t_follow*v)``. Choosing this factor
+  per horizon stage preserves the speed-dependent braking/headway terms while
+  setting the standstill reference to minimum_gap. Invalid input retains the
+  original, more conservative factor of 1.
+  """
+  if not all(math.isfinite(x) for x in (v_ego, t_follow, minimum_gap, native_stop_gap, comfort_brake)):
+    return 1.0
+  if minimum_gap < 0 or native_stop_gap <= 0 or comfort_brake <= 0 or t_follow < 0:
+    return 1.0
+  speed = max(0.0, v_ego)
+  dynamic_gap = speed * speed / (2.0 * comfort_brake) + t_follow * speed
+  denominator = native_stop_gap + dynamic_gap
+  if denominator <= 0:
+    return 1.0
+  return min(1.0, max(0.0, (minimum_gap + dynamic_gap) / denominator))
+
+
 def follow_policy_status(v_ego, personality, config):
   t_follow = {0: 1.25, 1: 1.45, 2: 1.75}.get(personality, 1.45)
   key = {0: 'followAggressiveMeters', 1: 'followStandardMeters', 2: 'followRelaxedMeters'}.get(personality, 'followStandardMeters')
   speed = max(0., v_ego)
-  native = 6. + t_follow * speed
+  native = 6. + speed ** 2 / (2. * 2.5) + t_follow * speed
   stop_policy=stop_distance_policy(config)
-  stop_adjust = stopped_gap_reference(stop_policy['rawStopTargetMeters'], speed, [speed], [True])[0] * (speed + 10.)
-  moving_adjust = moving_gap_reference(config[key], speed, [speed], [True], t_follow)[0] * (speed + 10.) if config['followDistanceEnabled'] else 0.
-  return dict(requestedFollowMeters=config[key], nominalFollowGapMeters=round(native + stop_adjust + moving_adjust, 2),
-              nativeMovingGapMeters=round(native, 2), followDistancePreferenceEnabled=config['followDistanceEnabled'],
+  safety_floor = 2.5 + speed ** 2 / (2. * 2.5) + t_follow * speed
+  blend = min(1., max(0., (speed - 2.) / 3.))
+  configured_target = stop_policy['rawStopTargetMeters'] + blend * (max(5., min(80., config[key])) - stop_policy['rawStopTargetMeters'])
+  comfort_target = configured_target if config['followDistanceEnabled'] else native
+  return dict(requestedFollowMeters=config[key], nominalFollowGapMeters=round(comfort_target, 2),
+              nativeMovingGapMeters=round(native, 2), dynamicSafetyFloorMeters=round(safety_floor, 2),
+              followDistancePreferenceEnabled=config['followDistanceEnabled'],
               configuredStopGapMeters=stop_policy['rawStopTargetMeters'], **stop_policy,
-              followPolicyNote='显示值为同速前车的稳态舒适目标；前车减速、视觉误差及模型停车可扩大实际间距。高速仍保留原时距，低速平滑过渡到跟停距离。')
+              followPolicyNote='设定值用于MPC舒适目标；速度相关危险区、前车制动距离和执行器约束仍生效，实际间距可高于设定值。低速由跟停参考平滑过渡到行驶设定值。')
 
 
 def positive_accel_output(accel, gain, upper):

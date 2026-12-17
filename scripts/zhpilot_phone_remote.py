@@ -133,7 +133,7 @@ def handle(request):
   if action == "tuneStatus":
     from openpilot.common.zhpilot_app_params import applied_status
     from cereal import messaging
-    services=["roadCameraState", "wideRoadCameraState", "modelDataV2SP", "carState", "carStateSP", "carControlSP", "controlsState", "longitudinalPlan", "modelV2", "selfdriveState", "carControl", "pandaStates", "carOutput", "radarState", "liveDelay", "longitudinalPlanSP"]
+    services=["roadCameraState", "wideRoadCameraState", "modelDataV2SP", "carState", "carStateSP", "carControlSP", "controlsState", "longitudinalPlan", "modelV2", "selfdriveState", "carControl", "pandaStates", "carOutput", "radarState", "liveTracks", "liveDelay", "longitudinalPlanSP"]
     sm = messaging.SubMaster(services, poll="carState")
     deadline=time.monotonic()+1.
     while time.monotonic()<deadline:
@@ -183,6 +183,22 @@ def handle(request):
         status['selectedLateralDelay']=round(get_lat_delay(params, sm['liveDelay'].lateralDelay, cp.steerActuatorDelay), 3)
     from openpilot.common.zhpilot_app_params import get_control_params, CONTROL_PARAM_FILE
     config=get_control_params()
+    status['leadDistanceOffsetMeters']=config['leadDistanceOffsetMeters']
+    status['leadDistanceCompensationNote']='V3.3.9原车测距补偿固定0米，跟停参考默认3米且APP可调3～10米。'
+    status['followStopDistanceMeters']=config['followStopDistanceMeters']
+    cp_bytes=params.get('CarParams') or params.get('CarParamsPersistent')
+    if cp_bytes:
+      from cereal import car
+      cp=messaging.log_from_bytes(cp_bytes, car.CarParams)
+      if cp.carFingerprint == 'GWM_HAVAL_RAPTOR_23_24':
+        status['leadDistanceSource']='原车前视目标：0x2B8距离/相对速度，0x2AB有效状态与距离回显；无C3X视觉测距回退'
+        status['leadDistanceCompensationNote']='显示和纵向使用原车原始测距；旧−2米补偿不执行。跟停参考默认3米且APP可调3～10米；危险区随车速增长。300毫秒是接收器新鲜度上限，非已确认原车超时。'
+        tracks=sm['liveTracks']
+        status['oemTargetDataHealthy']=bool(fresh('liveTracks') and not any(tracks.errors.to_dict().values()))
+        if status['oemTargetDataHealthy'] and len(tracks.points):
+          status['leadRawDistanceMeters']=round(tracks.points[0].dRel, 3)
+          status['leadRawRelativeSpeedMps']=round(tracks.points[0].vRel, 3)
+          status['leadTrackGeneration']=tracks.points[0].trackId
     from openpilot.common.zhpilot_app_params import maneuver_runtime_status
     runtime=maneuver_runtime_status()
     try: requested_timer=int(params.get('AutoLaneChangeTimer',return_default=True))
@@ -199,60 +215,34 @@ def handle(request):
       status['autoLaneChangeDelaySeconds']=runtime.get('autoDelaySeconds')
       status['modelManeuverState']=runtime.get('intentState')
       status['modelLaneChangeState']=runtime.get('laneChangeState')
-    if fresh('carStateSP'):
-      pattern=sm['carStateSP'].turnSignalPattern
-      status['signalPattern']=f"周期{pattern.cycle} / {pattern.pulses}闪 / "+{'none':'空闲','counting':'计数中','preparing':'第三闪准备','short':'三闪停止，申请变道','turn':'第四闪，转弯待确认','ended':'结束','invalid':'数据无效'}.get(pattern.state,'未确认')
-      if requested_mode!=3:
-        maneuver='未选择三闪模式；当前按所选打灯意图执行'
-      elif not runtime['confirmed']:
+    if fresh('carState'):
+      cs=sm['carState']
+      status['signalPattern']='闪烁次数分类已停用'
+      status['turnSignalInput']='左转向灯' if cs.leftBlinker and not cs.rightBlinker else '右转向灯' if cs.rightBlinker and not cs.leftBlinker else '双灯/无单侧转向灯'
+      if not runtime['confirmed']:
         maneuver='等待模型进程回传实际执行状态'
       elif not status['blinkerIntentApplied'] or not status['laneChangeTimerApplied']:
-        maneuver='持久参数已读取，模型进程尚未确认当前选项，请稍后刷新'
+        maneuver='持久参数已读取，模型进程尚未确认当前设置，请稍后刷新'
+      elif cs.brakePressed:
+        maneuver='制动踏板已踩下，意图已撤销'
       elif runtime.get('blindspotLatched'):
-        maneuver='本轮盲区保护已锁止；清空盲区后需关灯并重新打灯'
-      elif runtime.get('patternCycle')==pattern.cycle and runtime.get('patternConsumed') and runtime.get('laneChangeState')=='off':
-        maneuver='本轮信号已执行或被保护撤销；重新打灯才能再次申请'
-      elif not pattern.valid:
-        maneuver='闪灯数据无效，禁止执行'
+        maneuver='盲区保护已阻断本轮；清空盲区后需关灯并重新打灯'
       elif not status.get('opLateralRequested'):
         maneuver='横向未激活：检查接管状态、停车抑制和打灯暂停横向设置'
-      elif sm['carState'].brakePressed:
-        maneuver='制动踏板已踩下，意图已撤销'
-      elif pattern.state in ('short','turn'):
-        direction=int(pattern.direction)
-        blocked=sm['carState'].leftBlindspot if direction>0 else sm['carState'].rightBlindspot
-        speed=sm['carState'].vEgo
-        same_push=sm['carState'].steeringPressed and sm['carState'].steeringTorque*direction>0
-        if speed<10./3.6: maneuver='车速需达到10公里/小时'
-        elif blocked: maneuver='盲区有车，禁止执行本轮意图'
-        elif pattern.state=='short':
-          if requested_timer==-1: maneuver='三闪已识别；打灯变道方式为关闭'
-          elif requested_timer>0: maneuver='三闪已识别；按所选自动延时申请变道，无需轻推'
-          elif not same_push: maneuver='三闪已识别；手动确认档，请向同侧轻推方向盘'
-          else: maneuver='变道确认已满足，等待模型轨迹与原有保护条件'
-        else:
-          try: turn_limit=min(20.,float(params.get('LaneTurnValue',return_default=True)))*1.609344
-          except (ValueError,TypeError): turn_limit=30.6
-          if speed>turn_limit/3.6: maneuver=f'第四闪已识别；等待减速至约{turn_limit:.0f}公里/小时'
-          elif not same_push and not runtime.get('turnConfirmed'): maneuver='第四闪已识别；转弯仍需同向轻推确认'
-          else: maneuver='转弯意图已确认，实际轨迹由原生模型提供'
+      elif cs.leftBlinker == cs.rightBlinker:
+        maneuver='等待单侧转向灯输入'
+      elif runtime.get('intentState') == 'turn':
+        maneuver='转弯意图已确认，实际轨迹由原生模型提供' if runtime.get('turnConfirmed') else '等待原有同向转向确认与转弯保护条件'
+      elif runtime.get('laneChangeState') == 'laneChangeStarting':
+        maneuver='变道请求已进入模型，继续受原有盲区与车辆保护约束'
+      elif runtime.get('laneChangeState') == 'preLaneChange':
+        maneuver='等待方向盘确认或自动延时及盲区保护通过'
       else:
-        maneuver='等待闪灯序列：第三闪停止并确认无第四闪后变道，第四闪继续为转弯'
+        maneuver='按当前转向灯意图和原有横向控制保护判断'
       status['maneuverStatus']=maneuver
-    if status.get('carStateValid'):
-      cs=sm['carState']
-      status['standstillSteeringGuard']=('静止转向抑制；不强制回正' if cs.standstill or cs.vEgo<=.3001 else
-        '横向转向已激活' if status.get('opLateralRequested') else '等待起步稳定或其他接管条件')
-    if fresh('carControlSP'):
-      for item in sm['carControlSP'].params:
-        if item.key=='ZhpilotUphillCalibrationV1' and len(item.value)<=2048:
-          try:
-            grade=json.loads(bytes(item.value));status['uphillCompensationState']=grade.get('mode',grade.get('reason','未执行'))
-            status['uphillExtraGasPercent']=grade.get('extraPct',0.);status['uphillSuggestedGasPercent']=grade.get('suggestedExtraPct',0.)
-          except (ValueError,TypeError):pass
-    status['blinkerIntentSelection']={0:'按阈值自动选择',1:'明确变道',2:'明确转弯',3:'三闪停止变道/持续闪转弯'}[int(config.get('blinkerIntentMode',0))]
+    status['blinkerIntentSelection']={0:'按低速阈值自动选择',1:'明确变道',2:'明确转弯'}[int(config.get('blinkerIntentMode',0))]
     status['rampFeatureState']='未执行：等待原车高德路线、车道拓扑和原车灯控接口'
-    status['stalkStageState']='按闪灯时序分类：三闪后停止申请变道，第四闪继续判为转弯；不是拨杆档位检测'
+    status['stalkStageState']='已停用闪烁次数与拨杆档位推断'
     status['objectDetectionStatus']='关闭'
     if config.get('objectDetectionEnabled',False):
       status['objectDetectionStatus']='驻车检测准备中'
@@ -286,6 +276,9 @@ def handle(request):
       status['greenLaunchPermit']=planner_runtime.get('greenLaunchPermit',False)
       status['greenLaunchGateSatisfied']=planner_runtime.get('greenGateSatisfied',False)
       status['greenLaunchReleaseReason']=planner_runtime.get('releaseReason','状态未提供')
+      status['leadFollowRelease']=planner_runtime.get('leadFollowRelease',False)
+      status['stopBrakeGuardActive']=planner_runtime.get('stopBrakeGuardActive',False)
+      status['stopBrakeRequiredDecel']=planner_runtime.get('stopBrakeRequiredDecel',0.0)
       status['stopMarginMeters']=1.0
     status['tuningApplied'] = applied_status()
     return {"ok": True, "status": status}
