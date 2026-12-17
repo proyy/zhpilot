@@ -145,9 +145,11 @@ zhpilot_platform_bootstrap() {
     # loggerd / encoderd / bootlog: Darwin binaries (the snapshot ships Linux
     # aarch64 only). Custom minimal SConstruct in scripts/ (no upstream
     # system/loggerd/SConscript in this snapshot).
-    if [ "$(uname -s)" = "Darwin" ] && file system/loggerd/loggerd 2>/dev/null | grep -q ELF; then
+    if [ "$(uname -s)" = "Darwin" ]; then
       echo "==> 编译 loggerd / encoderd / bootlog ..."
-      rm -f system/loggerd/loggerd system/loggerd/encoderd system/loggerd/bootlog
+      if file system/loggerd/loggerd 2>/dev/null | grep -q ELF; then
+        rm -f system/loggerd/loggerd system/loggerd/encoderd system/loggerd/bootlog
+      fi
       "$scons" -f scripts/zhpilot_platform_loggerd_sconstruct.py -Q || {
         echo "!! loggerd 编译失败" >&2
         return 1
@@ -156,9 +158,11 @@ zhpilot_platform_bootstrap() {
 
     # pandad: the shipped C++ pandad is Linux aarch64 (and SPI-only). Build a
     # Darwin USB-capable one (panda_comms USB handle + spi_darwin stub).
-    if [ "$(uname -s)" = "Darwin" ] && { [ ! -x selfdrive/pandad/pandad ] || file selfdrive/pandad/pandad 2>/dev/null | grep -q ELF; }; then
+    if [ "$(uname -s)" = "Darwin" ]; then
       echo "==> 编译 pandad (Darwin / USB panda) ..."
-      rm -f selfdrive/pandad/pandad
+      if [ ! -x selfdrive/pandad/pandad ] || file selfdrive/pandad/pandad 2>/dev/null | grep -q ELF; then
+        rm -f selfdrive/pandad/pandad
+      fi
       "$scons" -f scripts/zhpilot_platform_pandad_sconstruct.py -Q || {
         echo "!! pandad 编译失败" >&2
         return 1

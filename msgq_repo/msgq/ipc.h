@@ -10,7 +10,10 @@
 
 
 #ifdef __APPLE__
-#define CLOCK_BOOTTIME CLOCK_MONOTONIC
+// Python time.monotonic_ns() on macOS is mach_absolute_time (CLOCK_UPTIME_RAW).
+// CLOCK_MONOTONIC includes system sleep time (24h+ difference here), which made
+// pandad compare logMonoTime against a different epoch ("sendcan too old to send").
+#define CLOCK_BOOTTIME CLOCK_UPTIME_RAW
 #endif
 
 #define MSG_MULTIPLE_PUBLISHERS 100

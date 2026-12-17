@@ -64,9 +64,9 @@ class Camera:
         # the IMX678 exposes 3840x2160 as NV12; setting properties afterwards
         # can leave the default 1552x1552 stream in place.
         cap = cv.VideoCapture(int(ci), cv.CAP_AVFOUNDATION,
-                              [cv.CAP_PROP_FRAME_WIDTH, float(width),
-                               cv.CAP_PROP_FRAME_HEIGHT, float(height),
-                               cv.CAP_PROP_FPS, float(fps)])
+                              [int(cv.CAP_PROP_FRAME_WIDTH), int(width),
+                               int(cv.CAP_PROP_FRAME_HEIGHT), int(height),
+                               int(cv.CAP_PROP_FPS), int(round(fps))])
       else:
         cap = cv.VideoCapture(ci)
         if len(fourcc) == 4:
