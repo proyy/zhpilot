@@ -53,6 +53,12 @@ class ModularAssistiveDrivingSystem:
 
     # read params on init
     self.enabled_toggle = self.params.get_bool("Mads")
+    if self.CP.brand == "gwm":
+      # GWM panda safety has no controls_allowed_lateral (steering tx only
+      # accepts controls_allowed), so lateral-only MADS can never be enforced:
+      # after a main-cruise cancel MADS stayed active while panda set
+      # controlsAllowedLateral=false -> "Controls Mismatch: Lateral".
+      self.enabled_toggle = False
     self.main_enabled_toggle = self.params.get_bool("MadsMainCruiseAllowed")
     self.steering_mode_on_brake = read_steering_mode_param(self.CP, self.CP_SP, self.params)
     self.unified_engagement_mode = self.params.get_bool("MadsUnifiedEngagementMode")
