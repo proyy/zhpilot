@@ -137,10 +137,13 @@ class TestGwmReceive(unittest.TestCase):
 
     original = _stalk_packet(packer, 0, AP_ENABLE_COMMAND=1, AP_CANCEL_COMMAND=0)
     before = bytes(original[0].data)
+    # CANPacket_t.data is a 64-byte buffer; the stalk frame itself is 8 bytes.
+    # make_CANPacket derives the DLC from len(data), so pass only the frame.
+    frame = before[:8]
 
     # This is the camera-side copy. The board creates it, then calls
     # safety_fwd_modify before sending; the vehicle-side original is untouched.
-    forwarded = libsafety_py.make_CANPacket(original[0].addr, 0, before)
+    forwarded = libsafety_py.make_CANPacket(original[0].addr, 0, frame)
     safety.safety_fwd_modify(forwarded)
     after = bytes(forwarded[0].data)
     self.assertEqual(after[5], before[5] & 0x7F)  # AP_ENABLE cleared
@@ -157,7 +160,7 @@ class TestGwmReceive(unittest.TestCase):
 
     # With the flag off the forwarded copy is unchanged (legacy shared button).
     safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7 | (140 << 4))
-    legacy = libsafety_py.make_CANPacket(original[0].addr, 0, before)
+    legacy = libsafety_py.make_CANPacket(original[0].addr, 0, frame)
     safety.safety_fwd_modify(legacy)
     self.assertEqual(bytes(legacy[0].data), before)
 
