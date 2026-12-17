@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import os
+
 from cereal import car, custom
 from openpilot.common.gps import get_gps_location_service
 from openpilot.common.params import Params
@@ -40,7 +42,13 @@ def main():
 
       ldw.update(sm.frame, sm['modelV2'], sm['carState'], sm['carControl'])
       msg = messaging.new_message('driverAssistance')
-      msg.valid = sm.all_checks(['carState', 'carControl', 'modelV2', 'liveParameters'])
+      # standalone hosts (USE_LOCATION=0) intentionally have no liveParameters
+      # publisher: don't mark driverAssistance invalid because of it, otherwise
+      # selfdrived raises "Communication Issue Between Processes".
+      check_services = ['carState', 'carControl', 'modelV2']
+      if os.getenv("USE_LOCATION", "1") != "0":
+        check_services.append('liveParameters')
+      msg.valid = sm.all_checks(check_services)
       msg.driverAssistance.leftLaneDeparture = ldw.left
       msg.driverAssistance.rightLaneDeparture = ldw.right
       pm.send('driverAssistance', msg)
