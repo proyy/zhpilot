@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import platform
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -86,29 +87,50 @@ def list_v4l2_capture_nodes(name_dir: str = "/sys/class/video4linux") -> list[tu
   return out
 
 
+def _avfoundation_ffmpeg_candidates(explicit: str | None):
+  seen: set[str] = set()
+  preferred = [explicit, os.getenv("OPENPILOT_FFMPEG"), "/opt/homebrew/bin/ffmpeg",
+               "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"]
+  path_ffmpeg = shutil.which("ffmpeg")
+  if path_ffmpeg:
+    preferred.append(path_ffmpeg)
+  for candidate in preferred:
+    if candidate and candidate not in seen:
+      seen.add(candidate)
+      yield candidate
+
+
 def list_avfoundation_video_devices(ffmpeg: str | None = None) -> list[tuple[int, str]]:
-  """Best-effort macOS AVFoundation video device list (via ffmpeg, when installed)."""
-  ffmpeg = ffmpeg or os.getenv("OPENPILOT_FFMPEG") or "ffmpeg"
-  try:
-    result = subprocess.run(
-      [ffmpeg, "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
-      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=5, check=False)
-  except (FileNotFoundError, subprocess.SubprocessError, OSError):
-    return []
-  devices: list[tuple[int, str]] = []
-  in_video = False
-  for line in result.stdout.splitlines():
-    if "AVFoundation video devices:" in line:
-      in_video = True
+  """Best-effort macOS AVFoundation video device list (via ffmpeg, when installed).
+
+  Try the system ffmpeg before a PATH one: the vendored FFmpeg python package
+  puts an ffmpeg in .venv/bin (which the launcher puts first in PATH) that is
+  built without AVFoundation and rejects -list_devices.
+  """
+  for candidate in _avfoundation_ffmpeg_candidates(ffmpeg):
+    try:
+      result = subprocess.run(
+        [candidate, "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=5, check=False)
+    except (FileNotFoundError, subprocess.SubprocessError, OSError):
       continue
-    if "AVFoundation audio devices:" in line:
-      break
-    if not in_video:
+    if "AVFoundation video devices:" not in result.stdout:
       continue
-    m = re.search(r"\]\s+\[(\d+)\]\s+(.+?)\s*$", line)
-    if m and not m.group(2).lower().startswith("capture screen"):
-      devices.append((int(m.group(1)), m.group(2)))
-  return devices
+    devices: list[tuple[int, str]] = []
+    in_video = False
+    for line in result.stdout.splitlines():
+      if "AVFoundation video devices:" in line:
+        in_video = True
+        continue
+      if "AVFoundation audio devices:" in line:
+        break
+      if not in_video:
+        continue
+      m = re.search(r"\]\s+\[(\d+)\]\s+(.+?)\s*$", line)
+      if m and not m.group(2).lower().startswith("capture screen"):
+        devices.append((int(m.group(1)), m.group(2)))
+    return devices
+  return []
 
 
 class CameraNotFound(RuntimeError):

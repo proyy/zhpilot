@@ -81,7 +81,16 @@ AGNOS 12 上，启动脚本会把随包 Raylib 6 替换为设备自带的 Raylib
 - 首次启动自动准备依赖 + 编译：无 `uv` 时自动安装；`uv sync --frozen --extra dev --extra testing`
   装 Python 依赖（含 webcam 的 opencv）；`scons` 编译 msgq / rednose EKF / common params 绑定与
   panda 固件（已就绪则跳过）。`ZHPILOT_PLATFORM_SKIP_DEPS=1` / `ZHPILOT_PLATFORM_SKIP_BUILD=1` 可跳过。
-- 说明：macOS / Pad 尚未实机验证；平台新代码见 `common/zhpilot_platform.py` 与 `scripts/zhpilot_platform_*`。
+- macOS 额外编译：loggerd / encoderd / bootlog（Darwin 版）、acados MPC（longitudinal / lateral）、
+  并把 `selfdrive/modeld/models/driving_supercombo.onnx` 按本机 tinygrad 后端编译成模型 pickle
+  （macOS=METAL，Pad5=CL）。产物 `~/.comma<prefix>/media/0/models/driving_supercombo_<backend>.pkl`
+  经 `COMBINED_MODEL_PKL` 使用，已编译则跳过。`ZHPILOT_PLATFORM_SKIP_MODEL=1` 可跳过。
+- 大屏 UI：`BIG=1`（2160×1080）。Pad5 的 bootstrap 会安装 `third_party/raylib_weston` 的 Weston
+  raylib wheel 并设 `RAYLIB_BACKEND=weston`；macOS 用 `RAYLIB_BACKEND=desktop`。
+- 没有插摄像头也能启动：manager 的 PythonProcess preimport 失败不再中断启动，webcamerad 会等待
+  摄像头接入；插上后自动重试。
+- 说明：macOS 已在本机验证启动与 Metal 模型编译/推理；Pad 5 的 CL 与 Weston 大屏路径仍需实机验证。
+  平台新代码见 `common/zhpilot_platform.py` 与 `scripts/zhpilot_platform_*`。
 
 ## 全链路适配
 DBC、状态（carstate）、控制（carcontroller）、执行（gwmcan）、panda 安全（`opendbc/safety/modes/gwm.h`）均按两车分别适配：

@@ -142,8 +142,8 @@ msgid "Change Language"
 msgstr "更改语言"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Changing this setting will restart sunnypilot if the car is powered on."
-msgstr "车辆通电时更改此设置将重启 sunnypilot。"
+msgid "Changing this setting will restart zhpilot if the car is powered on."
+msgstr "车辆通电时更改此设置将重启 zhpilot。"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Choose your sponsorship tier and confirm your support"
@@ -170,8 +170,8 @@ msgid "Decline"
 msgstr "拒绝"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "Decline, uninstall sunnypilot"
-msgstr "拒绝并卸载 sunnypilot"
+msgid "Decline, uninstall zhpilot"
+msgstr "拒绝并卸载 zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Developer"
@@ -234,8 +234,8 @@ msgid "EXPERIMENTAL MODE ON"
 msgstr "实验模式已开启"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "Early Access: Become a sunnypilot Sponsor"
-msgstr "抢先体验：成为 sunnypilot 赞助者"
+msgid "Early Access: Become a zhpilot Sponsor"
+msgstr "抢先体验：成为 zhpilot 赞助者"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
@@ -263,16 +263,16 @@ msgid "Enable Tethering"
 msgstr "启用网络共享"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable driver monitoring even when sunnypilot is not engaged."
-msgstr "即使 sunnypilot 未接管，也启用驾驶员监控。"
+msgid "Enable driver monitoring even when zhpilot is not engaged."
+msgstr "即使 zhpilot 未接管，也启用驾驶员监控。"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable sunnypilot"
-msgstr "启用 sunnypilot"
+msgid "Enable zhpilot"
+msgstr "启用 zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable the sunnypilot longitudinal control (alpha) toggle to allow Experimental mode."
-msgstr "启用 sunnypilot 纵向控制（测试版）后，才能启用实验模式。"
+msgid "Enable the zhpilot longitudinal control (alpha) toggle to allow Experimental mode."
+msgstr "启用 zhpilot 纵向控制（测试版）后，才能启用实验模式。"
 
 #: system/ui/widgets/network.py
 msgid "Enter APN"
@@ -363,16 +363,16 @@ msgid "IP Address"
 msgstr "IP 地址"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.sunnypilot.ai"
-msgstr "如果赞助状态没有更新，请前往社区论坛 https://community.sunnypilot.ai 联系版主。"
+msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.zhpilot.cn"
+msgstr "如果赞助状态没有更新，请前往社区论坛 https://community.zhpilot.cn 联系版主。"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Install Update"
 msgstr "安装更新"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "Join our Community Forum at https://community.sunnypilot.ai and reach out to a moderator if you have issues"
-msgstr "如遇到问题，请访问社区论坛 https://community.sunnypilot.ai 联系版主。"
+msgid "Join our Community Forum at https://community.zhpilot.cn and reach out to a moderator if you have issues"
+msgstr "如遇到问题，请访问社区论坛 https://community.zhpilot.cn 联系版主。"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Joystick Debug Mode"
@@ -574,8 +574,8 @@ msgid "Review Training Guide"
 msgstr "查看训练指南"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
-msgid "Review the rules, features, and limitations of sunnypilot"
-msgstr "查看 sunnypilot 的规则、功能和限制"
+msgid "Review the rules, features, and limitations of zhpilot"
+msgstr "查看 zhpilot 的规则、功能和限制"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "SELECT"
@@ -702,12 +702,12 @@ msgid "Waiting to start"
 msgstr "等待开始"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "Welcome to sunnypilot"
-msgstr "欢迎使用 sunnypilot"
+msgid "Welcome to zhpilot"
+msgstr "欢迎使用 zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "When enabled, pressing the accelerator pedal will disengage sunnypilot."
-msgstr "启用后，踩下加速踏板会退出 sunnypilot。"
+msgid "When enabled, pressing the accelerator pedal will disengage zhpilot."
+msgstr "启用后，踩下加速踏板会退出 zhpilot。"
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "Wi-Fi"
@@ -722,12 +722,12 @@ msgid "Wrong password"
 msgstr "密码错误"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "You must accept the Terms of Service in order to use sunnypilot."
-msgstr "接受服务条款后才能使用 sunnypilot。"
+msgid "You must accept the Terms of Service in order to use zhpilot."
+msgstr "接受服务条款后才能使用 zhpilot。"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "You must accept the Terms of Service to use sunnypilot. Read the latest terms at https://sunnypilot.ai/terms before continuing."
-msgstr "接受服务条款后才能使用 sunnypilot。请先阅读最新条款：https://sunnypilot.ai/terms。"
+msgid "You must accept the Terms of Service to use zhpilot. Read the latest terms at https://zhpilot.cn/terms before continuing."
+msgstr "接受服务条款后才能使用 zhpilot。请先阅读最新条款：https://zhpilot.cn/terms。"
 
 #: openpilot/selfdrive/ui/onroad/driver_camera_dialog.py
 msgid "camera starting"
@@ -798,20 +798,20 @@ msgid "right"
 msgstr "右"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
-msgid "sunnypilot Longitudinal Control (Alpha)"
-msgstr "sunnypilot 纵向控制（测试版）"
+msgid "zhpilot Longitudinal Control (Alpha)"
+msgstr "zhpilot 纵向控制（测试版）"
 
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
-msgid "sunnypilot Unavailable"
-msgstr "sunnypilot 不可用"
+msgid "zhpilot Unavailable"
+msgstr "zhpilot 不可用"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "sunnypilot longitudinal control may come in a future update."
-msgstr "sunnypilot 纵向控制可能会在后续版本推出。"
+msgid "zhpilot longitudinal control may come in a future update."
+msgstr "zhpilot 纵向控制可能会在后续版本推出。"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
-msgid "sunnypilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
-msgstr "使用 sunnypilot 时，设备安装角度需保持在左右各 4°、向上 5°、向下 9°以内。"
+msgid "zhpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
+msgstr "使用 zhpilot 时，设备安装角度需保持在左右各 4°、向上 5°、向下 9°以内。"
 
 #: system/ui/widgets/network.py
 msgid "unmetered"
@@ -885,15 +885,15 @@ msgid "Warning: This grants SSH access to all public keys in your GitHub setting
 msgstr "警告：这会向您 GitHub 设置中的全部公钥授予 SSH 访问权限。请只输入您自己的 GitHub 用户名。comma 员工绝不会要求您添加他们的用户名。"
 
 # zhpilot C3X Chinese coverage
-msgid "<b>WARNING: sunnypilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>On this car, sunnypilot defaults to the car's built-in ACC instead of sunnypilot's longitudinal control. Enable this to switch to sunnypilot longitudinal control. Enabling Experimental mode is recommended when enabling sunnypilot longitudinal control alpha. Changing this setting will restart sunnypilot if the car is powered on."
+msgid "<b>WARNING: zhpilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>On this car, zhpilot defaults to the car's built-in ACC instead of zhpilot's longitudinal control. Enable this to switch to zhpilot longitudinal control. Enabling Experimental mode is recommended when enabling zhpilot longitudinal control alpha. Changing this setting will restart zhpilot if the car is powered on."
 msgstr "<b>警告：本车型的纵向控制仍为早期测试功能，可能使自动紧急制动（AEB）失效。</b><br><br>本车型默认使用原车自适应巡航。开启此项可切换到系统纵向控制，建议同时启用实验模式。车辆通电时更改此项会重启驾驶程序。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot is continuously calibrating, resetting is rarely required. Resetting calibration will restart sunnypilot if the car is powered on."
+msgid "zhpilot is continuously calibrating, resetting is rarely required. Resetting calibration will restart zhpilot if the car is powered on."
 msgstr "系统会持续自动校准，通常无需重置。车辆通电时重置校准会重启驾驶程序。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgid "zhpilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
 msgstr "系统通过观察人类驾驶来学习。\n\n大量数据上传模式可增加训练数据上传量，帮助改进驾驶模型。更多数据支持更大的模型和更好的实验模式。"
 
 # zhpilot C3X Chinese coverage
@@ -901,11 +901,11 @@ msgid "For maximum effectiveness, bring your device inside and connect to a good
 msgstr "为提高上传效率，建议每周将设备带到室内，连接可靠的 USB-C 电源及无线网络。\n\n使用热点或不限流量的电话卡时，也可以在行驶中上传。\n\n常见问题\n\n驾驶方式或地点有要求吗？没有，请正常驾驶。\n\n会上传全部行驶分段吗？不会，系统会选择部分分段。\n\n应使用什么 USB-C 电源？支持快充的手机或笔记本电源通常即可。\n\n软件版本有要求吗？有，只有官方上游版本及特定分支的数据可用于训练。"
 
 # zhpilot C3X Chinese coverage
-msgid "Use the sunnypilot system for adaptive cruise control and lane keep driver assistance. Your attention is required at all times to use this feature."
+msgid "Use the zhpilot system for adaptive cruise control and lane keep driver assistance. Your attention is required at all times to use this feature."
 msgstr "启用系统的自适应巡航和车道保持辅助。使用此功能时，驾驶员必须始终专注驾驶。"
 
 # zhpilot C3X Chinese coverage
-msgid "Standard is recommended. In aggressive mode, sunnypilot will follow lead cars closer and be more aggressive with the gas and brake. In relaxed mode sunnypilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgid "Standard is recommended. In aggressive mode, zhpilot will follow lead cars closer and be more aggressive with the gas and brake. In relaxed mode zhpilot will stay further away from lead cars. On supported cars, you can cycle through these personalities with your steering wheel distance button."
 msgstr "建议使用标准模式。积极模式跟车更近，加减速更积极；舒缓模式跟车更远。支持的车型可通过方向盘车距键切换。"
 
 # zhpilot C3X Chinese coverage
@@ -913,11 +913,11 @@ msgid "Receive alerts to steer back into the lane when your vehicle drifts over 
 msgstr "车速超过每小时 50 公里，未打转向灯而偏离检测到的车道线时，提示驾驶员转回车道。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot defaults to driving in chill mode. Experimental mode enables alpha-level features that aren't ready for chill mode. Experimental features are listed below:<br><h4>End-to-End Longitudinal Control</h4><br>Let the driving model control the gas and brakes. sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs. Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; mistakes should be expected.<br><h4>New Driving Visualization</h4><br>The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. The Experimental mode logo will also be shown in the top right corner."
+msgid "zhpilot defaults to driving in chill mode. Experimental mode enables alpha-level features that aren't ready for chill mode. Experimental features are listed below:<br><h4>End-to-End Longitudinal Control</h4><br>Let the driving model control the gas and brakes. zhpilot will drive as it thinks a human would, including stopping for red lights and stop signs. Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; mistakes should be expected.<br><h4>New Driving Visualization</h4><br>The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. The Experimental mode logo will also be shown in the top right corner."
 msgstr "系统默认使用舒适模式。实验模式提供尚未达到舒适模式成熟度的早期功能：<br><h4>端到端纵向控制</h4><br>驾驶模型控制油门和刹车，尝试按照人类驾驶习惯行驶，包括在红灯和停车标志前停车。模型决定车速，设定巡航速度仅作为上限。此功能仍处于早期阶段，可能出现错误。<br><h4>新的驾驶可视化</h4><br>低速时切换到广角道路摄像头，更好地显示转弯；右上角显示实验模式图标。"
 
 # zhpilot C3X Chinese coverage
-msgid "An alpha version of sunnypilot longitudinal control can be tested, along with Experimental mode, on non-release branches."
+msgid "An alpha version of zhpilot longitudinal control can be tested, along with Experimental mode, on non-release branches."
 msgstr "非正式发布分支可以测试早期纵向控制及实验模式。"
 
 # zhpilot C3X Chinese coverage
@@ -997,7 +997,7 @@ msgid "Disable"
 msgstr "停用"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnylink is designed to be enabled as part of sunnypilot's core functionality. If sunnylink is disabled, features such as settings management, remote monitoring, real-time dashboards will be unavailable."
+msgid "sunnylink is designed to be enabled as part of zhpilot's core functionality. If sunnylink is disabled, features such as settings management, remote monitoring, real-time dashboards will be unavailable."
 msgstr "远程云服务是系统的核心功能之一。关闭后，设置管理、远程监控和实时仪表板等服务将不可用。"
 
 # zhpilot C3X Chinese coverage
@@ -1021,7 +1021,7 @@ msgid "Near"
 msgstr "近"
 
 # zhpilot C3X Chinese coverage
-msgid "When enabled, sunnypilot will attempt to manage the built-in cruise control buttons by emulating button presses for limited longitudinal control."
+msgid "When enabled, zhpilot will attempt to manage the built-in cruise control buttons by emulating button presses for limited longitudinal control."
 msgstr "启用后，系统通过模拟原车巡航按键实现有限的纵向控制。"
 
 # zhpilot C3X Chinese coverage
@@ -1029,11 +1029,11 @@ msgid "Intelligent Cruise Button Management is currently unavailable on this pla
 msgstr "本车型暂不支持智能巡航按键管理。"
 
 # zhpilot C3X Chinese coverage
-msgid "Disable the sunnypilot Longitudinal Control (alpha) toggle to allow Intelligent Cruise Button Management."
+msgid "Disable the zhpilot Longitudinal Control (alpha) toggle to allow Intelligent Cruise Button Management."
 msgstr "关闭系统早期纵向控制后，才可使用智能巡航按键管理。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot Longitudinal Control is the default longitudinal control for this platform."
+msgid "zhpilot Longitudinal Control is the default longitudinal control for this platform."
 msgstr "本车型默认使用系统纵向控制。"
 
 # zhpilot C3X Chinese coverage
@@ -1041,7 +1041,7 @@ msgid "Enable custom Short & Long press increments for cruise speed increase/dec
 msgstr "自定义短按和长按巡航速度增减键时的调整步进。"
 
 # zhpilot C3X Chinese coverage
-msgid "This feature can only be used with sunnypilot longitudinal control enabled."
+msgid "This feature can only be used with zhpilot longitudinal control enabled."
 msgstr "需要启用系统纵向控制才能使用此功能。"
 
 # zhpilot C3X Chinese coverage
@@ -1089,7 +1089,7 @@ msgid "Enable Dynamic Experimental Control"
 msgstr "启用动态实验控制"
 
 # zhpilot C3X Chinese coverage
-msgid "Enable toggle to allow the model to determine when to use sunnypilot ACC or sunnypilot End to End Longitudinal."
+msgid "Enable toggle to allow the model to determine when to use zhpilot ACC or zhpilot End to End Longitudinal."
 msgstr "允许模型决定何时使用常规自适应巡航或端到端纵向控制。"
 
 # zhpilot C3X Chinese coverage
@@ -1101,7 +1101,7 @@ msgid "Show Advanced Controls"
 msgstr "显示高级设置"
 
 # zhpilot C3X Chinese coverage
-msgid "Toggle visibility of advanced sunnypilot controls.<br>This only changes the visibility of the toggles; it does not change the actual enabled/disabled state."
+msgid "Toggle visibility of advanced zhpilot controls.<br>This only changes the visibility of the toggles; it does not change the actual enabled/disabled state."
 msgstr "调整高级设置项的可见性。<br>此开关只控制显示，不改变功能实际启用状态。"
 
 # zhpilot C3X Chinese coverage
@@ -1129,7 +1129,7 @@ msgid "Error Log"
 msgstr "错误日志"
 
 # zhpilot C3X Chinese coverage
-msgid "View the error log for sunnypilot crashes."
+msgid "View the error log for zhpilot crashes."
 msgstr "查看驾驶程序崩溃的错误日志。"
 
 # zhpilot C3X Chinese coverage
@@ -1225,7 +1225,7 @@ msgid "Reset Settings"
 msgstr "重置设置"
 
 # zhpilot C3X Chinese coverage
-msgid "Are you sure you want to reset all sunnypilot settings to default? Once the settings are reset, there is no going back."
+msgid "Are you sure you want to reset all zhpilot settings to default? Once the settings are reset, there is no going back."
 msgstr "确定将全部系统设置恢复默认吗？此操作无法撤销。"
 
 # zhpilot C3X Chinese coverage
@@ -1521,7 +1521,7 @@ msgid "Disable Updates"
 msgstr "关闭更新"
 
 # zhpilot C3X Chinese coverage
-msgid "Enable the beloved MADS feature. Disable toggle to revert back to stock sunnypilot engagement/disengagement."
+msgid "Enable the beloved MADS feature. Disable toggle to revert back to stock zhpilot engagement/disengagement."
 msgstr "启用模块化辅助驾驶。关闭后恢复原版的辅助驾驶启用和退出行为。"
 
 # zhpilot C3X Chinese coverage
@@ -1569,7 +1569,7 @@ msgid "Enforce Torque Lateral Control"
 msgstr "强制扭矩横向控制"
 
 # zhpilot C3X Chinese coverage
-msgid "Enable this to enforce sunnypilot to steer with Torque lateral control."
+msgid "Enable this to enforce zhpilot to steer with Torque lateral control."
 msgstr "强制系统使用扭矩方式进行横向控制。"
 
 # zhpilot C3X Chinese coverage
@@ -1621,7 +1621,7 @@ msgid "Sponsor Status"
 msgstr "赞助状态"
 
 # zhpilot C3X Chinese coverage
-msgid "Become a sponsor of sunnypilot to get early access to sunnylink features when they become available."
+msgid "Become a sponsor of zhpilot to get early access to sunnylink features when they become available."
 msgstr "赞助项目可在新功能发布时优先体验远程云服务功能。"
 
 # zhpilot C3X Chinese coverage
@@ -1645,11 +1645,11 @@ msgid "Restore Settings"
 msgstr "恢复设置"
 
 # zhpilot C3X Chinese coverage
-msgid "Are you sure you want to backup your current sunnypilot settings?"
+msgid "Are you sure you want to backup your current zhpilot settings?"
 msgstr "确定备份当前系统设置吗？"
 
 # zhpilot C3X Chinese coverage
-msgid "Are you sure you want to restore the last backed up sunnypilot settings?"
+msgid "Are you sure you want to restore the last backed up zhpilot settings?"
 msgstr "确定恢复上次备份的系统设置吗？"
 
 # zhpilot C3X Chinese coverage
@@ -1661,7 +1661,7 @@ msgid "Click the Sponsor button for more details"
 msgstr "点击赞助按钮查看详情"
 
 # zhpilot C3X Chinese coverage
-msgid "Enable sunnylink uploader to allow sunnypilot to upload your driving data to sunnypilot servers. "
+msgid "Enable sunnylink uploader to allow zhpilot to upload your driving data to zhpilot servers. "
 msgstr "启用后允许将行驶数据上传到项目服务器。"
 
 # zhpilot C3X Chinese coverage
@@ -1733,11 +1733,11 @@ msgid "PAST WEEK"
 msgstr "过去一周"
 
 # zhpilot C3X Chinese coverage
-msgid "Display useful metrics below the chevron that tracks the lead car only applicable to cars with sunnypilot longitudinal control."
+msgid "Display useful metrics below the chevron that tracks the lead car only applicable to cars with zhpilot longitudinal control."
 msgstr "在前车标记下方显示实用数据，仅适用于支持系统纵向控制的车型。"
 
 # zhpilot C3X Chinese coverage
-msgid "This feature requires sunnypilot longitudinal control to be available."
+msgid "This feature requires zhpilot longitudinal control to be available."
 msgstr "此功能需要支持系统纵向控制。"
 
 # zhpilot C3X Chinese coverage
@@ -2053,7 +2053,7 @@ msgid "Note: Once lateral control is engaged via UEM, it will remain engaged unt
 msgstr "注意：统一启用模式启动横向控制后，将保持启用，直到通过辅助驾驶按键手动关闭或车辆熄火。"
 
 # zhpilot C3X Chinese coverage
-msgid "Choose how Automatic Lane Centering (ALC) behaves after the brake pedal is manually pressed in sunnypilot."
+msgid "Choose how Automatic Lane Centering (ALC) behaves after the brake pedal is manually pressed in zhpilot."
 msgstr "设置手动踩刹车后车道居中辅助的行为。"
 
 # zhpilot C3X Chinese coverage
@@ -2201,7 +2201,7 @@ msgid "This feature is unavailable while the car is onroad."
 msgstr "车辆处于行驶状态时，此功能不可用。"
 
 # zhpilot C3X Chinese coverage
-msgid "This feature is unavailable because sunnypilot Longitudinal Control (Alpha) is not enabled."
+msgid "This feature is unavailable because zhpilot Longitudinal Control (Alpha) is not enabled."
 msgstr "未启用系统早期纵向控制，此功能不可用。"
 
 # zhpilot C3X Chinese coverage
@@ -2237,15 +2237,15 @@ msgid "Allows the driver to provide limited steering input while openpilot is en
 msgstr "辅助驾驶启用时，允许驾驶员提供有限的转向输入。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot Longitudinal Control must be available and enabled for your vehicle to use this feature."
+msgid "zhpilot Longitudinal Control must be available and enabled for your vehicle to use this feature."
 msgstr "本车型需要支持并启用系统纵向控制，才能使用此功能。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot will not take over control of gas and brakes. Factory Toyota longitudinal control will be used."
+msgid "zhpilot will not take over control of gas and brakes. Factory Toyota longitudinal control will be used."
 msgstr "系统不会接管油门和刹车，将使用丰田原车纵向控制。"
 
 # zhpilot C3X Chinese coverage
-msgid "sunnypilot will allow some Toyota/Lexus cars to auto resume during stop and go traffic. This feature is only applicable to certain models that are able to use longitudinal control. This is an alpha feature. Use at your own risk."
+msgid "zhpilot will allow some Toyota/Lexus cars to auto resume during stop and go traffic. This feature is only applicable to certain models that are able to use longitudinal control. This is an alpha feature. Use at your own risk."
 msgstr "允许部分丰田或雷克萨斯车型在拥堵停车后自动恢复行驶，仅适用于支持系统纵向控制的部分车型。此功能处于早期测试阶段。"
 
 # zhpilot C3X Chinese coverage
@@ -2401,7 +2401,7 @@ msgid "pair with sunnylink"
 msgstr "配对远程云服务"
 
 # zhpilot C3X Chinese coverage
-msgid "become a sunnypilot sponsor"
+msgid "become a zhpilot sponsor"
 msgstr "赞助项目"
 
 # zhpilot translated driving alert
@@ -3053,11 +3053,11 @@ msgid "Device temperature too high. System cooling down before starting. Current
 msgstr "设备温度过高，系统正在冷却，冷却完成后才可启动。当前内部部件温度：%1"
 
 # zhpilot translated driving alert
-msgid "Immediately connect to the internet to check for updates. If you do not connect to the internet, sunnypilot won't engage in %1"
+msgid "Immediately connect to the internet to check for updates. If you do not connect to the internet, zhpilot won't engage in %1"
 msgstr "请立即联网检查更新。如未连接网络，系统将在 %1 后无法启用。"
 
 # zhpilot translated driving alert
-msgid "Connect to internet to check for updates. sunnypilot won't automatically start until it connects to internet to check for updates."
+msgid "Connect to internet to check for updates. zhpilot won't automatically start until it connects to internet to check for updates."
 msgstr "请联网检查更新。连接网络并完成检查后，系统才能自动启动。"
 
 # zhpilot translated driving alert
@@ -3077,11 +3077,11 @@ msgid "Failed to register with comma.ai backend. It will not connect or upload t
 msgstr "无法向 comma.ai 后台注册。设备无法连接或上传至其服务器，也无法获得其支持。若设备购自官方商店，请访问 https://comma.ai/support 提交支持请求。"
 
 # zhpilot translated driving alert
-msgid "sunnypilot was unable to identify your car. Your car is either unsupported or its ECUs are not recognized. Please submit a pull request to add the firmware versions to the proper vehicle. Need help? Join discord.comma.ai."
+msgid "zhpilot was unable to identify your car. Your car is either unsupported or its ECUs are not recognized. Please submit a pull request to add the firmware versions to the proper vehicle. Need help? Join discord.comma.ai."
 msgstr "系统未能识别车辆。车型可能不受支持，或电子控制器版本尚未收录。请提交相应固件版本，或访问 discord.comma.ai 寻求帮助。"
 
 # zhpilot translated driving alert
-msgid "sunnypilot detected a change in the device's mounting position. Ensure the device is fully seated in the mount and the mount is firmly secured to the windshield."
+msgid "zhpilot detected a change in the device's mounting position. Ensure the device is fully seated in the mount and the mount is firmly secured to the windshield."
 msgstr "检测到设备安装位置变化。请确认设备完全装入支架，支架牢固固定在挡风玻璃上。"
 
 # zhpilot translated driving alert
@@ -3106,10 +3106,10 @@ msgstr "系统正在启动"
 msgid "openpilot can't start\ncheck alerts"
 msgstr "系统无法启动\n请查看警报"
 
-msgid "start the car to\nuse sunnypilot"
+msgid "start the car to\nuse zhpilot"
 msgstr "请启动车辆\n以使用辅助驾驶"
 
-msgid "update sunnypilot"
+msgid "update zhpilot"
 msgstr "更新辅助驾驶系统"
 
 msgid "wi-fi"

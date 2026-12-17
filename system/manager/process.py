@@ -1,6 +1,7 @@
 import importlib
 import os
 import signal
+import sys
 import time
 import subprocess
 from collections.abc import Callable, ValuesView
@@ -178,9 +179,15 @@ class PythonProcess(ManagerProcess):
     self.restart_if_crash = restart_if_crash
 
   def prepare(self) -> None:
-    if self.enabled:
+    # Like zpilot: Cocoa/media initialization (cv2/AVFoundation) belongs in the
+    # spawned child, not the manager. A missing camera (or any optional Python
+    # dependency) must not abort manager initialization either.
+    if self.enabled and sys.platform != "darwin":
       cloudlog.info(f"preimporting {self.module}")
-      importlib.import_module(self.module)
+      try:
+        importlib.import_module(self.module)
+      except Exception as e:
+        print(f"failed to import {self.module}: {e}")
 
   def start(self) -> None:
     # In case we only tried a non blocking stop we need to stop it before restarting

@@ -11,6 +11,7 @@ import cereal.messaging as messaging
 import openpilot.system.sentry as sentry
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.utils import atomic_write
+from openpilot.common.macos import MACOS_UI_CLOSED_EXIT_CODE
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
 from openpilot.system.hardware import HARDWARE
@@ -119,6 +120,13 @@ def manager_cleanup() -> None:
   cloudlog.info("everything is dead")
 
 
+def desktop_ui_closed() -> bool:
+  ui_process = managed_processes.get('ui')
+  return bool(sys.platform == "darwin" and ui_process is not None and
+              ui_process.proc is not None and
+              ui_process.proc.exitcode == MACOS_UI_CLOSED_EXIT_CODE)
+
+
 def manager_thread() -> None:
   cloudlog.bind(daemon="manager")
   cloudlog.info("manager start")
@@ -144,6 +152,10 @@ def manager_thread() -> None:
 
   while True:
     sm.update(1000)
+    # Read the close exit code before ensure_running can reap/restart the UI.
+    if desktop_ui_closed():
+      params.put('LastManagerExitReason', 'desktop UI closed')
+      break
 
     started = sm['deviceState'].started
 
@@ -224,7 +236,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-  unblock_stdout()
+  # on macOS, forking after CoreFoundation/AVFoundation is initialised (cv2
+  # imports in process prepare) aborts the child; skip the pty fork there.
+  if sys.platform != "darwin":
+    unblock_stdout()
 
   try:
     main()

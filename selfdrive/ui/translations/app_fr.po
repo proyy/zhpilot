@@ -142,8 +142,8 @@ msgid "Change Language"
 msgstr "Changer la langue"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Changing this setting will restart sunnypilot if the car is powered on."
-msgstr "La modification de ce réglage redémarrera sunnypilot si la voiture est sous tension."
+msgid "Changing this setting will restart zhpilot if the car is powered on."
+msgstr "La modification de ce réglage redémarrera zhpilot si la voiture est sous tension."
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Choose your sponsorship tier and confirm your support"
@@ -170,8 +170,8 @@ msgid "Decline"
 msgstr "Refuser"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "Decline, uninstall sunnypilot"
-msgstr "Refuser, désinstaller sunnypilot"
+msgid "Decline, uninstall zhpilot"
+msgstr "Refuser, désinstaller zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Developer"
@@ -234,8 +234,8 @@ msgid "EXPERIMENTAL MODE ON"
 msgstr "MODE EXPÉRIMENTAL ACTIVÉ"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "Early Access: Become a sunnypilot Sponsor"
-msgstr "Accès anticipé : Devenez parrain sunnypilot"
+msgid "Early Access: Become a zhpilot Sponsor"
+msgstr "Accès anticipé : Devenez parrain zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
@@ -263,16 +263,16 @@ msgid "Enable Tethering"
 msgstr "Activer le partage de connexion"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable driver monitoring even when sunnypilot is not engaged."
-msgstr "Activer la surveillance du conducteur même lorsque sunnypilot n'est pas engagé."
+msgid "Enable driver monitoring even when zhpilot is not engaged."
+msgstr "Activer la surveillance du conducteur même lorsque zhpilot n'est pas engagé."
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable sunnypilot"
-msgstr "Activer sunnypilot"
+msgid "Enable zhpilot"
+msgstr "Activer zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Enable the sunnypilot longitudinal control (alpha) toggle to allow Experimental mode."
-msgstr "Activez l'option de contrôle longitudinal sunnypilot (alpha) pour autoriser le mode expérimental."
+msgid "Enable the zhpilot longitudinal control (alpha) toggle to allow Experimental mode."
+msgstr "Activez l'option de contrôle longitudinal zhpilot (alpha) pour autoriser le mode expérimental."
 
 #: system/ui/widgets/network.py
 msgid "Enter APN"
@@ -363,16 +363,16 @@ msgid "IP Address"
 msgstr "Adresse IP"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.sunnypilot.ai"
-msgstr "Si le statut de parrainage n'a pas été mis à jour, veuillez contacter un modérateur sur le forum communautaire à https://community.sunnypilot.ai"
+msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.zhpilot.cn"
+msgstr "Si le statut de parrainage n'a pas été mis à jour, veuillez contacter un modérateur sur le forum communautaire à https://community.zhpilot.cn"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Install Update"
 msgstr "Installer la mise à jour"
 
 #: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
-msgid "Join our Community Forum at https://community.sunnypilot.ai and reach out to a moderator if you have issues"
-msgstr "Rejoignez notre forum communautaire à https://community.sunnypilot.ai et contactez un modérateur si vous avez des problèmes"
+msgid "Join our Community Forum at https://community.zhpilot.cn and reach out to a moderator if you have issues"
+msgstr "Rejoignez notre forum communautaire à https://community.zhpilot.cn et contactez un modérateur si vous avez des problèmes"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
 msgid "Joystick Debug Mode"
@@ -574,8 +574,8 @@ msgid "Review Training Guide"
 msgstr "Consulter le guide d'entraînement"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
-msgid "Review the rules, features, and limitations of sunnypilot"
-msgstr "Consultez les règles, fonctionnalités et limitations de sunnypilot"
+msgid "Review the rules, features, and limitations of zhpilot"
+msgstr "Consultez les règles, fonctionnalités et limitations de zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "SELECT"
@@ -702,12 +702,12 @@ msgid "Waiting to start"
 msgstr "En attente de démarrage"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "Welcome to sunnypilot"
-msgstr "Bienvenue sur sunnypilot"
+msgid "Welcome to zhpilot"
+msgstr "Bienvenue sur zhpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "When enabled, pressing the accelerator pedal will disengage sunnypilot."
-msgstr "Lorsqu'activé, appuyer sur la pédale d'accélérateur désengagera sunnypilot."
+msgid "When enabled, pressing the accelerator pedal will disengage zhpilot."
+msgstr "Lorsqu'activé, appuyer sur la pédale d'accélérateur désengagera zhpilot."
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "Wi-Fi"
@@ -722,12 +722,12 @@ msgid "Wrong password"
 msgstr "Mot de passe incorrect"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "You must accept the Terms of Service in order to use sunnypilot."
-msgstr "Vous devez accepter les conditions d'utilisation pour utiliser sunnypilot."
+msgid "You must accept the Terms of Service in order to use zhpilot."
+msgstr "Vous devez accepter les conditions d'utilisation pour utiliser zhpilot."
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
-msgid "You must accept the Terms of Service to use sunnypilot. Read the latest terms at https://sunnypilot.ai/terms before continuing."
-msgstr "Vous devez accepter les conditions d'utilisation pour utiliser sunnypilot. Consultez les dernières conditions sur https://sunnypilot.ai/terms avant de continuer."
+msgid "You must accept the Terms of Service to use zhpilot. Read the latest terms at https://zhpilot.cn/terms before continuing."
+msgstr "Vous devez accepter les conditions d'utilisation pour utiliser zhpilot. Consultez les dernières conditions sur https://zhpilot.cn/terms avant de continuer."
 
 #: openpilot/selfdrive/ui/onroad/driver_camera_dialog.py
 msgid "camera starting"
@@ -798,19 +798,19 @@ msgid "right"
 msgstr "droite"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
-msgid "sunnypilot Longitudinal Control (Alpha)"
-msgstr "Contrôle longitudinal sunnypilot (Alpha)"
+msgid "zhpilot Longitudinal Control (Alpha)"
+msgstr "Contrôle longitudinal zhpilot (Alpha)"
 
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
-msgid "sunnypilot Unavailable"
-msgstr "sunnypilot indisponible"
+msgid "zhpilot Unavailable"
+msgstr "zhpilot indisponible"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "sunnypilot longitudinal control may come in a future update."
-msgstr "Le contrôle longitudinal sunnypilot pourrait arriver dans une future mise à jour."
+msgid "zhpilot longitudinal control may come in a future update."
+msgstr "Le contrôle longitudinal zhpilot pourrait arriver dans une future mise à jour."
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
-msgid "sunnypilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
+msgid "zhpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
 msgstr ""
 
 #: system/ui/widgets/network.py

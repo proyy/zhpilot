@@ -8,6 +8,11 @@ USBGPU_PID = 0x0001
 
 
 def get_tg_input_devices(process_name: str, usbgpu: bool):
+  import sys
+  if sys.platform == 'darwin' and not usbgpu:
+    # macOS has no QCOM device: use tinygrad's Metal backend (zpilot does the
+    # same with MODELD_TINYGRAD_BACKEND=metal DEV=METAL).
+    return {'WARP_DEV': 'METAL', 'QUEUE_DEV': 'METAL'} if process_name.endswith('.modeld') else {'DEV': 'METAL'}
   with open(TG_INPUT_DEVICES_PATH) as f:
     return json.load(f)[process_name]['default' if not usbgpu else 'usbgpu']
 

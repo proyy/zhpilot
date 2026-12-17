@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import os
+import sys
 import time
 
 from cereal import messaging
 from openpilot.system.hardware import TICI
+from openpilot.common.macos import MACOS_UI_CLOSED_EXIT_CODE
 from openpilot.common.realtime import Priority, config_realtime_process, set_core_affinity
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.main import MainLayout
@@ -42,6 +44,11 @@ def main():
       msg.uiDebug.cpuTimeMillis = (cpu_time + extra_cpu) * 1000
       msg.uiDebug.frameTimeMillis = frame_time * 1000
       pm.send('uiDebug', msg)
+
+  # On macOS, closing the UI window quits the stack (like zpilot). Without
+  # this the manager's restart_if_crash logic would immediately re-launch it.
+  if sys.platform == "darwin" and gui_app.native_window_close_requested:
+    raise SystemExit(MACOS_UI_CLOSED_EXIT_CODE)
 
 
 if __name__ == "__main__":

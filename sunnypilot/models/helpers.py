@@ -140,6 +140,9 @@ def get_active_model_runner(params: Params | None = None, force_check: bool = Fa
   runner_type = custom.ModelManagerSP.Runner.stock
   if active_bundle := get_active_bundle(params):
     runner_type = active_bundle.runner.raw
+  if os.environ.get("COMBINED_MODEL_PKL"):
+    # zhpilot: a local model compiled for this host (macOS Metal / Pad5 CL).
+    runner_type = custom.ModelManagerSP.Runner.tinygrad
 
   if cached_runner_type != runner_type:
     params.put("ModelRunnerTypeCache", int(runner_type), block=True)

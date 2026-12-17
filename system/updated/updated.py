@@ -17,7 +17,7 @@ from openpilot.common.time_helpers import system_time_valid
 from openpilot.common.markdown import parse_markdown
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
-from openpilot.system.hardware import AGNOS, HARDWARE
+from openpilot.system.hardware import AGNOS, HARDWARE, PC
 from openpilot.system.version import get_build_metadata, SP_BRANCH_MIGRATIONS
 
 LOCK_FILE = os.getenv("UPDATER_LOCK_FILE", "/tmp/safe_staging_overlay.lock")
@@ -399,12 +399,110 @@ class Updater:
     cloudlog.info("finalize success!")
 
 
+def _desktop_description(basedir: str) -> str:
+  version = ""
+  try:
+    with open(os.path.join(basedir, "sunnypilot", "common", "version.h")) as f:
+      version = f.read().split('"')[1]
+  except Exception:
+    pass
+  try:
+    commit = subprocess.check_output(["git", "rev-parse", "--short=7", "HEAD"], cwd=basedir,
+                                     stderr=subprocess.DEVNULL, encoding="utf8").strip()
+  except Exception:
+    commit = ""
+  return f"{version} / {commit}"
+
+
+def desktop_main(params) -> None:
+  """Standalone host (macOS / Pad5) updater.
+
+  These hosts have no OverlayFS boot swap: the checkout is the installation.
+  Checking compares HEAD with the remote branch; downloading fetches it and
+  applies it in place. "Install" sets DoReboot, and Pc.reboot() re-runs the
+  platform launcher so the new checkout enters service.
+  """
+  from openpilot.common.basedir import BASEDIR as basedir
+
+  def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=basedir, stderr=subprocess.STDOUT, encoding="utf8").strip()
+
+  def refresh_branches() -> dict[str, str]:
+    out = git("ls-remote", "--heads", "origin")
+    branches: dict[str, str] = {}
+    for line in out.splitlines():
+      parts = line.split()
+      if len(parts) == 2 and parts[1].startswith("refs/heads/"):
+        branches[parts[1][len("refs/heads/"):]] = parts[0]
+    return branches
+
+  updater = Updater()
+  wait_helper = WaitTimeHelper()
+
+  params.put("UpdaterState", "idle", block=True)
+  params.put("UpdaterCurrentDescription", _desktop_description(basedir), block=True)
+  params.put("UpdaterCurrentReleaseNotes", parse_release_notes(basedir), block=True)
+  params.put("UpdaterTargetBranch", updater.target_branch, block=True)
+
+  first_run = True
+  while True:
+    wait_helper.ready_event.clear()
+    request = wait_helper.user_request
+    wait_helper.user_request = UserRequest.NONE
+    exception = None
+    failed_count = 0
+    try:
+      if request == UserRequest.CHECK or first_run:
+        first_run = False
+        params.put("UpdaterState", "checking...", block=True)
+        branches = refresh_branches()
+        params.put("UpdaterAvailableBranches", ",".join(branches), block=True)
+        target = updater.target_branch
+        params.put("UpdaterTargetBranch", target, block=True)
+        remote = branches.get(target)
+        if remote is None:
+          raise RuntimeError(f"branch {target!r} not found on origin")
+        head = git("rev-parse", "HEAD")
+        if remote != head:
+          params.put_bool("UpdaterFetchAvailable", True, block=True)
+          params.put("UpdaterNewDescription", _desktop_description(basedir).split(" / ")[0] + f" / {remote[:7]}", block=True)
+        else:
+          params.put_bool("UpdaterFetchAvailable", False, block=True)
+        write_time_to_param(params, "LastUpdateTime")
+      if request == UserRequest.FETCH:
+        params.put("UpdaterState", "downloading...", block=True)
+        target = updater.target_branch
+        subprocess.check_output(["git", "fetch", "origin", target], cwd=basedir,
+                                stderr=subprocess.STDOUT, encoding="utf8")
+        new = git("rev-parse", "FETCH_HEAD")
+        if new != git("rev-parse", "HEAD"):
+          # Standalone host: the checkout is the install; apply in place and
+          # let the UI's INSTALL (DoReboot) re-run the launcher.
+          subprocess.check_call(["git", "reset", "--hard", "FETCH_HEAD"], cwd=basedir)
+          params.put_bool("UpdateAvailable", True, block=True)
+          params.put("UpdaterNewDescription", _desktop_description(basedir), block=True)
+        params.put_bool("UpdaterFetchAvailable", False, block=True)
+    except Exception as e:
+      cloudlog.exception("desktop updater error")
+      exception = str(e)
+      failed_count = 1
+      params.put("LastUpdateException", exception, block=True)
+      params.put("UpdateFailedCount", failed_count, block=True)
+
+    params.put("UpdaterState", "idle", block=True)
+    wait_helper.sleep(3600 if exception is None else 60)
+
+
 def main() -> None:
   params = Params()
 
   if params.get_bool("DisableUpdates"):
     cloudlog.warning("updates are disabled by the DisableUpdates param")
     exit(0)
+
+  if PC and os.environ.get("ZHPILOT_ROOT"):
+    desktop_main(params)
+    return
 
   with open(LOCK_FILE, 'w') as ov_lock_fd:
     try:

@@ -469,6 +469,9 @@ class GuiApplication(GuiApplicationExt):
     self._last_fps_log_time: float = time.monotonic()
     self._frame = 0
     self._window_close_requested = False
+    # True only when the OS/window manager closed the window (the red close
+    # button); programmatic request_close() keeps the normal restart path.
+    self.native_window_close_requested = False
     self._nav_stack: list[object] = []
     self._nav_stack_ticks: list[Callable[[], None]] = []
     self._nav_stack_widgets_to_render = 1 if self.big_ui() else 2
@@ -839,7 +842,10 @@ class GuiApplication(GuiApplicationExt):
         self._render_profile_start_time = time.monotonic()
         self._render_profiler.enable()
 
-      while not (self._window_close_requested or rl.window_should_close()):
+      while True:
+        if self._window_close_requested or rl.window_should_close():
+          self.native_window_close_requested = bool(not self._window_close_requested)
+          break
         frame_start = time.monotonic()
 
         screen_width, screen_height = self._scaled_width, self._scaled_height

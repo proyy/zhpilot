@@ -8,7 +8,7 @@ See the LICENSE.md file in the root directory for more details.
 
 import os
 from openpilot.system.hardware import DRIVER_CAMERA_AVAILABLE, TICI
-os.environ['DEV'] = 'QCOM' if TICI else 'CPU'
+os.environ.setdefault('DEV', 'QCOM' if TICI else 'CPU')
 USBGPU = "USBGPU" in os.environ
 if USBGPU:
   os.environ['DEV'] = 'AMD'

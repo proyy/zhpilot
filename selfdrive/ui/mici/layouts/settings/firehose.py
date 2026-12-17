@@ -9,6 +9,7 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.api_helpers import get_token
 from openpilot.selfdrive.ui.ui_state import ui_state, device
+from openpilot.system.athena import ZHPILOT_OFFLINE
 from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 from openpilot.system.ui.lib.application import gui_app, FontWeight, FONT_SCALE
 from openpilot.system.ui.lib.wrap_text import wrap_text
@@ -19,7 +20,7 @@ from openpilot.system.ui.widgets.scroller import NavRawScrollPanel
 
 TITLE = tr_noop("Firehose Mode")
 DESCRIPTION = tr_noop(
-  "sunnypilot learns to drive by watching humans, like you, drive.\n\n"
+  "zhpilot learns to drive by watching humans, like you, drive.\n\n"
   + "Firehose Mode allows you to maximize your training data uploads to improve "
   + "openpilot's driving models. More data means bigger models, which means better Experimental Mode."
 )
@@ -54,8 +55,10 @@ class FirehoseLayoutBase(Widget):
     self._content_height = 0
 
     self._running = True
-    self._update_thread = threading.Thread(target=self._update_loop, daemon=True)
-    self._update_thread.start()
+    self._update_thread = None
+    if not ZHPILOT_OFFLINE:
+      self._update_thread = threading.Thread(target=self._update_loop, daemon=True)
+      self._update_thread.start()
 
   def __del__(self):
     self._running = False
@@ -190,6 +193,8 @@ class FirehoseLayoutBase(Widget):
     return y
 
   def _get_status(self) -> tuple[str, rl.Color]:
+    if ZHPILOT_OFFLINE:
+      return tr("OFFLINE: data uploads are disabled"), self.GRAY
     network_type = ui_state.sm["deviceState"].networkType
     network_metered = ui_state.sm["deviceState"].networkMetered
 
@@ -199,6 +204,8 @@ class FirehoseLayoutBase(Widget):
       return tr("INACTIVE: connect to an unmetered network"), self.RED
 
   def _fetch_firehose_stats(self):
+    if ZHPILOT_OFFLINE:
+      return
     try:
       dongle_id = self._params.get("DongleId")
       if not dongle_id or dongle_id == UNREGISTERED_DONGLE_ID:

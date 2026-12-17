@@ -239,8 +239,11 @@ def make_run_supercombo(model_runner, nv12: NV12Frame, model_w, model_h,
                        if k not in (desire_key, 'features_buffer', 'traffic_convention')
                        and 'img' not in k]
 
-  def run_supercombo(img_q, big_img_q, feat_q, desire_q,
+  def run_supercombo(img_q, big_img_q, feat_q,
                      frame, big_frame, **kwargs):
+    # The ONNX may name the desire input desire_pulse (comma stock model) or
+    # desire (sunnypilot models); take its queue from kwargs by dynamic name.
+    desire_q = kwargs.get(f'{desire_key}_q', kwargs.get('desire_q'))
     desire = kwargs.get(desire_key)
     traffic_convention = kwargs.get('traffic_convention')
     tfm = kwargs['tfm']

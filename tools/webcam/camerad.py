@@ -5,6 +5,7 @@
 # Risk: bench / learning use only — NOT for road use. Use at your own risk.
 
 import threading
+import time
 import os
 import platform
 from collections import namedtuple
@@ -15,10 +16,18 @@ from cereal import messaging
 from openpilot.tools.webcam.camera import Camera
 from openpilot.common.realtime import Ratekeeper
 
-from openpilot.common.zhpilot_platform import camera_device_selector, default_camera_profile, resolve_camera_request
+from openpilot.common.zhpilot_platform import (CameraNotFound, camera_device_selector,
+                                                default_camera_profile, resolve_camera_request)
 
 _requested_road_cam = os.getenv("ROAD_CAM", "0")
-ROAD_CAM = resolve_camera_request(_requested_road_cam)
+_road_cam_error: str | None = None
+try:
+  ROAD_CAM = resolve_camera_request(_requested_road_cam)
+except CameraNotFound as exc:
+  # A missing USB camera must never block manager startup: defer resolution
+  # until main() and wait for the camera to be plugged in.
+  ROAD_CAM = None
+  _road_cam_error = str(exc)
 if _requested_road_cam.strip().lower() == "usb:imx678":
   # Adaptive IMX678 mode: macOS = 4K, Xiaomi Pad = 1080p (same as zpilot).
   _w, _h, _fps = default_camera_profile()
@@ -31,13 +40,17 @@ DRIVER_CAM = os.getenv("DRIVER_CAM")
 
 CameraType = namedtuple("CameraType", ["msg_name", "stream_type", "cam_id"])
 
-CAMERAS = [
-  CameraType("roadCameraState", VisionStreamType.VISION_STREAM_ROAD, ROAD_CAM)
-]
-if WIDE_CAM:
-  CAMERAS.append(CameraType("wideRoadCameraState", VisionStreamType.VISION_STREAM_WIDE_ROAD, WIDE_CAM))
-if DRIVER_CAM:
-  CAMERAS.append(CameraType("driverCameraState", VisionStreamType.VISION_STREAM_DRIVER, DRIVER_CAM))
+
+def _camera_types(road_cam):
+  cameras = [CameraType("roadCameraState", VisionStreamType.VISION_STREAM_ROAD, road_cam)]
+  if WIDE_CAM:
+    cameras.append(CameraType("wideRoadCameraState", VisionStreamType.VISION_STREAM_WIDE_ROAD, WIDE_CAM))
+  if DRIVER_CAM:
+    cameras.append(CameraType("driverCameraState", VisionStreamType.VISION_STREAM_DRIVER, DRIVER_CAM))
+  return cameras
+
+
+CAMERAS = _camera_types(ROAD_CAM) if ROAD_CAM is not None else []
 
 class Camerad:
   def __init__(self):
@@ -85,6 +98,17 @@ class Camerad:
 
 
 def main():
+  road_cam = ROAD_CAM
+  while road_cam is None:
+    print(f"webcamerad: camera not available ({_road_cam_error or _requested_road_cam}); "
+          "waiting for it to be plugged in ...", flush=True)
+    time.sleep(2)
+    try:
+      road_cam = resolve_camera_request(_requested_road_cam)
+    except CameraNotFound:
+      continue
+  if not CAMERAS:
+    CAMERAS.extend(_camera_types(road_cam))
   camerad = Camerad()
   camerad.run()
 

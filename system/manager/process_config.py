@@ -155,7 +155,7 @@ procs = [
   PythonProcess("hardwared", "system.hardware.hardwared", always_run),
   PythonProcess("modem", "system.hardware.tici.modem", always_run, enabled=TICI and not ZHPILOT_OFFLINE),
   PythonProcess("tombstoned", "system.tombstoned", always_run, enabled=not PC),
-  PythonProcess("updated", "system.updated.updated", only_offroad, enabled=(not PC) and not ZHPILOT_OFFLINE),
+  PythonProcess("updated", "system.updated.updated", only_offroad, enabled=True),
   PythonProcess("uploader", "system.loggerd.uploader", uploader_ready, enabled=not ZHPILOT_OFFLINE),
   PythonProcess("statsd", "system.statsd", always_run, enabled=not ZHPILOT_OFFLINE),
   PythonProcess("feedbackd", "selfdrive.ui.feedback.feedbackd", only_onroad, enabled=not ZHPILOT_OFFLINE),
