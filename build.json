@@ -1,11 +1,11 @@
 {
-  "channel": "gwm-v3.5.7-c3x-radar-target-vision-fusion-candidate",
+  "channel": "gwm-v3.6.0",
   "openpilot": {
-    "version": "2026.015.000-gwm-v3.5.7-c3x-radar-target-vision-fusion-candidate",
-    "release_notes": "修复OEM目标对echo容差与119m边界导致的radarTempUnavailable/commIssue；短时目标重捕获延迟0.5s报警；OEM目标缺失时使用模型视觉lead回退。保留3.5.6 OP独立激活。需实车/HIL验证。",
-    "git_commit": "local-v3.5.7-radar-target-vision-fusion",
-    "git_origin": "local/zhpilot-c3x",
-    "git_commit_date": "2026-12-15",
+    "version": "2026.015.000-gwm-v3.6.0",
+    "release_notes": "GWM DG/H6 MK3/MK4 + macOS/小米 Pad 5 平台层；修复 DG 同步计数器、macOS 时钟/摄像头/4K模型/告警链路；GWM 停用 MADS（panda safety 无 controls_allowed_lateral）。",
+    "git_commit": "d3c2fef3c73280d99497ee7e1c4c83383cad67d7",
+    "git_origin": "https://github.com/proyy/zhpilot",
+    "git_commit_date": "2026-12-17 18:41:43 +0800",
     "build_style": "source-built-panda-development"
   }
 }

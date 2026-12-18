@@ -1,2 +1,2 @@
-zhpilot-gwm-v3.5.7-c3x-radar-target-vision-fusion-candidate
-修复OEM目标对echo容差与119m边界导致的radarTempUnavailable/commIssue；短时目标重捕获延迟0.5s报警；OEM目标缺失时使用模型视觉lead回退。保留3.5.6 OP独立激活。需实车/HIL验证。
+zhpilot-gwm-v3.6.0
+GWM DG/H6 MK3/MK4 + macOS/小米 Pad 5 平台层；修复 DG 同步计数器、macOS 时钟/摄像头/4K模型/告警链路；GWM 停用 MADS（panda safety 无 controls_allowed_lateral）。
