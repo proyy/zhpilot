@@ -397,7 +397,10 @@ class SelfdriveD(CruiseHelper):
       if not SIMULATION and not self.rk.lagging:
         if not self.sm.all_alive(self.camera_packets):
           self.events.add(EventName.cameraMalfunction)
-        elif not self.sm.all_freq_ok(self.camera_packets):
+        elif not PC and not self.sm.all_freq_ok(self.camera_packets):
+          # PC/macOS hosts use a USB webcam whose arrival timing is jittery (no RT
+          # scheduling) and which needs a short warm-up; brief sub-20fps dips are not a
+          # "reboot your device" hardware fault. Keep the dead-camera check above.
           self.events.add(EventName.cameraFrameRate)
     if not REPLAY and self.rk.lagging:
       # Standalone PC/macOS hosts have no RT scheduling; the 100Hz Python loop

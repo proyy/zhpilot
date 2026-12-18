@@ -118,7 +118,16 @@ class ModularAssistiveDrivingSystem:
       self.lateral_mismatch_counter = 0
     elif any(not ps.controlsAllowedLateral for ps in self.selfdrive.sm['pandaStates']
              if ps.safetyModel not in IGNORED_SAFETY_MODES):
-      self.lateral_mismatch_counter += 1
+      if self.CP.brand == "gwm":
+        # GWM's panda safety drops lateral together with main controls on override /
+        # cancel (its tx path gates on controls_allowed only, and the MADS state machine
+        # is not driven for GWM). Keep MADS enabled but compatible: follow the panda and
+        # silently pause lateral instead of latching the harsh controlsMismatchLateral
+        # "TAKE CONTROL IMMEDIATELY" cross-check seen in real-vehicle logs.
+        self.events_sp.add(EventNameSP.silentLkasDisable)
+        self.lateral_mismatch_counter = 0
+      else:
+        self.lateral_mismatch_counter += 1
 
   def update_events(self, CS: structs.CarState):
     if not self.selfdrive.enabled and self.enabled:
