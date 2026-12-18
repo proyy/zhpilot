@@ -5,32 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>zhpilot — 长城 GWM × openpilot 开源适配</title>
 <meta name="description" content="zhpilot：长城 GWM 车型的 openpilot / sunnypilot 独立适配分支。坦克 500、哈弗猛龙、大狗、H6 PHEV 全链路适配；支持 comma C3X、macOS 与小米 Pad 5。">
-<meta name="theme-color" content="#05070f">
+<meta name="theme-color" content="#f6f8fb">
 <meta property="og:title" content="zhpilot — 长城 GWM × openpilot 开源适配">
-<meta property="og:description" content="全链路 GWM 适配 · macOS Metal · Pad 5 · C3X · 本机模型编译">
+<meta property="og:description" content="从 DBC 到 panda safety 的全链路 GWM 适配 · macOS Metal · Pad 5 · C3X · 本机模型编译">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zhpilot.cn/">
 <link rel="icon" type="image/svg+xml" href="assets/site/favicon.svg">
 <link rel="stylesheet" href="assets/site/style.css">
 </head>
 <body>
+<div class="progress" id="progress" aria-hidden="true"></div>
 <canvas id="hero-canvas" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <div class="nav-inner">
-    <a class="brand" href="#top"><span class="brand-mark">Z</span><span>zhpilot</span></a>
-    <nav class="nav-links" id="nav-links">
-      <a href="#features">特性</a>
-      <a href="#showcase">彩页</a>
-      <a href="#platforms">平台</a>
+    <a class="brand" href="#top" aria-label="zhpilot 首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path d="M4 22 L16 6 L28 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M9.5 22 L16 13.5 L22.5 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+        <circle cx="16" cy="25.5" r="2" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">zhpilot</span>
+      <span class="brand-ver">v3.6</span>
+    </a>
+    <nav class="nav-links" id="nav-links" aria-label="主导航">
+      <a href="#chain">链路</a>
+      <a href="#capabilities">能力</a>
+      <a href="#horizon">能力规划</a>
       <a href="#cars">车型</a>
+      <a href="#platforms">平台</a>
       <a href="#roadmap">路线图</a>
       <a href="#quickstart">快速开始</a>
       <a href="#docs">文档</a>
-      <a class="nav-cta" href="https://github.com/proyy/zhpilot" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
-    <button class="nav-toggle" id="nav-toggle" aria-label="导航菜单">☰</button>
+    <div class="nav-right">
+      <span class="status-chip" title="台架 / 离线测试通过"><span class="pulse-dot"></span>SYSTEMS&nbsp;NOMINAL</span>
+      <a class="nav-cta" href="https://github.com/proyy/zhpilot" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
+      <button class="nav-toggle" id="nav-toggle" aria-label="导航菜单" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </div>
   </div>
 </header>
 
@@ -38,274 +56,333 @@
 
 <!-- ================= HERO ================= -->
 <section class="hero" id="hero">
+  <div class="hero-frame" aria-hidden="true">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  </div>
   <div class="hero-inner">
-    <p class="eyebrow"><span class="dot"></span> GWM × openpilot · 社区开源适配</p>
-    <h1>让长城 GWM 车型<br><span class="grad">驶入 openpilot</span></h1>
-    <p class="lede">
-      zhpilot 是基于 openpilot / sunnypilot 的独立适配分支。
-      从 DBC、CarState、CarController 到 panda safety，逐车型打通全链路；
-      同时在 comma C3X、macOS 与小米 Pad 5 上都能跑起来。
-    </p>
-    <div class="hero-cta">
-      <a class="btn btn-primary" href="#quickstart">快速开始 <span>→</span></a>
-      <a class="btn btn-ghost" href="https://github.com/proyy/zhpilot" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow reveal"><span class="tick">//</span> GWM × OPENPILOT · 社区开源适配分支</p>
+        <h1 class="reveal">让长城 GWM 车型<br><span class="accent">驶入 openpilot</span></h1>
+        <p class="lede reveal">从 DBC 信号、CarState、CarController 到 panda safety，逐车型打通全链路。
+          同一套适配，跑在 comma C3X、macOS Apple Silicon 与小米 Pad 5 上。</p>
+        <div class="hero-cta reveal">
+          <a class="btn btn-primary" href="#quickstart">快速开始<span class="arr">→</span></a>
+          <a class="btn btn-ghost" href="#chain">查看数据链路</a>
+        </div>
+        <div class="hero-badges reveal">
+          <span>openpilot / sunnypilot 上游</span><span>MIT 许可</span><span>离线优先</span><span>独立命名空间</span>
+        </div>
+      </div>
+
+      <div class="hmi reveal" role="img" aria-label="zhpilot 实时驾驶界面示意">
+        <div class="hmi-bar">
+          <span class="hmi-title"><span class="pulse-dot"></span>zhpilot · LIVE</span>
+          <span class="hmi-procs"><i>modeld</i><i>controlsd</i><i>panda</i></span>
+        </div>
+        <div class="hmi-screen">
+          <canvas id="hmi-canvas" aria-hidden="true"></canvas>
+          <div class="hmi-speed"><b id="hmi-speed">62</b><span>km/h</span></div>
+          <div class="hmi-wheel">
+            <svg viewBox="0 0 40 40" width="42" height="42" aria-hidden="true">
+              <g id="hmi-wheel-g">
+                <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.4"/>
+                <circle cx="20" cy="20" r="3.6" fill="currentColor"/>
+                <path d="M20 16.4V3.2M16.9 22L5.4 28.4M23.1 22L34.6 28.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+              </g>
+            </svg>
+            <span id="hmi-angle" class="mono">+2.4°</span>
+          </div>
+          <span class="hmi-tag mono">MODEL · 20 fps</span>
+          <span class="hmi-lane mono">LANE · LOCKED</span>
+        </div>
+        <div class="hmi-foot">
+          <div class="hmi-gauge"><span>TORQUE</span><div class="hbar"><i id="hmi-torque-bar"></i></div><b id="hmi-torque" class="mono">+042</b></div>
+          <div class="hmi-gauge"><span>ACCEL</span><div class="hbar"><i id="hmi-accel-bar"></i></div><b id="hmi-accel" class="mono">+0.8</b></div>
+          <div class="hmi-can mono" id="hmi-can">0x12B STEER_CMD · crc 9B ✓</div>
+        </div>
+      </div>
     </div>
-    <div class="stats">
-      <div class="stat"><b>5</b><span>适配车型</span></div>
-      <div class="stat"><b>3</b><span>运行平台</span></div>
-      <div class="stat"><b>102</b><span>项自动化测试</span></div>
-      <div class="stat"><b>1</b><span>独立命名空间</span></div>
+
+    <div class="telemetry reveal" id="telemetry">
+      <div class="tm"><b class="count" data-count="5">0</b><span>适配车型</span></div>
+      <div class="tm"><b class="count" data-count="3">0</b><span>运行平台</span></div>
+      <div class="tm"><b class="count" data-count="166">0</b><span>自动化测试</span></div>
+      <div class="tm"><b class="count" data-count="5">0</b><span>安全 profile</span></div>
+      <div class="tm tm-live"><b id="tm-torque">+000</b><span>STEER_TORQUE · live</span></div>
     </div>
   </div>
-  <a class="scroll-cue" href="#features" aria-label="向下滚动">向下滚动 <span>↓</span></a>
+  <div class="can-ticker" aria-hidden="true"><div class="can-track" id="can-track"></div></div>
+  <a class="scroll-cue" href="#chain" aria-label="向下滚动"><span class="mouse"><span class="wheel"></span></span>SCROLL</a>
 </section>
 
-<!-- ================= FEATURES ================= -->
-<section class="section" id="features">
+<!-- ================= SIGNAL CHAIN ================= -->
+<section class="section" id="chain">
   <div class="sec-head reveal">
-    <span class="kicker">FEATURES</span>
-    <h2>为 GWM 打造的全栈适配</h2>
-    <p>不是把代码拼在一起，而是从信号到执行器的完整链路，每一层都有验证。</p>
+    <span class="kicker">01 · SIGNAL CHAIN</span>
+    <h2>从信号到执行器，一条完整链路</h2>
+    <p>不是把代码拼在一起。每一层都有明确职责与校验，按车型参数化，无散落特判。</p>
   </div>
+  <div class="chain reveal" id="chain-flow">
+    <div class="chain-node"><span class="cn-idx">S0</span><b>摄像头</b><small>IMX678 / webcam</small></div>
+    <div class="chain-link"><i></i></div>
+    <div class="chain-node"><span class="cn-idx">S1</span><b>modeld</b><small>Metal / CL / QCOM</small></div>
+    <div class="chain-link"><i></i></div>
+    <div class="chain-node"><span class="cn-idx">S2</span><b>controlsd</b><small>规划 · 横向 · 纵向</small></div>
+    <div class="chain-link"><i></i></div>
+    <div class="chain-node hot"><span class="cn-idx">S3</span><b>GWM 适配层</b><small>CarState · CarController · gwmcan</small></div>
+    <div class="chain-link"><i></i></div>
+    <div class="chain-node"><span class="cn-idx">S4</span><b>panda safety</b><small>gwm.h 指令校验</small></div>
+    <div class="chain-link"><i></i></div>
+    <div class="chain-node"><span class="cn-idx">S5</span><b>车辆</b><small>EPS · 制动 · 油门</small></div>
+  </div>
+  <div class="grid three-grid">
+    <article class="card reveal">
+      <span class="card-tag">opendbc</span>
+      <h3>车辆适配</h3>
+      <p class="mono-path">opendbc/car/gwm/</p>
+      <p>DBC、CarState、CarController、接口、checksum、protocol —— 五车型共用一套参数化代码。</p>
+    </article>
+    <article class="card reveal">
+      <span class="card-tag">safety</span>
+      <h3>安全模型</h3>
+      <p class="mono-path">opendbc/safety/modes/gwm.h</p>
+      <p>Tank / Raptor / DG / MK3 / MK4 独立安全 profile，指令级校验与计数器 / CRC 完整性。</p>
+    </article>
+    <article class="card reveal">
+      <span class="card-tag">platform</span>
+      <h3>平台层</h3>
+      <p class="mono-path">common/zhpilot_platform.py</p>
+      <p>摄像头、bootstrap、本机模型编译与构建脚本，统一三平台启动与更新。</p>
+    </article>
+  </div>
+</section>
 
-  <div class="grid features-grid">
-    <article class="card tilt reveal">
-      <div class="icon">🛡️</div>
+<!-- ================= CAPABILITIES ================= -->
+<section class="section" id="capabilities">
+  <div class="sec-head reveal">
+    <span class="kicker">02 · CAPABILITIES</span>
+    <h2>为 GWM 打造的全栈能力</h2>
+  </div>
+  <div class="grid cap-grid">
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">01</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
       <h3>全链路 GWM 适配</h3>
-      <p>DBC 信号解码 → CarState → CarController → gwmcan 编码 → panda safety，按车型参数化，同一份代码覆盖 Tank / Raptor / DG / H6。</p>
+      <p>DBC 解码 → CarState → CarController → gwmcan 编码 → panda safety，逐车型参数化，同一份代码覆盖 Tank / Raptor / DG / H6。</p>
     </article>
-    <article class="card tilt reveal">
-      <div class="icon">🎮</div>
-      <h3>横向 + 纵向</h3>
-      <p>转向扭矩/角度、制动与油门都按实车标定测试。制动踏板按各车 DBC 中性值与 ladder 换算；panda 侧做纵向指令校验。</p>
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">02</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5v6M4.2 16l5.2-3M19.8 16l-5.2-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+      <h3>横向 + 纵向控制</h3>
+      <p>转向扭矩 / 角度、制动与油门按实车标定。制动按各车 DBC 中性值与 ladder 换算，panda 侧做纵向指令校验。</p>
     </article>
-    <article class="card tilt reveal">
-      <div class="icon">🖥️</div>
-      <h3>三平台启动</h3>
-      <p>comma C3X（原有链）、macOS Apple Silicon、小米 Pad 5 —— 统一平台层与独立前缀，一条命令启动。</p>
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">03</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><rect x="3" y="5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="9" width="6" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+      <h3>三平台运行</h3>
+      <p>comma C3X 原有链、macOS Apple Silicon、小米 Pad 5 —— 统一平台层与独立前缀，一条命令启动。</p>
     </article>
-    <article class="card tilt reveal">
-      <div class="icon">⚡</div>
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">04</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
       <h3>本机模型编译</h3>
-      <p>内置 driving 模型 ONNX，按本机 tinygrad 后端重新编译：macOS 走 Metal，Pad 5 走 CL。开箱即可推理。</p>
+      <p>内置 driving 模型 ONNX，按本机 tinygrad 后端重编译：macOS 走 Metal，Pad 5 走 CL，开箱即可推理。</p>
     </article>
-    <article class="card tilt reveal">
-      <div class="icon">🧠</div>
-      <h3>大屏 UI · zhpilot 品牌</h3>
-      <p>2160×1080 大屏布局（BIG=1）；界面与全部翻译统一为 zhpilot 品牌，窗口关闭即整套退出。</p>
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">05</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><rect x="5" y="10" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="14.5" r="1.4" fill="currentColor"/></svg>
+      </div>
+      <h3>离线优先 · 独立命名空间</h3>
+      <p>遥测与上传默认关闭；<code>OPENPILOT_PREFIX=zhpilot</code> 隔离参数、日志与 IPC，不影响设备上其它安装。</p>
     </article>
-    <article class="card tilt reveal">
-      <div class="icon">🔄</div>
-      <h3>软件页直接更新</h3>
-      <p>设置 → 软件 → 检查更新 / 下载 / 安装。默认源 <code>proyy/zhpilot</code>，分支自动来自当前 checkout。</p>
-    </article>
-    <article class="card tilt reveal">
-      <div class="icon">🔒</div>
-      <h3>离线优先</h3>
-      <p>默认关闭遥测与上传（<code>DISABLE_DATA_UPLOADS=1</code>）；Firehose 页面显示离线，不做网络轮询。</p>
-    </article>
-    <article class="card tilt reveal">
-      <div class="icon">🧩</div>
-      <h3>独立命名空间</h3>
-      <p><code>OPENPILOT_PREFIX=zhpilot</code> 隔离参数、日志与 msgq IPC，不影响设备上的其它 openpilot / sunnypilot 安装。</p>
+    <article class="card cap reveal">
+      <div class="cap-top"><span class="cap-idx">06</span>
+        <svg viewBox="0 0 24 24" class="cap-ico" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.6-5.7M20 12a8 8 0 0 1-13.6 5.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M17.5 3v3.5H14M6.5 21v-3.5H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h3>软件页更新 · 大屏 UI</h3>
+      <p>设置 → 软件 → 检查 / 下载 / 安装，默认源 <code>proyy/zhpilot</code>。2160×1080 大屏布局，zhpilot 品牌化。</p>
     </article>
   </div>
 </section>
 
-<!-- ================= SHOWCASE CAROUSEL ================= -->
-<section class="section" id="showcase">
+<!-- ================= CAPABILITY HORIZON ================= -->
+<section class="section section-horizon" id="horizon">
   <div class="sec-head reveal">
-    <span class="kicker">SHOWCASE</span>
-    <h2>彩页速览</h2>
-    <p>六张卡片，看懂 zhpilot 正在做的事。</p>
+    <span class="kicker">03 · CAPABILITY HORIZON</span>
+    <h2>能力建设：从车型适配，到智能驾驶系统</h2>
+    <p>适配只是起点。zhpilot 的长期目标，是把一套开放、可验证、可演进的智能驾驶能力带到 GWM 车型上 ——
+      对标行业前沿的实时 3D 渲染、世界模型与端到端规划。下面是能力建设规划，而非既成事实。</p>
   </div>
 
-  <div class="carousel reveal" id="carousel" aria-roledescription="carousel" aria-label="zhpilot 亮点">
-    <div class="carousel-track" id="carousel-track">
-      <article class="slide slide-cyan is-active">
-        <div class="slide-index">01 / 06</div>
-        <div class="slide-icon">🛡️</div>
-        <h3>全链路 GWM 适配</h3>
-        <p>DBC · CarState · CarController · gwmcan · panda safety<br>逐车型参数化，无散落车型特判</p>
-        <div class="slide-tags"><span>5 车型</span><span>102 测试</span><span>安全校验</span></div>
-      </article>
-      <article class="slide slide-blue">
-        <div class="slide-index">02 / 06</div>
-        <div class="slide-icon">🖥️</div>
-        <h3>macOS 原生大屏</h3>
-        <p>Apple Silicon · Metal 模型 · BIG=1 2160×1080<br>4K USB IMX678 · 无摄像头也能启动</p>
-        <div class="slide-tags"><span>Metal</span><span>Apple Silicon</span><span>已验证</span></div>
-      </article>
-      <article class="slide slide-violet">
-        <div class="slide-index">03 / 06</div>
-        <div class="slide-icon">📱</div>
-        <h3>小米 Pad 5</h3>
-        <p>Linux aarch64 · Weston 大屏 · CL 模型<br>weston raylib wheel 自动安装</p>
-        <div class="slide-tags"><span>CL</span><span>Weston</span><span>待真机验证</span></div>
-      </article>
-      <article class="slide slide-emerald">
-        <div class="slide-index">04 / 06</div>
-        <div class="slide-icon">⚡</div>
-        <h3>本机模型编译</h3>
-        <p>driving_supercombo.onnx → 本机 tinygrad pickle<br>512×256 · 3 种相机分辨率 · COMBINED_MODEL_PKL</p>
-        <div class="slide-tags"><span>Metal</span><span>CL</span><span>自动编译</span></div>
-      </article>
-      <article class="slide slide-amber">
-        <div class="slide-index">05 / 06</div>
-        <div class="slide-icon">🔄</div>
-        <h3>软件页直接更新</h3>
-        <p>Check → Download → Install<br>默认仓库 proyy/zhpilot · release-tizi-staging</p>
-        <div class="slide-tags"><span>git ls-remote</span><span>就地更新</span><span>自动重启</span></div>
-      </article>
-      <article class="slide slide-rose">
-        <div class="slide-index">06 / 06</div>
-        <div class="slide-icon">🔒</div>
-        <h3>离线 · 独立 · 可控</h3>
-        <p>遥测 / 上传默认关闭 · Firehose 离线<br>OPENPILOT_PREFIX=zhpilot 独立命名空间</p>
-        <div class="slide-tags"><span>离线</span><span>独立前缀</span><span>开源</span></div>
-      </article>
+  <div class="flagship reveal">
+    <div class="flagship-visual">
+      <canvas id="horizon-canvas" aria-hidden="true"></canvas>
+      <span class="flagship-badge">FLAGSHIP · 愿景</span>
+      <span class="flagship-hud mono">RENDER&nbsp;·&nbsp;3D&nbsp;SCENE&nbsp;·&nbsp;LIVE</span>
     </div>
-    <button class="carousel-btn prev" id="carousel-prev" aria-label="上一张">‹</button>
-    <button class="carousel-btn next" id="carousel-next" aria-label="下一张">›</button>
-    <div class="carousel-dots" id="carousel-dots"></div>
+    <div class="flagship-body">
+      <span class="kicker">NEURAL SCENE RENDERING</span>
+      <h3>实时 3D 场景渲染</h3>
+      <p>对标 Tesla FSD V15 的实时 3D 世界视图：用神经渲染（3D Gaussian / NeRF 类）把摄像头流重建为可自由视角的
+        3D 驾驶场景，在车机大屏上实时呈现车道、车辆、行人、路沿与可行驶区域，让「模型看到的世界」直接可见。</p>
+      <div class="flagship-tags"><span>3DGS / NeRF</span><span>实时重建</span><span>自由视角</span><span>大屏 HMI</span></div>
+      <div class="flagship-meta"><span class="chip chip-wait">愿景 · 规划中</span><span class="mono dim">目标 · 车机端实时 ≥ 20 fps</span></div>
+    </div>
+  </div>
+
+  <div class="horizon-legend reveal">
+    <span><i class="lg done"></i>已具备</span><span><i class="lg build"></i>建设中</span>
+    <span><i class="lg plan"></i>规划</span><span><i class="lg vision"></i>愿景</span>
+  </div>
+
+  <div class="horizons">
+    <div class="horizon reveal">
+      <div class="horizon-head"><span class="h-stage">H1</span><div><b>夯实 · 现在</b><small>把地基做扎实</small></div></div>
+      <ul class="h-list">
+        <li><div><b>全链路车型适配</b><small>DBC → safety，5 车型参数化</small></div><span class="h-status done">已具备</span></li>
+        <li><div><b>三平台运行</b><small>C3X · macOS · Pad 5</small></div><span class="h-status done">已具备</span></li>
+        <li><div><b>panda 安全模型 + 测试体系</b><small>指令级校验 · 166 项测试</small></div><span class="h-status done">已具备</span></li>
+        <li><div><b>本机模型编译 · 大屏 UI</b><small>Metal / CL · 2160×1080</small></div><span class="h-status done">已具备</span></li>
+      </ul>
+    </div>
+    <div class="horizon reveal">
+      <div class="horizon-head"><span class="h-stage">H2</span><div><b>进阶 · 下一步</b><small>感知与可视化升级</small></div></div>
+      <ul class="h-list">
+        <li><div><b>BEV / Occupancy 感知</b><small>鸟瞰矢量场景 · 占用网络</small></div><span class="h-status plan">规划</span></li>
+        <li><div><b>实时 3D 场景 HMI</b><small>神经渲染 · 自由视角</small></div><span class="h-status plan">规划</span></li>
+        <li><div><b>离线数据引擎</b><small>自动标注 · 难例挖掘 · 本地闭环</small></div><span class="h-status plan">规划</span></li>
+        <li><div><b>端到端规划试点</b><small>传感器 → 轨迹的学习式规划</small></div><span class="h-status plan">规划</span></li>
+        <li><div><b>更多 GWM 车型</b><small>坦克 300/400/700 · H9/M6</small></div><span class="h-status build">建设中</span></li>
+      </ul>
+    </div>
+    <div class="horizon reveal">
+      <div class="horizon-head"><span class="h-stage">H3</span><div><b>愿景 · 远期</b><small>对标行业前沿</small></div></div>
+      <ul class="h-list">
+        <li><div><b>神经世界模型</b><small>生成式场景 · 闭环仿真</small></div><span class="h-status vision">愿景</span></li>
+        <li><div><b>FSD 级实时 3D 渲染</b><small>全场景神经重建 · 实时交互</small></div><span class="h-status vision">愿景</span></li>
+        <li><div><b>车队学习 · 难例闭环</b><small>离线优先的数据飞轮</small></div><span class="h-status vision">愿景</span></li>
+        <li><div><b>场景化安全验证 · HIL</b><small>形式化安全模型 · 硬件在环</small></div><span class="h-status plan">规划</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="horizon-note reveal">以上为社区能力建设规划，按阶段推进、逐项验证；不代表当前已实现，也不构成任何道路使用承诺。</p>
+</section>
+
+<!-- ================= CARS ================= -->
+<section class="section" id="cars">
+  <div class="sec-head reveal">
+    <span class="kicker">04 · SUPPORTED CARS</span>
+    <h2>适配车型</h2>
+    <p>台架 / 离线测试通过不等于实车验证；道路执行效果仍需在安全合规条件下确认。</p>
+  </div>
+  <div class="table-wrap reveal">
+    <table class="cars-table">
+      <thead>
+        <tr><th>车型</th><th>年款</th><th>DBC</th><th>转向</th><th>纵向</th><th>状态</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><b>GWM 坦克 500</b></td><td class="mono">2022–26</td><td class="mono dim">gwm_tank_500_pt</td><td>扭矩</td><td>✓</td><td><span class="chip chip-ok">全链路 · 台架通过</span></td></tr>
+        <tr><td><b>GWM 哈弗猛龙</b></td><td class="mono">2023–24</td><td class="mono dim">gwm_haval_raptor_pt</td><td>扭矩</td><td>✓</td><td><span class="chip chip-ok">全链路 · 台架通过</span></td></tr>
+        <tr><td><b>GWM 哈弗大狗</b> <em>DG</em></td><td class="mono">2020–26</td><td class="mono dim">gwm_haval_dg</td><td>扭矩</td><td>✓</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
+        <tr><td><b>GWM 哈弗 H6 PHEV</b> <em>MK3</em></td><td class="mono">2024</td><td class="mono dim">gwm_haval_h6_mk3</td><td>扭矩</td><td>✓</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
+        <tr><td><b>GWM 哈弗 H6 PHEV19</b> <em>MK4</em></td><td class="mono">2026</td><td class="mono dim">gwm_haval_h6_phev_mk4</td><td>角度</td><td>✓</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
+        <tr class="row-open"><td class="dim">坦克 300 / 400 / 700 · 哈弗 H9 / M6 …</td><td class="mono dim">—</td><td class="mono dim">待补充</td><td class="dim">—</td><td class="dim">—</td><td><span class="chip chip-wait">欢迎认领</span></td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
 <!-- ================= PLATFORMS ================= -->
 <section class="section" id="platforms">
   <div class="sec-head reveal">
-    <span class="kicker">PLATFORMS</span>
+    <span class="kicker">05 · PLATFORMS</span>
     <h2>三个平台，同一套适配</h2>
   </div>
   <div class="grid platform-grid">
-    <article class="card platform-card tilt reveal">
-      <div class="platform-top"><span class="platform-badge ok">已验证</span><span class="platform-icon">🟩</span></div>
+    <article class="card platform-card reveal">
+      <div class="platform-top"><span class="platform-badge ok">已验证</span><span class="platform-sku">C3X</span></div>
       <h3>comma C3X</h3>
       <p class="platform-sub">tizi · 内置 panda · 原生相机</p>
-      <ul class="checklist">
-        <li>原有启动链不变</li>
-        <li>panda 固件自动编译 / 刷入</li>
-        <li>独立前缀 · 与其它安装隔离</li>
+      <ul class="spec">
+        <li><span>启动链</span><b>原有不变</b></li>
+        <li><span>panda 固件</span><b>自动编译 / 刷入</b></li>
+        <li><span>隔离</span><b>独立前缀</b></li>
       </ul>
-      <code class="inline-code">./start_zhpilot.sh</code>
+      <code class="inline-code">$ ./start_zhpilot.sh</code>
     </article>
-    <article class="card platform-card tilt reveal">
-      <div class="platform-top"><span class="platform-badge ok">已验证</span><span class="platform-icon">🍎</span></div>
+    <article class="card platform-card reveal">
+      <div class="platform-top"><span class="platform-badge ok">已验证</span><span class="platform-sku">MACOS</span></div>
       <h3>macOS · Apple Silicon</h3>
       <p class="platform-sub">Metal · BIG UI · USB IMX678 / panda</p>
-      <ul class="checklist">
-        <li>首次启动自动 bootstrap 全部原生模块</li>
-        <li>Metal 模型编译 + 推理</li>
-        <li>无摄像头不阻塞 · 窗口关闭即退出</li>
+      <ul class="spec">
+        <li><span>原生模块</span><b>首次自动 bootstrap</b></li>
+        <li><span>模型</span><b>Metal 编译 + 推理</b></li>
+        <li><span>相机</span><b>无摄像头不阻塞</b></li>
       </ul>
-      <code class="inline-code">./launch_macos.sh</code>
+      <code class="inline-code">$ ./launch_macos.sh</code>
     </article>
-    <article class="card platform-card tilt reveal">
-      <div class="platform-top"><span class="platform-badge wait">待真机验证</span><span class="platform-icon">📟</span></div>
+    <article class="card platform-card reveal">
+      <div class="platform-top"><span class="platform-badge wait">待真机验证</span><span class="platform-sku">PAD5</span></div>
       <h3>小米 Pad 5</h3>
       <p class="platform-sub">Linux aarch64 · Weston · CL</p>
-      <ul class="checklist">
-        <li>bootstrap 安装 weston raylib wheel</li>
-        <li>CL 模型编译 · 1080p@20 IMX678</li>
-        <li>同一套平台层与更新流程</li>
+      <ul class="spec">
+        <li><span>显示</span><b>Weston 大屏</b></li>
+        <li><span>模型</span><b>CL · 1080p@20</b></li>
+        <li><span>更新</span><b>同一套流程</b></li>
       </ul>
-      <code class="inline-code">./launch_pad5.sh</code>
+      <code class="inline-code">$ ./launch_pad5.sh</code>
     </article>
-  </div>
-</section>
-
-<!-- ================= CARS ================= -->
-<section class="section" id="cars">
-  <div class="sec-head reveal">
-    <span class="kicker">SUPPORTED CARS</span>
-    <h2>适配车型</h2>
-    <p>台架 / 离线测试通过不等于实车验证；道路执行效果仍需在安全合规条件下验证。</p>
-  </div>
-  <div class="table-wrap reveal">
-    <table class="cars-table">
-      <thead>
-        <tr><th>车型</th><th>年款</th><th>转向</th><th>纵向</th><th>状态</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>GWM 坦克 500</td><td>2022–26</td><td>✅</td><td>✅</td><td><span class="chip chip-ok">全链路 · 台架通过</span></td></tr>
-        <tr><td>GWM 哈弗猛龙</td><td>2023–24</td><td>✅</td><td>✅</td><td><span class="chip chip-ok">全链路 · 台架通过</span></td></tr>
-        <tr><td>GWM 哈弗大狗 <em>DG</em></td><td>2020–26</td><td>✅</td><td>✅</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
-        <tr><td>GWM 哈弗 H6 PHEV <em>MK3</em></td><td>2024</td><td>✅ 扭矩</td><td>✅</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
-        <tr><td>GWM 哈弗 H6 PHEV19 <em>MK4</em></td><td>2026</td><td>✅ 角度</td><td>✅</td><td><span class="chip chip-mid">离线通过 · 待实车</span></td></tr>
-        <tr><td class="muted">坦克 300/400/700、哈弗 H9/M6 …</td><td>—</td><td>—</td><td>—</td><td><span class="chip chip-wait">欢迎认领</span></td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<!-- ================= ARCHITECTURE ================= -->
-<section class="section" id="architecture">
-  <div class="sec-head reveal">
-    <span class="kicker">ARCHITECTURE</span>
-    <h2>数据怎么流动</h2>
-  </div>
-  <div class="flow reveal">
-    <div class="flow-node"><span>📷</span><b>摄像头</b><small>IMX678 / webcam</small></div>
-    <div class="flow-arrow">→</div>
-    <div class="flow-node"><span>🧠</span><b>modeld</b><small>Metal / CL / QCOM</small></div>
-    <div class="flow-arrow">→</div>
-    <div class="flow-node"><span>🧭</span><b>controlsd</b><small>规划 · 横向 · 纵向</small></div>
-    <div class="flow-arrow">→</div>
-    <div class="flow-node accent"><span>🚗</span><b>GWM 适配层</b><small>CarState · CarController · gwmcan</small></div>
-    <div class="flow-arrow">→</div>
-    <div class="flow-node"><span>🛡️</span><b>panda safety</b><small>gwm.h 校验</small></div>
-    <div class="flow-arrow">→</div>
-    <div class="flow-node"><span>⚙️</span><b>车辆</b><small>EPS · 制动 · 油门</small></div>
-  </div>
-  <div class="grid three-grid">
-    <article class="card reveal"><h3>车辆适配</h3><p><code>opendbc_repo/opendbc/car/gwm/</code><br>DBC、CarState、CarController、接口、checksum、protocol。</p></article>
-    <article class="card reveal"><h3>安全模型</h3><p><code>opendbc_repo/opendbc/safety/modes/gwm.h</code><br>Tank / Raptor / DG / MK3 / MK4 安全 profile。</p></article>
-    <article class="card reveal"><h3>平台层</h3><p><code>common/zhpilot_platform.py</code><br><code>scripts/zhpilot_platform_*</code> 摄像头、bootstrap、构建脚本。</p></article>
   </div>
 </section>
 
 <!-- ================= ROADMAP ================= -->
 <section class="section" id="roadmap">
   <div class="sec-head reveal">
-    <span class="kicker">ROADMAP</span>
+    <span class="kicker">06 · ROADMAP</span>
     <h2>路线图</h2>
-    <p>看得见的进度，和还在路上的事。</p>
+    <p>能力规划（<a class="inline-link" href="#horizon">H1 / H2 / H3</a>）的执行节奏 —— 看得见的进度，和还在路上的事。</p>
   </div>
   <div class="roadmap">
     <div class="road-phase reveal">
-      <div class="road-dot done"></div>
+      <div class="road-marker done"><i></i></div>
       <div class="road-card">
-        <span class="road-label">已完成</span>
+        <span class="road-label done">已完成 · H1</span>
         <h3>核心适配与平台层</h3>
         <ul>
           <li>坦克 500 / 猛龙 全链路上台架</li>
-          <li>大狗、H6 PHEV MK3、H6 PHEV19 MK4 离线适配</li>
+          <li>大狗、H6 PHEV MK3 / MK4 离线适配</li>
           <li>macOS 全链路：bootstrap · Metal 模型 · 大屏 UI</li>
-          <li>zhpilot 品牌化 · 软件页直接更新 · Firehose 离线</li>
+          <li>品牌化 · 软件页更新 · Firehose 离线</li>
         </ul>
       </div>
     </div>
     <div class="road-phase reveal">
-      <div class="road-dot now"></div>
+      <div class="road-marker now"><i></i></div>
       <div class="road-card">
-        <span class="road-label">进行中</span>
-        <h3>真机验证</h3>
+        <span class="road-label now">进行中 · H2</span>
+        <h3>真机验证 + 感知预研</h3>
         <ul>
-          <li>小米 Pad 5：CL 模型、Weston 大屏、整体启动</li>
+          <li>小米 Pad 5：CL 模型 · Weston 大屏 · 整体启动</li>
           <li>大狗 / H6 系列实车道路验证</li>
+          <li>BEV / 3D 可视化与离线数据引擎预研</li>
           <li>更多真实路线日志回放</li>
         </ul>
       </div>
     </div>
     <div class="road-phase reveal">
-      <div class="road-dot next"></div>
+      <div class="road-marker next"><i></i></div>
       <div class="road-card">
-        <span class="road-label">下一步</span>
-        <h3>更多 GWM 车型</h3>
+        <span class="road-label next">下一步 · H3</span>
+        <h3>迈向智能驾驶系统</h3>
         <ul>
-          <li>坦克 300 / 400 / 700、哈弗 H9 / M6 等车型认领</li>
-          <li>新增 DBC 与执行器标定</li>
-          <li>持续补充自动化测试与文档</li>
+          <li>实时 3D 场景渲染 / 神经世界模型探索</li>
+          <li>端到端规划与闭环仿真试点</li>
+          <li>更多 GWM 车型认领 · 场景化安全验证</li>
         </ul>
       </div>
     </div>
@@ -315,55 +392,55 @@
 <!-- ================= QUICK START ================= -->
 <section class="section" id="quickstart">
   <div class="sec-head reveal">
-    <span class="kicker">QUICK START</span>
+    <span class="kicker">07 · QUICK START</span>
     <h2>三行命令，开始 zhpilot</h2>
   </div>
-  <div class="quick-tabs reveal">
-    <div class="tab-buttons" role="tablist">
-      <button class="tab-btn is-active" data-tab="macos" role="tab">macOS</button>
-      <button class="tab-btn" data-tab="pad5" role="tab">小米 Pad 5</button>
-      <button class="tab-btn" data-tab="c3x" role="tab">comma C3X</button>
+  <div class="terminal reveal">
+    <div class="term-bar"><span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span><span class="term-title">zhpilot — shell</span>
+      <div class="tab-buttons" role="tablist">
+        <button class="tab-btn is-active" data-tab="macos" role="tab">macOS</button>
+        <button class="tab-btn" data-tab="pad5" role="tab">Pad 5</button>
+        <button class="tab-btn" data-tab="c3x" role="tab">C3X</button>
+      </div>
     </div>
-    <div class="tab-panel is-active" id="tab-macos">
-<pre><code>git clone https://github.com/proyy/zhpilot.git
-cd zhpilot
-./launch_macos.sh</code></pre>
-      <p>首次启动自动安装依赖、编译本机原生模块与 Metal 模型。没有摄像头也能启动。</p>
+    <div class="term-body">
+      <div class="tab-panel is-active" id="tab-macos"><pre><code><span class="cmt"># 克隆并启动（首次自动 bootstrap + Metal 模型）</span>
+<span class="prompt">$</span> git clone https://github.com/proyy/zhpilot.git
+<span class="prompt">$</span> cd zhpilot
+<span class="prompt">$</span> ./launch_macos.sh</code></pre>
+        <p class="term-note">首次启动自动安装依赖、编译本机原生模块与 Metal 模型；没有摄像头也能启动。</p></div>
+      <div class="tab-panel" id="tab-pad5"><pre><code><span class="cmt"># 需要 Weston(Wayland) 会话 + USB 摄像头 / 外置 USB CAN</span>
+<span class="prompt">$</span> git clone https://github.com/proyy/zhpilot.git
+<span class="prompt">$</span> cd zhpilot
+<span class="prompt">$</span> ./launch_pad5.sh</code></pre>
+        <p class="term-note">CL 模型自动编译；weston raylib wheel 由 bootstrap 安装。</p></div>
+      <div class="tab-panel" id="tab-c3x"><pre><code><span class="cmt"># C3X 原有启动链不变</span>
+<span class="prompt">$</span> cd /data/zhpilot
+<span class="prompt">$</span> ./install_default_startup.sh   <span class="cmt"># 可选：开机启动</span>
+<span class="prompt">$</span> ./start_zhpilot.sh</code></pre>
+        <p class="term-note">panda 固件随根 SConstruct 自动编译，pandad 按固件签名自动刷入。</p></div>
+      <button class="copy-btn" id="copy-btn" type="button">复制命令</button>
     </div>
-    <div class="tab-panel" id="tab-pad5">
-<pre><code>git clone https://github.com/proyy/zhpilot.git
-cd zhpilot
-./launch_pad5.sh</code></pre>
-      <p>需要 Pad 5 上的 Weston（Wayland）会话与 USB 摄像头 / 外置 USB CAN。CL 模型会自动编译。</p>
-    </div>
-    <div class="tab-panel" id="tab-c3x">
-<pre><code>cd /data/zhpilot
-./install_default_startup.sh   # 可选：开机启动
-./start_zhpilot.sh</code></pre>
-      <p>C3X 原有启动链不变；panda 固件随根 SConstruct 自动编译，pandad 按固件签名自动刷入。</p>
-    </div>
-    <button class="copy-btn" id="copy-btn" type="button">复制命令</button>
   </div>
 </section>
 
 <!-- ================= DOCS ================= -->
 <section class="section" id="docs">
   <div class="sec-head reveal">
-    <span class="kicker">DOCS &amp; LINKS</span>
+    <span class="kicker">08 · DOCS &amp; LINKS</span>
     <h2>文档与链接</h2>
   </div>
   <div class="grid docs-grid">
-    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/blob/release-tizi-staging/README.md" target="_blank" rel="noopener"><b>完整 README</b><span>平台、构建、模型、更新 →</span></a>
-    <a class="card link-card reveal" href="#cars"><b>车型列表</b><span>GWM 适配状态与细节 →</span></a>
-    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/releases" target="_blank" rel="noopener"><b>版本与发布</b><span>GitHub Releases →</span></a>
-    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/issues" target="_blank" rel="noopener"><b>反馈 Issue</b><span>报告问题 / 分享日志 →</span></a>
+    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/blob/release-tizi-staging/README.md" target="_blank" rel="noopener"><b>完整 README</b><span>平台 · 构建 · 模型 · 更新</span><i>→</i></a>
+    <a class="card link-card reveal" href="#cars"><b>车型列表</b><span>GWM 适配状态与细节</span><i>→</i></a>
+    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/releases" target="_blank" rel="noopener"><b>版本与发布</b><span>GitHub Releases</span><i>→</i></a>
+    <a class="card link-card reveal" href="https://github.com/proyy/zhpilot/issues" target="_blank" rel="noopener"><b>反馈 Issue</b><span>报告问题 · 分享日志</span><i>→</i></a>
   </div>
-
   <div class="faq">
-    <details class="reveal"><summary>没有插摄像头可以启动吗？</summary><p>可以。manager 不会因为摄像头 import 失败而中止；webcamerad 会等待摄像头插入后自动接管。也可以 <code>ROAD_CAM=0</code> 使用内置摄像头。</p></details>
-    <details class="reveal"><summary>macOS 上怎么更新？</summary><p>设置 → 软件 → 检查更新 → 下载 → 安装。或者手动：<code>git fetch origin &amp;&amp; git reset --hard origin/release-tizi-staging</code>，再运行 <code>./launch_macos.sh</code>。</p></details>
-    <details class="reveal"><summary>会覆盖我设备上的 openpilot / sunnypilot 吗？</summary><p>不会。zhpilot 使用独立前缀 <code>OPENPILOT_PREFIX=zhpilot</code>，参数、日志、msgq 都隔离。C3X 上可用 <code>install_default_startup.sh</code> 切换开机启动。</p></details>
-    <details class="reveal"><summary>这些都是实车验证过的吗？</summary><p>不是。坦克 500 / 猛龙为台架测试通过；大狗、H6 PHEV 系列为离线测试通过、待实车验证；macOS 已验证启动、构建与 Metal 模型；Pad 5 待真机验证。本项目仅供台架测试、学习与交流，请勿用于实际道路驾驶。</p></details>
+    <details class="reveal"><summary>没有插摄像头可以启动吗？<span class="faq-ico"></span></summary><p>可以。manager 不会因摄像头 import 失败而中止；webcamerad 会等待摄像头插入后自动接管，也可 <code>ROAD_CAM=0</code> 使用内置摄像头。</p></details>
+    <details class="reveal"><summary>macOS 上怎么更新？<span class="faq-ico"></span></summary><p>设置 → 软件 → 检查更新 → 下载 → 安装。或手动 <code>git fetch origin &amp;&amp; git reset --hard origin/release-tizi-staging</code> 后运行 <code>./launch_macos.sh</code>。</p></details>
+    <details class="reveal"><summary>会覆盖设备上的 openpilot / sunnypilot 吗？<span class="faq-ico"></span></summary><p>不会。zhpilot 使用独立前缀 <code>OPENPILOT_PREFIX=zhpilot</code>，参数、日志、msgq 都隔离。C3X 上可用 <code>install_default_startup.sh</code> 切换开机启动。</p></details>
+    <details class="reveal"><summary>这些都是实车验证过的吗？<span class="faq-ico"></span></summary><p>不是。坦克 500 / 猛龙为台架测试通过；大狗、H6 PHEV 系列为离线测试通过、待实车验证；macOS 已验证启动、构建与 Metal 模型；Pad 5 待真机验证。本项目仅供台架测试、学习与交流，请勿用于实际道路驾驶。</p></details>
   </div>
 </section>
 
@@ -371,8 +448,11 @@ cd zhpilot
 
 <footer class="footer">
   <div class="footer-inner">
-    <div>
-      <a class="brand" href="#top"><span class="brand-mark">Z</span><span>zhpilot</span></a>
+    <div class="footer-brand">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M4 22 L16 6 L28 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 22 L16 13.5 L22.5 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/><circle cx="16" cy="25.5" r="2" fill="currentColor"/></svg>
+        <span class="brand-name">zhpilot</span>
+      </a>
       <p class="footer-note">长城 GWM 车型的 openpilot / sunnypilot 独立适配分支。<br>社区共创 · 非官方 · 非商用。</p>
     </div>
     <div class="footer-links">
@@ -382,13 +462,12 @@ cd zhpilot
       <a href="#quickstart">快速开始</a>
     </div>
   </div>
-  <p class="footer-disclaimer">⚠️ 本项目仅供台架测试、学习与交流，请勿用于实际道路驾驶。使用风险由使用者自行承担。与 GWM、comma.ai、openpilot / sunnypilot 官方无隶属或授权关系。</p>
-  <p class="footer-copy">© zhpilot · <a href="https://zhpilot.cn">zhpilot.cn</a></p>
+  <p class="footer-disclaimer"><span class="warn">⚠</span> 本项目仅供台架测试、学习与交流，请勿用于实际道路驾驶。使用风险由使用者自行承担。与 GWM、comma.ai、openpilot / sunnypilot 官方无隶属或授权关系。</p>
+  <p class="footer-copy">© zhpilot · <a href="https://zhpilot.cn">zhpilot.cn</a> · built on openpilot / sunnypilot</p>
 </footer>
 
 <a class="to-top" id="to-top" href="#top" aria-label="回到顶部">↑</a>
 
-<script src="assets/site/three.min.js"></script>
 <script src="assets/site/app.js"></script>
 </body>
 </html>
