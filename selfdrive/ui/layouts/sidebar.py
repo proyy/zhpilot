@@ -11,6 +11,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 from openpilot.selfdrive.ui.sunnypilot.layouts.sidebar import SidebarSP
+from openpilot.selfdrive.ui.layouts.zh_theme import Zh
 
 SIDEBAR_WIDTH = 300
 METRIC_HEIGHT = 126
@@ -25,21 +26,21 @@ ThermalStatus = log.DeviceState.ThermalStatus
 NetworkType = log.DeviceState.NetworkType
 
 
-# Color scheme
+# Bright color scheme
 class Colors:
-  WHITE = rl.WHITE
-  WHITE_DIM = rl.Color(255, 255, 255, 85)
-  GRAY = rl.Color(84, 84, 84, 255)
+  WHITE = Zh.TXT
+  WHITE_DIM = Zh.TXT3
+  GRAY = rl.Color(16, 42, 67, 40)
 
   # Status colors
-  GOOD = rl.WHITE
-  WARNING = rl.Color(218, 202, 37, 255)
-  DANGER = rl.Color(201, 34, 49, 255)
+  GOOD = Zh.GREEN
+  WARNING = Zh.AMBER
+  DANGER = Zh.RED
 
   # UI elements
-  METRIC_BORDER = rl.Color(255, 255, 255, 85)
-  BUTTON_NORMAL = rl.WHITE
-  BUTTON_PRESSED = rl.Color(255, 255, 255, 166)
+  METRIC_BORDER = Zh.LINE
+  BUTTON_NORMAL = Zh.TXT
+  BUTTON_PRESSED = Zh.ACC
 
 
 NETWORK_TYPES = {
@@ -97,8 +98,9 @@ class Sidebar(Widget, SidebarSP):
     self._open_settings_callback = open_settings
 
   def _render(self, rect: rl.Rectangle):
-    # Background
-    rl.draw_rectangle_rec(rect, rl.BLACK)
+    # Bright background
+    rl.draw_rectangle_rec(rect, Zh.PANEL)
+    rl.draw_rectangle_rec(rl.Rectangle(rect.x + rect.width - 2, rect.y, 2, rect.height), Zh.LINE_SOFT)
 
     self._draw_buttons(rect)
     self._draw_network_indicator(rect)
@@ -206,37 +208,26 @@ class Sidebar(Widget, SidebarSP):
     rl.draw_text_ex(self._font_regular, tr(self._net_type), text_pos, FONT_SIZE, 0, Colors.WHITE)
 
   def _draw_metrics(self, rect: rl.Rectangle):
-    if gui_app.sunnypilot_ui():
-      metrics, start_y, spacing = SidebarSP._draw_metrics_w_sunnylink(self, rect, self._temp_status, self._panda_status, self._connect_status)
-      for idx, metric in enumerate(metrics):
-        self._draw_metric(rect, metric, start_y + idx * spacing)
-
-      return
-
+    # Function-first: temperature / vehicle / network only (no cloud upsell).
     metrics = [(self._temp_status, 338), (self._panda_status, 496), (self._connect_status, 654)]
-
     for metric, y_offset in metrics:
       self._draw_metric(rect, metric, rect.y + y_offset)
 
   def _draw_metric(self, rect: rl.Rectangle, metric: MetricData, y: float):
     metric_rect = rl.Rectangle(rect.x + METRIC_MARGIN, y, METRIC_WIDTH, METRIC_HEIGHT)
-    # Draw colored left edge (clipped rounded rectangle)
-    edge_rect = rl.Rectangle(metric_rect.x + 4, metric_rect.y + 4, 100, 118)
-    rl.begin_scissor_mode(int(metric_rect.x + 4), int(metric_rect.y), 18, int(metric_rect.height))
+    rl.draw_rectangle_rounded(metric_rect, 0.14, 10, Zh.BG)
+    rl.draw_rectangle_rounded_lines_ex(metric_rect, 0.14, 10, 2, Zh.LINE_SOFT)
+    # colored status edge
+    edge_rect = rl.Rectangle(metric_rect.x + 4, metric_rect.y + 4, 100, METRIC_HEIGHT - 8)
+    rl.begin_scissor_mode(int(metric_rect.x + 4), int(metric_rect.y), 14, int(metric_rect.height))
     rl.draw_rectangle_rounded(edge_rect, 0.3, 10, metric.color)
     rl.end_scissor_mode()
 
-    # Draw border
-    rl.draw_rectangle_rounded_lines_ex(metric_rect, 0.3, 10, 2, Colors.METRIC_BORDER)
-
-    # Draw label and value
     labels = [tr(metric.label), tr(metric.value)]
     text_y = metric_rect.y + (metric_rect.height / 2 - len(labels) * FONT_SIZE * FONT_SCALE)
-    for text in labels:
-      text_size = measure_text_cached(self._font_bold, text, FONT_SIZE)
+    for i, t in enumerate(labels):
+      text_size = measure_text_cached(self._font_bold, t, FONT_SIZE)
       text_y += text_size.y
-      text_pos = rl.Vector2(
-        metric_rect.x + 22 + (metric_rect.width - 22 - text_size.x) / 2,
-        text_y
-      )
-      rl.draw_text_ex(self._font_bold, text, text_pos, FONT_SIZE, 0, Colors.WHITE)
+      color = Zh.TXT3 if i == 0 else Zh.TXT
+      text_pos = rl.Vector2(metric_rect.x + 26 + (metric_rect.width - 26 - text_size.x) / 2, text_y)
+      rl.draw_text_ex(self._font_bold, t, text_pos, FONT_SIZE, 0, color)

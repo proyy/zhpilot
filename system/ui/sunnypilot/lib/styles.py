@@ -5,8 +5,12 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 from dataclasses import dataclass
+import os
 
 import pyray as rl
+
+# Big-screen (BIG=1) uses the bright zhpilot theme; small screen keeps dark.
+_BIG = os.getenv("BIG", "0") == "1"
 
 
 @dataclass
@@ -92,4 +96,55 @@ class DefaultStyleSP(Base):
   BUTTON_TEXT_DISABLED = rl.Color(0x5C, 0x5C, 0x5C, 0xFF)
 
 
-style = DefaultStyleSP
+@dataclass
+class BrightSP(Base):
+  """Bright, clean, engineered palette for the big screen (zhpilot)."""
+  BASE_BG_COLOR = rl.Color(238, 242, 247, 255)
+  ON_BG_COLOR = rl.Color(8, 145, 178, 255)
+  OFF_BG_COLOR = BASE_BG_COLOR
+  ON_HOVER_BG_COLOR = rl.Color(14, 116, 144, 255)
+  OFF_HOVER_BG_COLOR = rl.Color(225, 230, 236, 255)
+  DISABLED_ON_BG_COLOR = rl.Color(150, 190, 200, 255)
+  DISABLED_OFF_BG_COLOR = rl.Color(230, 233, 238, 255)
+  ITEM_TEXT_COLOR = rl.Color(12, 26, 43, 255)
+  ITEM_DISABLED_TEXT_COLOR = rl.Color(160, 170, 180, 255)
+  ITEM_DESC_TEXT_COLOR = rl.Color(67, 86, 107, 255)
+  ITEM_TEXT_VALUE_COLOR = rl.Color(110, 125, 140, 255)
+
+  TOGGLE_ON_COLOR = ON_BG_COLOR
+  TOGGLE_OFF_COLOR = OFF_BG_COLOR
+  TOGGLE_KNOB_COLOR = rl.WHITE
+  TOGGLE_DISABLED_ON_COLOR = DISABLED_ON_BG_COLOR
+  TOGGLE_DISABLED_OFF_COLOR = DISABLED_OFF_BG_COLOR
+  TOGGLE_DISABLED_KNOB_COLOR = rl.Color(200, 206, 214, 255)
+
+  MBC_TRANSPARENT = rl.Color(255, 255, 255, 0)
+  MBC_BG_CHECKED_ENABLED = rl.Color(200, 225, 232, 255)
+  MBC_DISABLED = rl.Color(16, 42, 67, 40)
+
+  OPTION_CONTROL_CONTAINER_BG = OFF_BG_COLOR
+  OPTION_CONTROL_BTN_ENABLED = rl.Color(210, 216, 224, 255)
+  OPTION_CONTROL_BTN_PRESSED = rl.Color(190, 198, 208, 255)
+  OPTION_CONTROL_BTN_DISABLED = DISABLED_OFF_BG_COLOR
+  OPTION_CONTROL_TEXT_ENABLED = ITEM_TEXT_COLOR
+  OPTION_CONTROL_TEXT_PRESSED = ITEM_TEXT_COLOR
+  OPTION_CONTROL_TEXT_DISABLED = ITEM_DISABLED_TEXT_COLOR
+
+  BUTTON_PRIMARY_COLOR = rl.Color(8, 145, 178, 255)
+  BUTTON_NEUTRAL_GRAY = rl.Color(230, 233, 238, 255)
+  BUTTON_DISABLED_BG_COLOR = rl.Color(240, 242, 245, 255)
+  TREE_DIALOG_TRANSPARENT = rl.Color(0, 0, 0, 0)
+  TREE_DIALOG_SEARCH_BUTTON_PRESSED = rl.Color(200, 225, 232, 255)
+  TREE_DIALOG_SEARCH_BUTTON_BORDER = rl.Color(16, 42, 67, 60)
+
+  GREEN = rl.Color(5, 150, 105, 255)
+  BLUE = rl.Color(37, 99, 235, 255)
+  YELLOW = rl.Color(217, 119, 6, 255)
+
+  BUTTON_ENABLED_OFF = rl.Color(238, 242, 247, 255)
+  BUTTON_OFF_PRESSED = rl.Color(225, 230, 236, 255)
+  BUTTON_DISABLED = rl.Color(245, 247, 250, 255)
+  BUTTON_TEXT_DISABLED = rl.Color(160, 170, 180, 255)
+
+
+style = BrightSP if _BIG else DefaultStyleSP
