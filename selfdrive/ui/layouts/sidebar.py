@@ -11,7 +11,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 from openpilot.selfdrive.ui.sunnypilot.layouts.sidebar import SidebarSP
-from openpilot.selfdrive.ui.layouts.zh_theme import Zh
+from openpilot.selfdrive.ui.layouts.zh_theme import Zh, icon
 
 SIDEBAR_WIDTH = 300
 METRIC_HEIGHT = 126
@@ -78,9 +78,6 @@ class Sidebar(Widget, SidebarSP):
     self._connect_status = MetricData(tr_noop("CLOUD"), tr_noop("OFFLINE"), Colors.WARNING)
     self._recording_audio = False
 
-    self._home_img = gui_app.texture("images/button_home.png", HOME_BTN.width, HOME_BTN.height)
-    self._flag_img = gui_app.texture("images/button_flag.png", HOME_BTN.width, HOME_BTN.height)
-    self._settings_img = gui_app.texture("images/button_settings.png", SETTINGS_BTN.width, SETTINGS_BTN.height)
     self._mic_img = gui_app.texture("icons/microphone.png", 30, 30)
     self._mic_indicator_rect = rl.Rectangle(0, 0, 0, 0)
     self._font_regular = gui_app.font(FontWeight.NORMAL)
@@ -166,28 +163,28 @@ class Sidebar(Widget, SidebarSP):
     mouse_pos = gui_app.last_mouse_event.pos
     mouse_down = self.is_pressed and gui_app.last_mouse_event.left_down
 
-    # Settings button
+    # Settings button — bright tile + line icon
     settings_down = mouse_down and rl.check_collision_point_rec(mouse_pos, SETTINGS_BTN)
-    tint = Colors.BUTTON_PRESSED if settings_down else Colors.BUTTON_NORMAL
-    rl.draw_texture_ex(self._settings_img, rl.Vector2(SETTINGS_BTN.x, SETTINGS_BTN.y), 0.0, 1.0, tint)
+    rl.draw_rectangle_rounded(SETTINGS_BTN, 0.24, 12, Zh.PANEL2 if settings_down else Zh.BG)
+    rl.draw_rectangle_rounded_lines_ex(SETTINGS_BTN, 0.24, 12, 2, Zh.LINE_SOFT)
+    icon("gear", SETTINGS_BTN.x + SETTINGS_BTN.width / 2, SETTINGS_BTN.y + SETTINGS_BTN.height / 2, 64,
+         Zh.ACC if settings_down else Zh.TXT)
 
-    # Home/Flag button
+    # Home / Flag button — bright tile + line icon (no comma logo)
     flag_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, HOME_BTN)
-    button_img = self._flag_img if ui_state.started else self._home_img
-
-    tint = Colors.BUTTON_PRESSED if (ui_state.started and flag_pressed) else Colors.BUTTON_NORMAL
-    rl.draw_texture_ex(button_img, rl.Vector2(HOME_BTN.x, HOME_BTN.y), 0.0, 1.0, tint)
+    rl.draw_rectangle_rounded(HOME_BTN, 0.24, 12, Zh.PANEL2 if flag_pressed else Zh.BG)
+    rl.draw_rectangle_rounded_lines_ex(HOME_BTN, 0.24, 12, 2, Zh.LINE_SOFT)
+    icon("flag" if ui_state.started else "home", HOME_BTN.x + HOME_BTN.width / 2, HOME_BTN.y + HOME_BTN.height / 2, 72,
+         Zh.ACC if (ui_state.started and flag_pressed) else Zh.TXT)
 
     # Microphone button
     if self._recording_audio:
       self._mic_indicator_rect = rl.Rectangle(rect.x + rect.width - 130, rect.y + 245, 75, 40)
-
       mic_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, self._mic_indicator_rect)
-      bg_color = rl.Color(Colors.DANGER.r, Colors.DANGER.g, Colors.DANGER.b, int(255 * 0.65)) if mic_pressed else Colors.DANGER
-
+      bg_color = rl.Color(Zh.RED.r, Zh.RED.g, Zh.RED.b, int(255 * 0.65)) if mic_pressed else Zh.RED
       rl.draw_rectangle_rounded(self._mic_indicator_rect, 1, 10, bg_color)
       rl.draw_texture_ex(self._mic_img, rl.Vector2(self._mic_indicator_rect.x + (self._mic_indicator_rect.width - self._mic_img.width) / 2,
-                         self._mic_indicator_rect.y + (self._mic_indicator_rect.height - self._mic_img.height) / 2), 0.0, 1.0, Colors.WHITE)
+                         self._mic_indicator_rect.y + (self._mic_indicator_rect.height - self._mic_img.height) / 2), 0.0, 1.0, Zh.WHITE)
 
   def _draw_network_indicator(self, rect: rl.Rectangle):
     # Signal strength dots
@@ -197,7 +194,7 @@ class Sidebar(Widget, SidebarSP):
     dot_spacing = 37
 
     for i in range(5):
-      color = Colors.WHITE if i < self._net_strength else Colors.GRAY
+      color = Zh.ACC if i < self._net_strength else rl.Color(16, 42, 67, 40)
       x = int(x_start + i * dot_spacing + dot_size // 2)
       y = int(y_pos + dot_size // 2)
       rl.draw_circle(x, y, dot_size // 2, color)
