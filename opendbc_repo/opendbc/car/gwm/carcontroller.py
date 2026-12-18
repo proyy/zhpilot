@@ -96,9 +96,12 @@ class CarController(CarControllerBase):
                    (self.long_state_owner or not stock_holds_control))
     # card can see the new CAN fault before controlsd's next carControl update.
     # Do not actuate an older latActive request through that race window.
+    # DG's EPS accepts torque at zero speed (steerAtStandstill=True, zpilot
+    # parity) so it must not be locked out in creep/stop-and-go; Tank/Raptor
+    # keep the low-speed lockout.
+    steer_speed_ok = self.is_dg or (not CS.out.standstill and math.isfinite(CS.out.vEgo) and CS.out.vEgo > .3001)
     lat_active = (engaged and CC.latActive and steer_fresh and eps_fresh and
-                  not CS.out.steerFaultPermanent and not CS.out.steerFaultTemporary and
-                  not CS.out.standstill and math.isfinite(CS.out.vEgo) and CS.out.vEgo > .3001)
+                  not CS.out.steerFaultPermanent and not CS.out.steerFaultTemporary and steer_speed_ok)
     raptor_longitudinal = self.packer.dbc.name == gwmcan.RAPTOR_DBC_NAME
 
     # ---- longitudinal (ACC_CMD, 50 Hz) ----

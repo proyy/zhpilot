@@ -128,6 +128,29 @@ class TestGwmDgSafety(unittest.TestCase):
     # block 16 xorout is 0x34, but its 5/6-bit checksum fields differ.
     self.assertEqual(safety.set_safety_hooks(structs.CarParams.SafetyModel.gwm, 7 | (181 << 4) | (12 << 12)), 0)
 
+  def test_dg_steer_requires_drive_gear(self):
+    safety = libsafety_py.libsafety
+    _dg_engage(safety)
+    stock_steer, _ = _stock_values()
+    addr, data, _ = gwmcan.create_dg_steer_command(DG_PACKER, CanBus, stock_steer, 5, 5, 5, True)
+    self.assertTrue(safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, 0, data)))
+    # Shift to park: steering must be rejected even though controls_allowed holds.
+    assert safety.safety_rx_hook(_dg_packet(0x221, {'COUNTER': 1, 'GEAR_POSITION_RAW': 0}))
+    self.assertTrue(safety.get_controls_allowed())
+    addr, data, _ = gwmcan.create_dg_steer_command(DG_PACKER, CanBus, stock_steer, 6, 6, 5, True)
+    self.assertFalse(safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, 0, data)))
+
+  def test_dg_moving_stop_hold_limited_to_low_speed(self):
+    safety = libsafety_py.libsafety
+    _dg_engage(safety)
+    _, stock_acc = _stock_values()
+    # High wheel speed -> vehicle_speed far above the 1.4 m/s approach envelope.
+    assert safety.safety_rx_hook(_dg_packet(0x231, {'COUNTER': 1, 'FRONT_LEFT_WHEEL_SPEED': 60.0, 'FRONT_RIGHT_WHEEL_SPEED': 60.0}))
+    assert safety.safety_rx_hook(_dg_packet(0x246, {'COUNTER': 1, 'REAR_LEFT_WHEEL_SPEED': 60.0, 'REAR_RIGHT_WHEEL_SPEED': 60.0}))
+    addr, data, _ = gwmcan.create_dg_acc_command(
+      DG_PACKER, CanBus, stock_acc, -1.0, True, 6, brake_mode=True, approach_stop_hold=True, v_ego=16.0)
+    self.assertFalse(safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, 0, data)))
+
 
 if __name__ == '__main__':
   unittest.main()

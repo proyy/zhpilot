@@ -268,7 +268,10 @@ class CarState(CarStateBase):
     acc_mode = int(acc["ACC_MODE_STATE"])
     ret.cruiseState.enabled = acc_mode == DG_CRUISE_STATE_ACTIVE
     ret.cruiseState.available = ret.gearShifter in (GearShifter.drive, GearShifter.manumatic)
-    ret.cruiseState.speed = acc["ACC_SPEED_SELECTION"] * CV.KPH_TO_MS
+    # 0xFF is the OEM "no usable set speed" sentinel (see DBC comment); leaving
+    # it as 255 kph would seed a ~70 m/s cruise target. Mirror zpilot: -1 = invalid.
+    set_speed_kph = acc["ACC_SPEED_SELECTION"]
+    ret.cruiseState.speed = -1.0 if set_speed_kph >= 255 else set_speed_kph * CV.KPH_TO_MS
     ret.cruiseState.standstill = ret.standstill and ret.cruiseState.enabled
 
     lights = cp.vl["LIGHTS"]

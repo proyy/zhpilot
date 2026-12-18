@@ -148,6 +148,19 @@ class CarInterface(CarInterfaceBase):
     ret.startAccel = 1.0
     ret.startingState = True
 
+    if candidate == CAR.GWM_HAVAL_DG:
+      # Align DG to the validated zpilot calibration. The shared high integral
+      # gain (kiV 0.6) is the regime zpilot explicitly links to sustained
+      # no-lead throttle/brake oscillation; restore its conservative gains and
+      # stop/launch parameters. DG-only so Tank/Raptor tuning is unchanged.
+      ret.steerActuatorDelay = 0.2
+      ret.vEgoStarting = 0.25
+      ret.stopAccel = -1.0
+      ret.longitudinalTuning.kpBP = [0.0, 5.0, 20.0]
+      ret.longitudinalTuning.kpV = [0.6, 0.4, 0.2]
+      ret.longitudinalTuning.kiBP = [0.0, 5.0, 12.0]
+      ret.longitudinalTuning.kiV = [0.02, 0.01, 0.005]
+
     ret.safetyConfigs = [get_safety_config(structs.CarParams.SafetyModel.gwm)]
 
     # GWM C3X mode: OP owns speed, following, stop, and launch decisions when

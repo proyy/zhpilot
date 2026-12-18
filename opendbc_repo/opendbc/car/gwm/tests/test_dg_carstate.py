@@ -29,7 +29,7 @@ class TestDgCarState(unittest.TestCase):
     self.cps = CarInterface.get_params_sp(self.cp, CAR.GWM_HAVAL_DG, {}, [], True, False, False)
     self.ci = CarInterface(self.cp, self.cps)
 
-  def _feed(self, **extra):
+  def _feed(self, acc_speed=60, **extra):
     p = self.packer
     frames = [
       _frame(p, 0x231, {'COUNTER': 0, 'FRONT_LEFT_WHEEL_SPEED': 60.0, 'FRONT_RIGHT_WHEEL_SPEED': 60.0}),
@@ -43,13 +43,20 @@ class TestDgCarState(unittest.TestCase):
       _frame(p, 0x221, {'COUNTER': 0, 'GEAR_POSITION_RAW': 5}),
       _frame(p, 0x2AB, {'ACC_STATUS_COUNTER_BLOCK_1': 0, 'ACC_STATUS_COUNTER_BLOCK_2': 0,
                         'ACC_STATUS_COUNTER_BLOCK_4': 0, 'ACC_STATUS_COUNTER_BLOCK_5': 0,
-                        'ACC_MODE_STATE': 8, 'ACC_SPEED_SELECTION': 60}),
+                        'ACC_MODE_STATE': 8, 'ACC_SPEED_SELECTION': acc_speed}),
       _frame(p, 0x245, {'COUNTER': 0, 'VEHICLE_YAW_RATE': 0.1, 'YAW_RATE_VALID': 1}),
       _frame(p, 0x19C, {'LEFT_TURN_SIGNAL': 1, 'RIGHT_TURN_SIGNAL': 0}),
       _frame(p, 0x319, {'DOOR_DRIVER_OPEN': 0}),
       _frame(p, 0x351, {'COUNTER': 0, 'SEAT_BELT_DRIVER_STATE': 0}),
     ]
     return self.ci.update([(1, frames)])[0]
+
+  def test_dg_invalid_set_speed_sentinel(self):
+    # 0xFF is the OEM "no usable set speed" sentinel; it must not publish 255 kph.
+    cs = self._feed(acc_speed=255)
+    self.assertEqual(cs.cruiseState.speed, -1.0)
+    cs = self._feed(acc_speed=60)
+    self.assertAlmostEqual(cs.cruiseState.speed / CV.KPH_TO_MS, 60.0, places=2)
 
   def test_dg_carstate_decodes_dbc_fields(self):
     cs = self._feed()

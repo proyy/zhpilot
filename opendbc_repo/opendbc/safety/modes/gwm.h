@@ -44,6 +44,10 @@
 #define GWM_DG_BRAKE_CMD_MIN (-139)
 #define GWM_DG_BRAKE_CMD_MAX (-13)
 #define GWM_DG_STANDSTILL_HOLD_BRAKE_CMD (-81)
+// The fixed moving stop/hold payload is only valid at low speed (zpilot: all
+// physical moving hold samples occur below ~5 km/h). Stronger stopping at speed
+// uses the hold=0 brake path instead.
+#define GWM_DG_STOP_HOLD_APPROACH_MAX_SPEED 1.4F
 #define GWM_DG_ACC_CMD_MAX 32768
 #define GWM_DG_ACC_CMD_MIN (-1872)
 // safetyParam profile for DG: brake neutral 181 in bits 4-11 and high nibble 0.
@@ -358,6 +362,8 @@ static bool gwm_dg_acc_command_allowed(const CANPacket_t *msg) {
     violation |= (brake_cmd < GWM_DG_BRAKE_CMD_MIN) || (brake_cmd > GWM_DG_BRAKE_CMD_MAX);
     if (stop_hold_request) {
       violation |= (brake_cmd != GWM_DG_STANDSTILL_HOLD_BRAKE_CMD);
+      violation |= ((float)vehicle_speed.values[0] / VEHICLE_SPEED_FACTOR) >
+                   GWM_DG_STOP_HOLD_APPROACH_MAX_SPEED;
     }
     violation |= longitudinal_brake_checks(brake_amount, limits);
   } else if ((command_state == GWM_DG_ACC_STATE_STANDSTILL_HOLD) &&
@@ -466,7 +472,10 @@ static bool gwm_dg_tx_hook(const CANPacket_t *msg) {
     const bool steer_req = GET_BIT(msg, 125U);
     const TorqueSteeringLimits limits = GWM_DG_STEER_LIMITS;
     const bool violation = steer_torque_cmd_checks(torque, steer_req, limits);
-    allowed = controls_allowed && !violation;
+    // Steering is only authorized in a drivable gear (zpilot parity); otherwise
+    // OP could keep commanding torque after a shift to P/R/N.
+    const bool in_drive = (gwm_dg_gear == 5U) || (gwm_dg_gear == 8U);
+    allowed = controls_allowed && in_drive && !violation;
     if (allowed) {
       gwm_steer_last_tx_us = microsecond_timer_get();
       gwm_steer_tx_active = steer_req;
