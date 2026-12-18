@@ -294,7 +294,8 @@ class Car:
       if self.CP.brand == "gwm" and not oem_longitudinal_ready(self.CP, self.RI):
         CC = CC.as_builder()
         CC.longActive = False  # never apply the previous positive request after source failure
-      elif self.CP.carFingerprint == 'GWM_HAVAL_RAPTOR_23_24' and getattr(self.RI, 'accel_hold_until_ns', 0) > self.RI.clock():
+      elif self.CP.brand == "gwm" and getattr(self.RI, 'accel_hold_until_ns', 0) > self.RI.clock():
+        # OEM target discontinuity (Raptor/DG): inhibit positive accel briefly.
         CC = CC.as_builder()
         CC.actuators.accel = min(CC.actuators.accel, 0.0)
       # send car controls over can

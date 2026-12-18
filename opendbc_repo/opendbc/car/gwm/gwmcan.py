@@ -212,6 +212,10 @@ def create_buttons_command(packer, CAN, stock_vals: dict, counter: int,
 # ---------------------------------------------------------------------------
 DG_DBC_NAME = "gwm_haval_dg"
 
+# DG steering command ceiling, matching CarControllerParams.STEER_MAX and the
+# panda safety GWM_DG_STEER_LIMITS.max_torque (the DBC field itself is 10-bit).
+DG_STEER_TORQUE_MAX = 300
+
 DG_ACCEL_CMD_ENCODE_MIN = -3.9998779296875
 DG_ACCEL_CMD_ENCODE_MAX = 4.0
 # Speed-dependent inverse feed-forward measured on DG stock-control traffic.
@@ -290,7 +294,7 @@ def dg_steer_basic_checksum(torque: int, steer_req: bool, counter: int, invert_d
 def create_dg_steer_command(packer, CAN, stock_values: dict, counter: int, counter_x34: int,
                             torque: int, steer_req: bool):
   """Build the DG STEER_CMD (0x12B) with its own 5-bit basic checksum and CRCs."""
-  torque = int(max(-511, min(511, int(torque))))
+  torque = int(max(-DG_STEER_TORQUE_MAX, min(DG_STEER_TORQUE_MAX, int(torque))))
   invert_direction = bool(steer_req and torque > 0)
   values = dict(stock_values)
   values.update({
@@ -419,6 +423,9 @@ MK4_LKAS_CFG_ACTIVE = 0xE5
 # ACC_CMD has four independent CRC blocks: (crc byte, start, end, init)
 MK4_ACC_CRC_BLOCKS = ((0, 1, 8, 0xF9), (8, 9, 16, 0x73), (16, 17, 24, 0x3F), (24, 25, 32, 0x79))
 MK4_ACC_COUNTERS = (7, 15, 23, 31)
+# Raw "brake off" baseline on the wire, matching panda safety GWM_MK4_BRAKE_OFF_RAW.
+# MK4 patches the camera ACC_CMD raw bytes directly, so the DBC BRAKE_CMD physical
+# offset (-181) is not used here; brake_mag is how far below this raw baseline.
 MK4_BRAKE_OFF_RAW = 140
 MK4_REQ_GAS = 12
 MK4_REQ_BRAKE = 13
@@ -487,6 +494,22 @@ def create_mk4_longitudinal_command(stock_frame: bytes, gas_raw: int, brake_mag:
 # Haval H6 PHEV 2024 (MK3 platform) torque-steering port.
 # From AlexandreSato/opendbc pre-MK4 commit 43002b0d^ (gwmcan.py, 181 lines).
 # ---------------------------------------------------------------------------
+# MK3 rolling counters use the full 4-bit range [0|15] (DBC 0x0A1/0x12B/0x143),
+# unlike Tank/Raptor/DG which reserve 15 and roll 0..14 (COUNTER_MOD=15).
+MK3_COUNTER_MOD = 16
+
+# MK3 longitudinal actuator calibration (normalized accel in [-1,1] from the
+# controller). Named instead of inline magic; the brake/gas maxima mirror the
+# panda safety model GWM_MK3_LONG_LIMITS (max_brake=107, max_gas=4577).
+# NOTE: the brake pre-fill baseline (41) and gas deadband (0.25) are the Sato
+# MK3 calibration; the 0->41 brake step at the accel zero-crossing is a known
+# characteristic to revisit on HIL, preserved here to avoid changing behavior.
+MK3_BRAKE_MAG_MAX = 107
+MK3_BRAKE_MAG_MIN = 41
+MK3_GAS_DEADBAND = 0.25
+MK3_GAS_RAW_MAX = 4577
+
+
 def mk3_basic_checksum_for_0x12b(d: bytearray) -> int:
   invert_direction = d[12] >> 7 & 0x1
   counter = d[15] & 0xF
@@ -502,7 +525,7 @@ def create_mk3_steer_command(packer, CAN, camera_stock_values, steer: float, ste
     "TORQUE_CMD": steer,
     "TORQUE_REFLECTED": -steer,
     "INVERT_DIRECTION": 1 if (steer > 0 and steer_req) else 0,
-    "COUNTER": (camera_stock_values["COUNTER"] + 1) % 16,
+    "COUNTER": (camera_stock_values["COUNTER"] + 1) % MK3_COUNTER_MOD,
     "BYPASS_ME": camera_stock_values["BYPASS_ME"],
   }
 
@@ -528,7 +551,7 @@ def create_mk3_longitudinal_command(packer, CAN, longitudinal_stock_values, acce
   accel_cmd = 0
   if accel < 0 and active:
     brake_or_gas = REQ_BRAKE
-    brake_cmd = (accel * (107 - 41)) - 41
+    brake_cmd = accel * (MK3_BRAKE_MAG_MAX - MK3_BRAKE_MAG_MIN) - MK3_BRAKE_MAG_MIN
     accel_cmd = 0
     standstill1 = 1 if standstill else 0
     standstill2 = 3 if standstill else 4
@@ -536,7 +559,7 @@ def create_mk3_longitudinal_command(packer, CAN, longitudinal_stock_values, acce
   elif active:
     brake_or_gas = REQ_GAS
     brake_cmd = 0
-    accel_cmd = np.interp(accel, [0.25, 1], [0, 4577])
+    accel_cmd = np.interp(accel, [MK3_GAS_DEADBAND, 1], [0, MK3_GAS_RAW_MAX])
     standstill1 = 0
     standstill2 = 4
     standstill3 = 1

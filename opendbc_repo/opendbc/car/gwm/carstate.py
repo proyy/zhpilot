@@ -69,6 +69,8 @@ class CarState(CarStateBase):
     # Haval H6 PHEV19 MK4 (angle port) state.
     self.mk4_stock_steer_cmd = None
     self.mk4_stock_acc_cmd = None
+    self.mk4_stock_steer_ts = 0
+    self.mk4_stock_acc_ts = 0
     self.mk4_eps_fault_frames = 0
     self.mk4_disengage_frames = 0
     self.mk4_engage_request = False
@@ -87,6 +89,10 @@ class CarState(CarStateBase):
     self.mk3_camera_stock_values = {}
     self.mk3_longitudinal_stock_values = {}
     self.mk3_hud_stock_values = {}
+    self.mk3_steer_stock_data = None
+    self.mk3_steer_stock_ts = 0
+    self.mk3_acc_stock_data = None
+    self.mk3_acc_stock_ts = 0
 
   def update(self, can_parsers) -> tuple[structs.CarState, structs.CarStateSP]:
     cp = can_parsers[Bus.pt]
@@ -347,6 +353,12 @@ class CarState(CarStateBase):
     self.mk3_camera_stock_values = dict(cp_cam.vl["STEER_CMD"])
     self.mk3_longitudinal_stock_values = dict(cp_cam.vl["ACC_CMD"])
     self.mk3_hud_stock_values = dict(cp_cam.vl["LATERAL_STATE"])
+    # Raw camera templates + receive time so the controller can refuse to keep
+    # composing from a stale template after the camera bus goes silent.
+    self.mk3_steer_stock_data = cp_cam.message_states[0x12B].last_data
+    self.mk3_steer_stock_ts = cp_cam.ts_nanos["STEER_CMD"]["COUNTER"]
+    self.mk3_acc_stock_data = cp_cam.message_states[0x143].last_data
+    self.mk3_acc_stock_ts = cp_cam.ts_nanos["ACC_CMD"]["COUNTER_BRAKE"]
 
     self.parse_wheel_speeds(ret,
       cp.vl["WHEEL_SPEEDS"]["FRONT_LEFT_WHEEL_SPEED"],
@@ -378,6 +390,11 @@ class CarState(CarStateBase):
     ret.steeringRateDeg = stalk["STEERING_RATE"] * (-1 if (stalk["RATE_DIRECTION"] > 0) else 1)
     self.mk3_steer_fault_counter = (self.mk3_steer_fault_counter + 1) if \
       (cp.vl["RX_STEER_RELATED"]["EPS_FAULT_PERMANENT"] == 1) else 0
+    # The MK3 EPS_FAULT_PERMANENT bit toggles spuriously; a sustained fault is
+    # debounced into steerFaultTemporary, whose soft-disable still disengages
+    # lateral control. We deliberately do not assert steerFaultPermanent from
+    # this noisy bit (it would latch false permanent faults); revisit only with
+    # a verified reliable permanent-fault indicator.
     ret.steerFaultTemporary = self.mk3_steer_fault_counter > 100
     ret.steerFaultPermanent = False
 
@@ -406,6 +423,7 @@ class CarState(CarStateBase):
     self.mk3_prev_activation_lever_pulled = self.mk3_is_activation_lever_pulled
     ret.cruiseState.available = self.mk3_main_on
     ret.cruiseState.enabled = self.mk3_main_on
+    self.can_input_timestamp = max(cp._last_update_nanos, cp_cam._last_update_nanos)
     return ret, ret_sp
 
   def _update_mk4(self, cp, cp_cam, ret, ret_sp):
@@ -432,7 +450,10 @@ class CarState(CarStateBase):
     ret.steeringTorqueEps = ret.steeringTorque
     ret.steeringPressed = self.update_steering_pressed(
       abs(ret.steeringTorque) > MK4_STEER_DRIVER_ALLOWANCE, 5)
-    # EPS_FAULT_PERMANENT toggles spuriously on this platform: debounce ~1 s.
+    # EPS_FAULT_PERMANENT toggles spuriously on this platform: debounce ~1 s
+    # into steerFaultTemporary (soft-disable still disengages). We deliberately
+    # do not assert steerFaultPermanent from this noisy bit; revisit only with a
+    # verified reliable permanent-fault indicator.
     self.mk4_eps_fault_frames = (self.mk4_eps_fault_frames + 1) if \
       cp.vl['STEER_TORQUE']['EPS_FAULT_PERMANENT'] else 0
     ret.steerFaultPermanent = False
@@ -471,6 +492,7 @@ class CarState(CarStateBase):
       50, cp.vl['LIGHTS']['LEFT_TURN'], cp.vl['LIGHTS']['RIGHT_TURN'])
     ret.seatbeltUnlatched = bool(cp.vl['SEATBELT']['DRIVER_SEATBELT'])
     ret.doorOpen = bool(cp.vl['DOORS']['DRIVER_DOOR'])
+    self.can_input_timestamp = max(cp._last_update_nanos, cp_cam._last_update_nanos)
     return ret, ret_sp
 
   def update_button_enable(self, buttonEvents):

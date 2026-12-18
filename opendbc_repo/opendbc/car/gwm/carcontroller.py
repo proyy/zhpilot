@@ -30,6 +30,10 @@ class CarController(CarControllerBase):
     self.is_mk4 = CP.carFingerprint == CAR.GWM_HAVAL_H6_PHEV19_MK4
     self.is_mk3 = CP.carFingerprint == CAR.GWM_HAVAL_H6_PHEV_2024
     self.mk3_accel = 0.0
+    if self.is_mk3:
+      # Refuse to keep composing from a stale camera template after camera loss.
+      self.mk3_steer_template_guard = TemplateFreshness()
+      self.mk3_acc_template_guard = TemplateFreshness()
     if self.is_mk4:
       from opendbc.car.gwm.interface import CarInterface
       self.VM = VehicleModel(CarInterface.get_non_essential_params("GWM_HAVAL_H6_PHEV19_MK4"))
@@ -38,6 +42,10 @@ class CarController(CarControllerBase):
       self.mk4_override_counter = 0
       self.mk4_override_hold = 0
       self.mk4_braking = False
+      # Refuse to re-send a stale camera template after the camera bus goes
+      # silent (same 100 ms boundary the Tank/Raptor/DG path uses).
+      self.mk4_steer_template_guard = TemplateFreshness()
+      self.mk4_acc_template_guard = TemplateFreshness()
     self.long_state_owner = bool(CP.openpilotLongitudinalControl and CP.safetyConfigs and
                                  (CP.safetyConfigs[-1].safetyParam & GwmSafetyFlags.LONG_STATE_OWNER.value))
 
@@ -229,6 +237,13 @@ class CarController(CarControllerBase):
 
     lat_active = CC.latActive and not self.mk4_override_active
 
+    # Camera-template freshness: never patch/re-send a stale stock frame.
+    steer_fresh = self.mk4_steer_template_guard.update(
+      CS.mk4_stock_steer_cmd, CS.mk4_stock_steer_ts, CS.can_input_timestamp, now_nanos)
+    acc_fresh = self.mk4_acc_template_guard.update(
+      CS.mk4_stock_acc_cmd, CS.mk4_stock_acc_ts, CS.can_input_timestamp, now_nanos)
+    lat_active = lat_active and steer_fresh
+
     if self.frame % P.STEER_STEP == 0:
       apply_angle = apply_steer_angle_limits_vm(
         CC.actuators.steeringAngleDeg, self.apply_angle_last, CS.out.vEgoRaw,
@@ -237,7 +252,7 @@ class CarController(CarControllerBase):
         apply_angle = float(np.clip(apply_angle,
                                     CS.out.steeringAngleDeg - P.MAX_ANGLE_ERROR,
                                     CS.out.steeringAngleDeg + P.MAX_ANGLE_ERROR))
-      if CS.mk4_stock_steer_cmd is not None:
+      if steer_fresh and CS.mk4_stock_steer_cmd is not None:
         frame = gwmcan.create_mk4_steer_command(CS.mk4_stock_steer_cmd, apply_angle, lat_active)
         can_sends.append((0x12B, frame, self.CAN.main))
       self.apply_angle_last = apply_angle
@@ -258,14 +273,14 @@ class CarController(CarControllerBase):
         gas_raw, brake_mag, self.mk4_braking = 0, 0, False
       elif self.mk4_braking:
         gas_raw = 0
-        brake_mag = int(round(P.BRAKE_BASE - P.BRAKE_PER_ACCEL * accel - 0.08 * CS.out.vEgo))
-        brake_mag = max(0, brake_mag)
+        brake_mag = int(round(P.BRAKE_BASE - P.BRAKE_PER_ACCEL * accel - P.BRAKE_PER_SPEED * CS.out.vEgo))
+        brake_mag = max(0, min(P.BRAKE_MAG_MAX, brake_mag))
       else:
         brake_mag = 0
         gas_raw = int(round(P.GAS_BASE + P.GAS_PER_ACCEL * demand + P.GAS_PER_SPEED * CS.out.vEgo))
-        gas_raw = max(0, gas_raw)
+        gas_raw = max(0, min(P.GAS_RAW_MAX, gas_raw))
 
-      if CS.mk4_stock_acc_cmd is not None:
+      if acc_fresh and CS.mk4_stock_acc_cmd is not None:
         frame = gwmcan.create_mk4_longitudinal_command(
           CS.mk4_stock_acc_cmd, gas_raw, brake_mag, self.mk4_braking, CC.longActive)
         can_sends.append((0x143, frame, self.CAN.main))
@@ -282,10 +297,15 @@ class CarController(CarControllerBase):
     """Haval H6 PHEV 2024 MK3 torque-steering port (Sato pre-MK4 43002b0d^)."""
     can_sends = []
     actuators = CC.actuators
-    lat_active = CC.latActive and abs(CS.out.steeringTorque) < 100  # MAX_USER_TORQUE
+    # Camera-template freshness: never keep composing from a stale template.
+    steer_fresh = self.mk3_steer_template_guard.update(
+      CS.mk3_steer_stock_data, CS.mk3_steer_stock_ts, CS.can_input_timestamp, now_nanos)
+    acc_fresh = self.mk3_acc_template_guard.update(
+      CS.mk3_acc_stock_data, CS.mk3_acc_stock_ts, CS.can_input_timestamp, now_nanos)
+    lat_active = CC.latActive and abs(CS.out.steeringTorque) < self.params.OVERRIDE_TORQUE and steer_fresh
 
     if CC.cruiseControl.cancel:
-      counter = (CS.mk3_steer_and_ap_stalk_msg["COUNTER"] + 1) % 16
+      counter = (CS.mk3_steer_and_ap_stalk_msg["COUNTER"] + 1) % gwmcan.MK3_COUNTER_MOD
       can_sends.append(gwmcan.create_mk3_buttons_command(
         self.packer, self.CAN, counter, CS.mk3_steer_and_ap_stalk_msg, cancel_command=True))
 
@@ -293,21 +313,27 @@ class CarController(CarControllerBase):
       new_torque = int(round(actuators.torque * self.params.STEER_MAX))
       apply_torque = apply_meas_steer_torque_limits(
         new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
+      # MK3 EPS refuses a sustained +/-1-count command (observed on the Sato
+      # capture); step over it to +/-2. Kept within the limiter envelope above.
       if abs(apply_torque) == 1:
         apply_torque = apply_torque * 2
       if not lat_active:
         apply_torque = 0
-      can_sends.append(gwmcan.create_mk3_steer_command(
-        self.packer, self.CAN, CS.mk3_camera_stock_values, apply_torque, lat_active))
+      if steer_fresh:
+        can_sends.append(gwmcan.create_mk3_steer_command(
+          self.packer, self.CAN, CS.mk3_camera_stock_values, apply_torque, lat_active))
       self.apply_torque_last = apply_torque
 
+      # Simulated driver torque for the EPS "wheel touch" frame: the MK3 EPS
+      # expects roughly twice the commanded assist torque (Sato calibration).
       ea_simulated_torque = float(np.clip(apply_torque * 2, -self.params.STEER_MAX, self.params.STEER_MAX))
       if abs(CS.out.steeringTorque) > abs(ea_simulated_torque):
         ea_simulated_torque = CS.out.steeringTorque
-      can_sends.append(gwmcan.create_mk3_wheel_touch(
-        self.packer, self.CAN, CS.mk3_eps_stock_values, ea_simulated_torque))
+      if steer_fresh:
+        can_sends.append(gwmcan.create_mk3_wheel_touch(
+          self.packer, self.CAN, CS.mk3_eps_stock_values, ea_simulated_torque))
 
-      if self.CP.openpilotLongitudinalControl:
+      if self.CP.openpilotLongitudinalControl and acc_fresh:
         standstill = actuators.longControlState == LongCtrlState.stopping
         self.mk3_accel = float(np.clip(actuators.accel, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
         if self.mk3_accel < 0:
@@ -317,9 +343,9 @@ class CarController(CarControllerBase):
         can_sends.append(gwmcan.create_mk3_longitudinal_command(
           self.packer, self.CAN, CS.mk3_longitudinal_stock_values, accel, CC.longActive, standstill))
 
-    if self.frame % 5 == 0:  # 20 Hz
+    if self.frame % 5 == 0 and steer_fresh:  # 20 Hz
       can_sends.append(gwmcan.create_mk3_hud_command(
-        self.packer, self.CAN, CS.mk3_hud_stock_values, CC.latActive))
+        self.packer, self.CAN, CS.mk3_hud_stock_values, lat_active))
 
     new_actuators = structs.CarControl.Actuators()
     new_actuators.torque = self.apply_torque_last / self.params.STEER_MAX

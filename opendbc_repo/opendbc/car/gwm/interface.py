@@ -42,16 +42,19 @@ class CarInterface(CarInterfaceBase):
 
   def update(self, can_packets):
     # Stash the camera's raw STEER_CMD / ACC_CMD frames for the controller to
-    # patch (H6 PHEV19 MK4 angle port). Frames are plain (addr, dat, src) tuples.
+    # patch (H6 PHEV19 MK4 angle port), together with their CAN receive time so
+    # the controller can refuse to re-send a stale template after camera loss.
     if self.CP.carFingerprint == CAR.GWM_HAVAL_H6_PHEV19_MK4:
-      for _, msgs in can_packets:
+      for ts, msgs in can_packets:
         for addr, dat, src in msgs:
           if src != CanBus.camera:
             continue
           if addr == 0x12B:
             self.CS.mk4_stock_steer_cmd = bytes(dat)
+            self.CS.mk4_stock_steer_ts = ts
           elif addr == 0x143:
             self.CS.mk4_stock_acc_cmd = bytes(dat)
+            self.CS.mk4_stock_acc_ts = ts
     return super().update(can_packets)
 
   @staticmethod

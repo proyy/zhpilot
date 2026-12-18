@@ -301,6 +301,10 @@ class RadarInterface(RadarInterfaceBase):
         and abs(relative_speed - p_vrel) <= DG_MAX_REL_SPEED_JUMP
         and abs(distance_rate - relative_speed) <= DG_MAX_RANGE_RATE_ERROR
       )
+    if self.dg_previous_target is not None and not continuous:
+      # Target jump / re-selection / cut-in: briefly inhibit positive accel so a
+      # newly selected nearer target is not accelerated into (same as Raptor).
+      self.accel_hold_until_ns = self.clock() + FRESHNESS_NS
     self.dg_valid_target_frames = (self.dg_valid_target_frames + 1) if continuous else 1
     self.dg_previous_target = (timestamp, status, distance, lateral_position, relative_speed)
     self.dg_last_status = "target"

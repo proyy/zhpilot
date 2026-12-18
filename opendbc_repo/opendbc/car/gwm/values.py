@@ -71,6 +71,9 @@ class CarControllerParams:
       self.STEER_ERROR_MAX = 80
       self.STEER_DRIVER_ALLOWANCE = 50
       self.STEER_DRIVER_MULTIPLIER = 2
+      # Driver-torque override cutoff for lat_active (distinct from the torque
+      # limiter's STEER_DRIVER_ALLOWANCE above).
+      self.OVERRIDE_TORQUE = 100
       self.STOCK_LONG_STATES = set()
     elif CP.carFingerprint == CAR.GWM_HAVAL_H6_PHEV19_MK4:
       # Angle steering (Sato MK4 port). Fields come from his values.py.
@@ -86,7 +89,14 @@ class CarControllerParams:
       self.GAS_PER_SPEED = 5.8
       self.GAS_BASE = 1110.0
       self.BRAKE_PER_ACCEL = 18.4
+      self.BRAKE_PER_SPEED = 0.08
       self.BRAKE_BASE = 1.6
+      # Raw actuator envelope enforced by the panda safety model
+      # (gwm.h GWM_MK4_LONG_LIMITS). The feedforward below can exceed these at
+      # full accel/brake demand; clamp so the safety model never drops the whole
+      # ACC_CMD frame (which would silently remove all longitudinal command).
+      self.GAS_RAW_MAX = 2500
+      self.BRAKE_MAG_MAX = 60
       self.LIFT_OFF_ACCEL = -1.00
       self.RESUME_GAS_ACCEL = -0.80
       self.ACCEL_MIN = -3.5

@@ -83,6 +83,46 @@ class TestH6PhevMk4(unittest.TestCase):
       self.assertEqual(acc[cb], gwmcan.mk4_crc8(bytes(acc[lo:hi]), 0x1D, init))
     self.assertGreater(out.steeringAngleDeg, 0)
 
+  def test_mk4_full_demand_within_safety_envelope(self):
+    # B1 regression: the gas/brake feedforward can exceed the panda safety
+    # envelope (max_gas=2500, max_brake=60) at full demand; the controller must
+    # clamp so the safety model never drops the whole ACC_CMD frame.
+    from opendbc.car.gwm.values import CarControllerParams
+    P = CarControllerParams(self.cp)
+    self.ci.update([(1, self._frames(soft_down=0))])
+    self.ci.update([(2, self._frames(soft_down=1))])
+    for accel in (P.ACCEL_MAX, P.ACCEL_MIN):
+      cc = structs.CarControl()
+      cc.enabled = cc.latActive = cc.longActive = True
+      cc.actuators.steeringAngleDeg = 0.0
+      cc.actuators.accel = accel
+      sends = []
+      for _ in range(2):  # ensure one call lands on the 50 Hz step boundary
+        _out, s = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 3)
+        sends.extend(s)
+      acc = next(d for a, d, _ in sends if a == 0x143)
+      gas_raw = ((acc[27] & 0x1F) << 8) | acc[28]
+      brake_mag = 140 - acc[13]
+      self.assertLessEqual(gas_raw, P.GAS_RAW_MAX)
+      self.assertLessEqual(brake_mag, P.BRAKE_MAG_MAX)
+      self.assertGreaterEqual(gas_raw, 0)
+      self.assertGreaterEqual(brake_mag, 0)
+
+  def test_mk4_stale_camera_template_stops_actuation(self):
+    # B3 regression: once the camera bus goes silent the controller must stop
+    # re-sending the last stock template (100 ms boundary, same as Tank).
+    self.ci.update([(1, self._frames(soft_down=0))])
+    self.ci.update([(2, self._frames(soft_down=1))])
+    cc = structs.CarControl()
+    cc.enabled = cc.latActive = cc.longActive = True
+    cc.actuators.steeringAngleDeg = 5.0
+    cc.actuators.accel = 0.5
+    _out, sends = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 3)
+    self.assertNotEqual(sends, [])  # fresh template actuates
+    self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 4)  # off-step frame
+    _out, sends = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 3 + 500_000_000)
+    self.assertEqual(sends, [])  # stale template -> no actuation
+
   def test_mk4_no_frames_without_camera_template(self):
     ci = CarInterface(self.cp, self.cps)
     ci.update([])

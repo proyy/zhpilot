@@ -37,7 +37,10 @@ class TestDgChecksumTables(unittest.TestCase):
     self.assertEqual(BLOCK_XOR_BY_DBC['gwm_haval_raptor_pt'][0x143][24], 0x87)
     self.assertEqual(DG_BLOCK_XOR[0x143][24], 0x35)
     self.assertEqual(BLOCK_XOR[0x143][24], 0x87)
-    self.assertNotIn('gwm_haval_h6_mk3', BLOCK_XOR_BY_DBC)
+    # MK3 now has its own J1850 block table (host E2E enabled, B2); it stays
+    # separate from Tank/DG. MK4 uses per-block CRC inits, not a block_xor table.
+    self.assertIn('gwm_haval_h6_mk3', BLOCK_XOR_BY_DBC)
+    self.assertEqual(BLOCK_XOR_BY_DBC['gwm_haval_h6_mk3'][0x143][24], 0x87)
     self.assertNotIn('gwm_haval_h6_phev_mk4', BLOCK_XOR_BY_DBC)
     self.assertNotIn('gwm_haval_h6_mk3', SYNCED_COUNTERS_BY_DBC)
 

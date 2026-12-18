@@ -57,6 +57,16 @@ class TestDgRadar(unittest.TestCase):
     self.assertAlmostEqual(point.vRel, 10.0)  # 160 * 0.0625 m/s, wheel speed 0
     self.assertTrue(self.ri.oem_healthy)
 
+  def test_dg_target_discontinuity_holds_positive_accel(self):
+    # S5 regression: a DG target jump/re-selection briefly inhibits positive
+    # accel (same behavior the Raptor path has), via accel_hold_until_ns.
+    self.ri.update([(1_000_000_000, [_target(30.0), *_wheels()])])
+    self.ri.update([(1_100_000_000, [_target(31.0), *_wheels()])])
+    self.assertTrue(self.ri.oem_healthy)
+    self.assertEqual(self.ri.accel_hold_until_ns, 0)
+    self.ri.update([(1_200_000_000, [_target(100.0), *_wheels()])])  # big jump
+    self.assertGreater(self.ri.accel_hold_until_ns, self.ri.clock())
+
   def test_dg_radar_azimuth_is_left_positive(self):
     az = 2.0
     self.ri.update([(1_000_000_000, [_target(30.0, azimuth=az), *_wheels()])])

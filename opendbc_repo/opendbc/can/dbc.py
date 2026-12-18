@@ -21,7 +21,8 @@ from opendbc.car.volkswagen.mlbcan import volkswagen_mlb_checksum
 from opendbc.car.volkswagen.mqbcan import volkswagen_mqb_meb_checksum, xor_checksum
 from opendbc.car.tesla.teslacan import tesla_checksum
 from opendbc.car.body.bodycan import body_checksum
-from opendbc.car.gwm.checksums import BLOCK_XOR, BLOCK_XOR_BY_DBC, GWM_PT_DBCS, SYNCED_COUNTERS_BY_DBC, gwm_checksum
+from opendbc.car.gwm.checksums import (BLOCK_XOR, BLOCK_XOR_BY_DBC, GWM_PT_DBCS, SYNCED_COUNTERS_BY_DBC,
+                                       gwm_checksum, MK4_CRC_INIT, mk4_block_checksum)
 from opendbc.car.psa.psacan import psa_checksum
 
 
@@ -164,6 +165,10 @@ class DBC:
         if self.name in GWM_PT_DBCS and "CRC" in sig.name and sig.size == 8 and start_bit // 8 in block_xor.get(address, {}):
           sig.type = SignalType.GWM_BLOCK_CHECKSUM
           sig.calc_checksum = partial(gwm_checksum, block_xor=block_xor)
+        if self.name == "gwm_haval_h6_phev_mk4" and "CRC" in sig.name and sig.size == 8 and start_bit // 8 in MK4_CRC_INIT.get(address, {}):
+          # MK4 uses a per-block non-zero CRC init (not the J1850 init-0 scheme).
+          sig.type = SignalType.GWM_BLOCK_CHECKSUM
+          sig.calc_checksum = mk4_block_checksum
         if self.name in GWM_PT_DBCS and (sig.name == "COUNTER" or (is_dg and "COUNTER" in sig.name)) and float(m.group("maximum")) == 14:
           # Observed GWM primary counters roll from 14 to 0. A wire value of 15 is reserved.
           sig.type = SignalType.COUNTER

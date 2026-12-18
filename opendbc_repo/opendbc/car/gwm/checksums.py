@@ -6,7 +6,7 @@
 from opendbc.car.crc import CRC8J1850
 
 
-GWM_PT_DBCS = frozenset(("gwm_tank_500_pt", "gwm_haval_raptor_pt", "gwm_haval_dg"))
+GWM_PT_DBCS = frozenset(("gwm_tank_500_pt", "gwm_haval_raptor_pt", "gwm_haval_dg", "gwm_haval_h6_mk3"))
 SYNCED_COUNTERS = {
   0x12B: ("COUNTER", "COUNTER_2"),
   0x13B: ("COUNTER", "COUNTER_X"),
@@ -55,10 +55,48 @@ DG_BLOCK_XOR = {
   0x351: {0: 0xE7},
 }
 
+# Haval H6 PHEV 2024 (MK3): the CRCs named with an explicit xorout use the same
+# CRC-8/J1850 (poly 0x1D, init 0) as Tank/DG — verified equal to the panda MK3
+# bit-by-bit checksum. Only the blocks whose xorout is confirmed by the encoder
+# / safety model are validated here; generically-named CRCs are left unchecked.
+MK3_BLOCK_XOR = {
+  0x0A1: {0: 0x2D},
+  0x12B: {8: 0x9B},
+  0x13B: {0: 0x7F},
+  0x143: {8: 0xEF, 24: 0x87},
+  0x147: {0: 0x61, 8: 0x61},
+  0x23D: {16: 0x66},
+}
+
+# Haval H6 PHEV19 MK4: CRC-8 poly 0x1D with a per-block non-zero init (no final
+# xor), unlike the J1850 init-0 scheme. (crc_byte -> init) per message, matching
+# gwmcan.MK4_ACC_CRC_BLOCKS and the MK4 steer CRC inits.
+MK4_CRC_POLY = 0x1D
+MK4_CRC_INIT = {
+  0x12B: {8: 0xD1, 16: 0x05},
+  0x143: {0: 0xF9, 8: 0x73, 16: 0x3F, 24: 0x79},
+}
+
+
+def mk4_crc8(data: bytes | bytearray, init: int) -> int:
+  crc = init
+  for b in data:
+    crc ^= b
+    for _ in range(8):
+      crc = ((crc << 1) ^ MK4_CRC_POLY) & 0xFF if (crc & 0x80) else (crc << 1) & 0xFF
+  return crc
+
+
+def mk4_block_checksum(address: int, sig, data: bytes | bytearray) -> int:
+  start = sig.start_bit // 8
+  return mk4_crc8(data[start + 1:start + 8], MK4_CRC_INIT[address][start])
+
+
 BLOCK_XOR_BY_DBC = {
   "gwm_tank_500_pt": BLOCK_XOR,
   "gwm_haval_raptor_pt": BLOCK_XOR,
   "gwm_haval_dg": DG_BLOCK_XOR,
+  "gwm_haval_h6_mk3": MK3_BLOCK_XOR,
 }
 
 # DG 0x143 COUNTER_BRAKE / COUNTER_MID are driven by the same value (the zpilot

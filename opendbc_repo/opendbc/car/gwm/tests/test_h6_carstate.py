@@ -118,6 +118,21 @@ class TestH6CarState(unittest.TestCase):
     self.assertEqual(parser.vl[0x12B]['BASIC_CHECKSUM'], gwmcan.mk3_basic_checksum_for_0x12b(bytearray(steer)))
     self.assertNotEqual(out.torqueOutputCan, 0)
 
+  def test_h6_stale_camera_template_stops_actuation(self):
+    # B3 regression: once the camera bus goes silent the controller must stop
+    # re-sending the last stock template (100 ms boundary, same as Tank/MK4).
+    self._feed(enable=1, steer_torque=0)
+    self._feed(enable=0, steer_torque=0)
+    cc = structs.CarControl()
+    cc.enabled = cc.latActive = cc.longActive = True
+    cc.actuators.torque = 0.01
+    cc.actuators.accel = 0.5
+    _out, sends = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 3)
+    self.assertNotEqual(sends, [])  # fresh template actuates
+    self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 4)  # off-step frame
+    _out, sends = self.ci.CC.update(cc, structs.CarControlSP(), self.ci.CS, 3 + 500_000_000)
+    self.assertEqual(sends, [])  # stale template -> no actuation
+
   def test_h6_no_longitudinal_when_alpha_long_off(self):
     cp = CarInterface.get_params(CAR.GWM_HAVAL_H6_PHEV_2024, FP, [], False, False, False)
     cps = CarInterface.get_params_sp(cp, CAR.GWM_HAVAL_H6_PHEV_2024, FP, [], False, False, False)
