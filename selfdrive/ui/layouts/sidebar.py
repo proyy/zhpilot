@@ -11,33 +11,25 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 from openpilot.selfdrive.ui.sunnypilot.layouts.sidebar import SidebarSP
-from openpilot.selfdrive.ui.layouts.zh_theme import Zh, icon
+from openpilot.selfdrive.ui.layouts.zh_theme import Zh, a, icon
 
-SIDEBAR_WIDTH = 300
-METRIC_HEIGHT = 126
-METRIC_WIDTH = 240
-METRIC_MARGIN = 30
-FONT_SIZE = 35
-
-SETTINGS_BTN = rl.Rectangle(50, 35, 200, 117)
-HOME_BTN = rl.Rectangle(60, 860, 180, 180)
+# Slim icon rail (big UI only). The small screen (mici) has its own sidebar.
+SIDEBAR_WIDTH = 112
+SETTINGS_BTN = rl.Rectangle(22, 34, 68, 68)
+HOME_BTN = rl.Rectangle(22, 906, 68, 68)
+MIC_RECT = rl.Rectangle(22, 812, 68, 42)
 
 ThermalStatus = log.DeviceState.ThermalStatus
 NetworkType = log.DeviceState.NetworkType
 
 
-# Bright color scheme
 class Colors:
   WHITE = Zh.TXT
   WHITE_DIM = Zh.TXT3
   GRAY = rl.Color(16, 42, 67, 40)
-
-  # Status colors
   GOOD = Zh.GREEN
   WARNING = Zh.AMBER
   DANGER = Zh.RED
-
-  # UI elements
   METRIC_BORDER = Zh.LINE
   BUTTON_NORMAL = Zh.TXT
   BUTTON_PRESSED = Zh.ACC
@@ -79,11 +71,9 @@ class Sidebar(Widget, SidebarSP):
     self._recording_audio = False
 
     self._mic_img = gui_app.texture("icons/microphone.png", 30, 30)
-    self._mic_indicator_rect = rl.Rectangle(0, 0, 0, 0)
     self._font_regular = gui_app.font(FontWeight.NORMAL)
     self._font_bold = gui_app.font(FontWeight.SEMI_BOLD)
 
-    # Callbacks
     self._on_settings_click: Callable | None = None
     self._on_flag_click: Callable | None = None
     self._open_settings_callback: Callable | None = None
@@ -95,13 +85,45 @@ class Sidebar(Widget, SidebarSP):
     self._open_settings_callback = open_settings
 
   def _render(self, rect: rl.Rectangle):
-    # Bright background
     rl.draw_rectangle_rec(rect, Zh.PANEL)
-    rl.draw_rectangle_rec(rl.Rectangle(rect.x + rect.width - 2, rect.y, 2, rect.height), Zh.LINE_SOFT)
+    rl.draw_rectangle_rec(rl.Rectangle(rect.x + rect.width - 1, rect.y, 1, rect.height), Zh.LINE_SOFT)
 
-    self._draw_buttons(rect)
-    self._draw_network_indicator(rect)
-    self._draw_metrics(rect)
+    mouse_pos = gui_app.last_mouse_event.pos
+    mouse_down = self.is_pressed and gui_app.last_mouse_event.left_down
+
+    # settings
+    pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, SETTINGS_BTN)
+    rl.draw_rectangle_rounded(SETTINGS_BTN, 0.30, 14, Zh.PANEL2 if pressed else Zh.TILE)
+    rl.draw_rectangle_rounded_lines_ex(SETTINGS_BTN, 0.30, 14, 2, Zh.LINE_SOFT)
+    icon("gear", SETTINGS_BTN.x + SETTINGS_BTN.width / 2, SETTINGS_BTN.y + SETTINGS_BTN.height / 2,
+         40, Zh.ACC if pressed else Zh.TXT)
+
+    # small network indicator (icon + text) near the bottom
+    ny = rect.y + 760
+    icon("wifi", rect.x + rect.width / 2, ny, 34, Zh.ACC if self._net_strength > 0 else Zh.TXT3)
+    net_text = tr(self._net_type)
+    tw = measure_text_cached(self._font_regular, net_text, 18).x
+    rl.draw_text_ex(self._font_regular, net_text, rl.Vector2(rect.x + (rect.width - tw) / 2, ny + 24),
+                    18, 0, Zh.TXT3)
+    # signal dots
+    for i in range(5):
+      col = Zh.ACC if i < self._net_strength else rl.Color(16, 42, 67, 28)
+      rl.draw_circle(int(rect.x + 32 + i * 12), int(ny + 54), 3, col)
+
+    # recording mic indicator
+    if self._recording_audio:
+      rl.draw_rectangle_rounded(MIC_RECT, 0.5, 10, Zh.RED)
+      rl.draw_texture_ex(self._mic_img, rl.Vector2(MIC_RECT.x + (MIC_RECT.width - 30) / 2,
+                                                     MIC_RECT.y + (MIC_RECT.height - 30) / 2),
+                         0.0, 1.0, Zh.WHITE)
+
+    # home / flag
+    flag = ui_state.started
+    pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, HOME_BTN)
+    rl.draw_rectangle_rounded(HOME_BTN, 0.30, 14, Zh.PANEL2 if pressed else Zh.TILE)
+    rl.draw_rectangle_rounded_lines_ex(HOME_BTN, 0.30, 14, 2, Zh.LINE_SOFT)
+    icon("flag" if flag else "home", HOME_BTN.x + HOME_BTN.width / 2,
+         HOME_BTN.y + HOME_BTN.height / 2, 40, Zh.ACC if (flag and pressed) else Zh.TXT)
 
   def _update_state(self):
     sm = ui_state.sm
@@ -123,9 +145,7 @@ class Sidebar(Widget, SidebarSP):
     self._net_strength = max(0, min(5, strength.raw + 1)) if strength.raw > 0 else 0
 
   def _update_temperature_status(self, device_state):
-    thermal_status = device_state.thermalStatus
-
-    if thermal_status == ThermalStatus.ok:
+    if device_state.thermalStatus == ThermalStatus.ok:
       self._temp_status.update(tr_noop("TEMP"), tr_noop("GOOD"), Colors.GOOD)
     else:
       self._temp_status.update(tr_noop("TEMP"), tr_noop("HIGH"), Colors.DANGER)
@@ -137,7 +157,7 @@ class Sidebar(Widget, SidebarSP):
     last_ping = device_state.lastAthenaPingTime
     if last_ping == 0:
       self._connect_status.update(tr_noop("CLOUD"), tr_noop("OFFLINE"), Colors.WARNING)
-    elif time.monotonic_ns() - last_ping < 80_000_000_000:  # 80 seconds in nanoseconds
+    elif time.monotonic_ns() - last_ping < 80_000_000_000:
       self._connect_status.update(tr_noop("CLOUD"), tr_noop("ONLINE"), Colors.GOOD)
     else:
       self._connect_status.update(tr_noop("CLOUD"), tr_noop("ERROR"), Colors.DANGER)
@@ -155,76 +175,6 @@ class Sidebar(Widget, SidebarSP):
     elif rl.check_collision_point_rec(mouse_pos, HOME_BTN) and ui_state.started:
       if self._on_flag_click:
         self._on_flag_click()
-    elif self._recording_audio and rl.check_collision_point_rec(mouse_pos, self._mic_indicator_rect):
+    elif self._recording_audio and rl.check_collision_point_rec(mouse_pos, MIC_RECT):
       if self._open_settings_callback:
         self._open_settings_callback()
-
-  def _draw_buttons(self, rect: rl.Rectangle):
-    mouse_pos = gui_app.last_mouse_event.pos
-    mouse_down = self.is_pressed and gui_app.last_mouse_event.left_down
-
-    # Settings button — bright tile + line icon
-    settings_down = mouse_down and rl.check_collision_point_rec(mouse_pos, SETTINGS_BTN)
-    rl.draw_rectangle_rounded(SETTINGS_BTN, 0.24, 12, Zh.PANEL2 if settings_down else Zh.BG)
-    rl.draw_rectangle_rounded_lines_ex(SETTINGS_BTN, 0.24, 12, 2, Zh.LINE_SOFT)
-    icon("gear", SETTINGS_BTN.x + SETTINGS_BTN.width / 2, SETTINGS_BTN.y + SETTINGS_BTN.height / 2, 64,
-         Zh.ACC if settings_down else Zh.TXT)
-
-    # Home / Flag button — bright tile + line icon (no comma logo)
-    flag_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, HOME_BTN)
-    rl.draw_rectangle_rounded(HOME_BTN, 0.24, 12, Zh.PANEL2 if flag_pressed else Zh.BG)
-    rl.draw_rectangle_rounded_lines_ex(HOME_BTN, 0.24, 12, 2, Zh.LINE_SOFT)
-    icon("flag" if ui_state.started else "home", HOME_BTN.x + HOME_BTN.width / 2, HOME_BTN.y + HOME_BTN.height / 2, 72,
-         Zh.ACC if (ui_state.started and flag_pressed) else Zh.TXT)
-
-    # Microphone button
-    if self._recording_audio:
-      self._mic_indicator_rect = rl.Rectangle(rect.x + rect.width - 130, rect.y + 245, 75, 40)
-      mic_pressed = mouse_down and rl.check_collision_point_rec(mouse_pos, self._mic_indicator_rect)
-      bg_color = rl.Color(Zh.RED.r, Zh.RED.g, Zh.RED.b, int(255 * 0.65)) if mic_pressed else Zh.RED
-      rl.draw_rectangle_rounded(self._mic_indicator_rect, 1, 10, bg_color)
-      rl.draw_texture_ex(self._mic_img, rl.Vector2(self._mic_indicator_rect.x + (self._mic_indicator_rect.width - self._mic_img.width) / 2,
-                         self._mic_indicator_rect.y + (self._mic_indicator_rect.height - self._mic_img.height) / 2), 0.0, 1.0, Zh.WHITE)
-
-  def _draw_network_indicator(self, rect: rl.Rectangle):
-    # Signal strength dots
-    x_start = rect.x + 58
-    y_pos = rect.y + 196
-    dot_size = 27
-    dot_spacing = 37
-
-    for i in range(5):
-      color = Zh.ACC if i < self._net_strength else rl.Color(16, 42, 67, 40)
-      x = int(x_start + i * dot_spacing + dot_size // 2)
-      y = int(y_pos + dot_size // 2)
-      rl.draw_circle(x, y, dot_size // 2, color)
-
-    # Network type text
-    text_y = rect.y + 247
-    text_pos = rl.Vector2(rect.x + 58, text_y)
-    rl.draw_text_ex(self._font_regular, tr(self._net_type), text_pos, FONT_SIZE, 0, Colors.WHITE)
-
-  def _draw_metrics(self, rect: rl.Rectangle):
-    # Function-first: temperature / vehicle / network only (no cloud upsell).
-    metrics = [(self._temp_status, 338), (self._panda_status, 496), (self._connect_status, 654)]
-    for metric, y_offset in metrics:
-      self._draw_metric(rect, metric, rect.y + y_offset)
-
-  def _draw_metric(self, rect: rl.Rectangle, metric: MetricData, y: float):
-    metric_rect = rl.Rectangle(rect.x + METRIC_MARGIN, y, METRIC_WIDTH, METRIC_HEIGHT)
-    rl.draw_rectangle_rounded(metric_rect, 0.14, 10, Zh.BG)
-    rl.draw_rectangle_rounded_lines_ex(metric_rect, 0.14, 10, 2, Zh.LINE_SOFT)
-    # colored status edge
-    edge_rect = rl.Rectangle(metric_rect.x + 4, metric_rect.y + 4, 100, METRIC_HEIGHT - 8)
-    rl.begin_scissor_mode(int(metric_rect.x + 4), int(metric_rect.y), 14, int(metric_rect.height))
-    rl.draw_rectangle_rounded(edge_rect, 0.3, 10, metric.color)
-    rl.end_scissor_mode()
-
-    labels = [tr(metric.label), tr(metric.value)]
-    text_y = metric_rect.y + (metric_rect.height / 2 - len(labels) * FONT_SIZE * FONT_SCALE)
-    for i, t in enumerate(labels):
-      text_size = measure_text_cached(self._font_bold, t, FONT_SIZE)
-      text_y += text_size.y
-      color = Zh.TXT3 if i == 0 else Zh.TXT
-      text_pos = rl.Vector2(metric_rect.x + 26 + (metric_rect.width - 26 - text_size.x) / 2, text_y)
-      rl.draw_text_ex(self._font_bold, t, text_pos, FONT_SIZE, 0, color)

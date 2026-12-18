@@ -1,4 +1,4 @@
-"""zhpilot big-screen design system — bright, clean, engineered.
+"""zhpilot big-screen design system — bright precision cockpit.
 
 Big-UI only (MainLayout path). Small screen (mici) untouched.
 Function-first: no membership / pairing / upsell surfaces.
@@ -11,29 +11,37 @@ from openpilot.system.ui.widgets import Widget
 
 
 class Zh:
-  BG = rl.Color(246, 248, 251, 255)
+  # canvas
+  BG = rl.Color(243, 247, 251, 255)
   PANEL = rl.Color(255, 255, 255, 255)
-  PANEL2 = rl.Color(238, 242, 247, 255)
-  TILE = rl.Color(248, 250, 252, 255)
-  LINE = rl.Color(16, 42, 67, 30)
-  LINE_SOFT = rl.Color(16, 42, 67, 16)
-  TXT = rl.Color(12, 26, 43, 255)
-  TXT2 = rl.Color(67, 86, 107, 255)
-  TXT3 = rl.Color(132, 150, 169, 255)
-  ACC = rl.Color(8, 145, 178, 255)
-  ACC2 = rl.Color(14, 116, 144, 255)
-  ACC_DIM = rl.Color(8, 145, 178, 24)
-  BLUE = rl.Color(37, 99, 235, 255)
-  GREEN = rl.Color(5, 150, 105, 255)
-  GREEN_DIM = rl.Color(5, 150, 105, 24)
-  AMBER = rl.Color(217, 119, 6, 255)
-  AMBER_DIM = rl.Color(217, 119, 6, 24)
-  RED = rl.Color(225, 29, 72, 255)
-  RED_DIM = rl.Color(225, 29, 72, 24)
+  PANEL2 = rl.Color(235, 242, 249, 255)
+  TILE = rl.Color(247, 250, 253, 255)
+  LINE = rl.Color(9, 30, 52, 28)
+  LINE_SOFT = rl.Color(9, 30, 52, 14)
+  # ink
+  TXT = rl.Color(7, 21, 36, 255)
+  TXT2 = rl.Color(63, 85, 108, 255)
+  TXT3 = rl.Color(128, 148, 168, 255)
+  # signal
+  ACC = rl.Color(0, 112, 243, 255)        # electric azure
+  ACC2 = rl.Color(0, 83, 184, 255)
+  ACC_DIM = rl.Color(0, 112, 243, 22)
+  CYAN = rl.Color(0, 190, 234, 255)
+  BLUE = rl.Color(0, 112, 243, 255)
+  GREEN = rl.Color(0, 158, 108, 255)
+  GREEN_DIM = rl.Color(0, 158, 108, 22)
+  AMBER = rl.Color(196, 120, 0, 255)
+  AMBER_DIM = rl.Color(196, 120, 0, 22)
+  RED = rl.Color(210, 44, 61, 255)
+  RED_DIM = rl.Color(210, 44, 61, 22)
   WHITE = rl.Color(255, 255, 255, 255)
   R = 0.16
-  MARGIN = 48
+  MARGIN = 56
   GAP = 26
+
+
+def a(c: rl.Color, alpha: int) -> rl.Color:
+  return rl.Color(c.r, c.g, c.b, max(0, min(255, alpha)))
 
 
 def card(rect, fill=None, border=True, radius=Zh.R):
@@ -47,8 +55,15 @@ def chip(rect, text, fg, bg, font_size=26):
   gui_label(rect, text, font_size, fg, FontWeight.SEMI_BOLD, alignment=rl.GuiTextAlignment.TEXT_ALIGN_CENTER)
 
 
-def text(rect, s, size=32, color=Zh.TXT, weight=FontWeight.NORMAL, align=rl.GuiTextAlignment.TEXT_ALIGN_LEFT):
+def text(rect, s, size=32, color=Zh.TXT, weight=FontWeight.NORMAL,
+         align=rl.GuiTextAlignment.TEXT_ALIGN_LEFT):
   gui_label(rect, s, size, color, weight, alignment=align)
+
+
+def spaced(x, y, s, size, color=Zh.ACC, weight=FontWeight.SEMI_BOLD, spacing=2.0):
+  """Uppercase, letter-spaced micro label (drawn directly, no elide)."""
+  f = gui_app.font(weight)
+  rl.draw_text_ex(f, s, rl.Vector2(int(x), int(y)), size, spacing, color)
 
 
 def kicker(rect, s):
@@ -63,12 +78,17 @@ def divider(rect):
   rl.draw_rectangle_rec(rect, Zh.LINE_SOFT)
 
 
+def measure(s, size, weight=FontWeight.NORMAL):
+  from openpilot.system.ui.lib.text_measure import measure_text_cached
+  return measure_text_cached(gui_app.font(weight), s, size)
+
+
 def _w(s):
   return max(3.0, s * 0.085)
 
 
 def icon(name, cx, cy, s, color):
-  """Simple consistent line icons, centered at (cx,cy), nominal size s."""
+  """Consistent line icons, centered at (cx, cy), nominal size s."""
   w = _w(s)
   h = s / 2
   if name == "chip":
@@ -103,9 +123,9 @@ def icon(name, cx, cy, s, color):
     rl.draw_circle_lines(int(cx), int(cy), h * 0.55, color)
     rl.draw_circle_lines(int(cx), int(cy), h * 0.2, color)
     for i in range(8):
-      a = i * math.pi / 4
-      rl.draw_line_ex(rl.Vector2(cx + math.cos(a) * h * 0.55, cy + math.sin(a) * h * 0.55),
-                      rl.Vector2(cx + math.cos(a) * h * 0.85, cy + math.sin(a) * h * 0.85), w, color)
+      ang = i * math.pi / 4
+      rl.draw_line_ex(rl.Vector2(cx + math.cos(ang) * h * 0.55, cy + math.sin(ang) * h * 0.55),
+                      rl.Vector2(cx + math.cos(ang) * h * 0.85, cy + math.sin(ang) * h * 0.85), w, color)
   elif name == "update":
     rl.draw_ring(rl.Vector2(cx, cy), h * 0.6, h * 0.6 + w, 30, 300, 32, color)
     rl.draw_triangle(rl.Vector2(cx + h * 0.75, cy - h * 0.5), rl.Vector2(cx + h * 0.35, cy - h * 0.55),
@@ -122,6 +142,9 @@ def icon(name, cx, cy, s, color):
     rl.draw_line_ex(rl.Vector2(cx - h * 0.4, cy - h * 0.8), rl.Vector2(cx - h * 0.4, cy + h * 0.8), w, color)
     rl.draw_triangle(rl.Vector2(cx - h * 0.4, cy - h * 0.8), rl.Vector2(cx + h * 0.7, cy - h * 0.45),
                      rl.Vector2(cx - h * 0.4, cy - h * 0.1), color)
+  elif name == "chevron":
+    rl.draw_line_ex(rl.Vector2(cx - h * 0.3, cy - h * 0.7), rl.Vector2(cx + h * 0.45, cy), w, color)
+    rl.draw_line_ex(rl.Vector2(cx + h * 0.45, cy), rl.Vector2(cx - h * 0.3, cy + h * 0.7), w, color)
 
 
 def logo(cx, cy, s, color):
@@ -136,16 +159,14 @@ def logo(cx, cy, s, color):
 
 
 def switch(rect, on):
-  rl.draw_rectangle_rounded(rect, 0.5, 12, Zh.ACC if on else Zh.PANEL2)
-  if not on:
-    rl.draw_rectangle_rounded_lines_ex(rect, 0.5, 12, 2, Zh.LINE)
+  rl.draw_rectangle_rounded(rect, 0.5, 12, Zh.ACC if on else rl.Color(205, 216, 228, 255))
   knob_r = rect.height * 0.36
   kx = rect.x + rect.width - rect.height * 0.5 if on else rect.x + rect.height * 0.5
   rl.draw_circle(int(kx), int(rect.y + rect.height / 2), knob_r, Zh.WHITE)
 
 
 class ZhButton(Widget):
-  def __init__(self, label, primary=False, font_size=34, icon_name=None):
+  def __init__(self, label, primary=False, font_size=30, icon_name=None):
     super().__init__()
     self._label = label
     self._primary = primary
@@ -157,14 +178,18 @@ class ZhButton(Widget):
 
   def _render(self, rect):
     pressed = self.is_pressed
-    fill = (Zh.ACC2 if pressed else Zh.ACC) if self._primary else (Zh.PANEL2 if pressed else Zh.PANEL)
-    fg = Zh.WHITE if self._primary else Zh.TXT
-    rl.draw_rectangle_rounded(rect, 0.2, 16, fill)
+    if self._primary:
+      fill = Zh.ACC2 if pressed else Zh.ACC
+      fg = Zh.WHITE
+    else:
+      fill = Zh.PANEL2 if pressed else Zh.PANEL
+      fg = Zh.TXT
+    rl.draw_rectangle_rounded(rect, 0.24, 16, fill)
     if not self._primary:
-      rl.draw_rectangle_rounded_lines_ex(rect, 0.2, 16, 2, Zh.LINE)
+      rl.draw_rectangle_rounded_lines_ex(rect, 0.24, 16, 2, Zh.LINE)
     if self._icon:
-      icon(self._icon, rect.x + 52, rect.y + rect.height / 2, 44, fg)
-      gui_label(rl.Rectangle(rect.x + 96, rect.y, rect.width - 130, rect.height), self._label,
+      icon(self._icon, rect.x + 52, rect.y + rect.height / 2, 46, fg)
+      gui_label(rl.Rectangle(rect.x + 92, rect.y, rect.width - 120, rect.height), self._label,
                 self._font_size, fg, FontWeight.SEMI_BOLD)
     else:
       gui_label(rect, self._label, self._font_size, fg, FontWeight.SEMI_BOLD,

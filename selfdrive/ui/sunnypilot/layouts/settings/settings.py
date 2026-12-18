@@ -22,14 +22,14 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import Steering
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.trips import TripsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.vehicle import VehicleLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.visuals import VisualsLayout
-from openpilot.system.ui.lib.application import gui_app, MousePos
+from openpilot.system.ui.lib.application import gui_app, MousePos, FontWeight
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.wifi_manager import WifiManager
 from openpilot.system.ui.sunnypilot.lib.styles import style
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller_tici import Scroller
-from openpilot.selfdrive.ui.layouts.zh_theme import Zh
+from openpilot.selfdrive.ui.layouts.zh_theme import Zh, logo, text
 
 # from openpilot.selfdrive.ui.sunnypilot.layouts.settings.navigation import NavigationLayout
 
@@ -40,7 +40,9 @@ OP.CLOSE_BTN_COLOR = Zh.PANEL2
 OP.CLOSE_BTN_PRESSED = rl.Color(225, 230, 236, 255)
 OP.TEXT_NORMAL = Zh.TXT3
 OP.TEXT_SELECTED = Zh.ACC
-ICON_SIZE = 70
+ICON_SIZE = 44
+NAV_TEXT_SIZE = 36
+NAV_BTN_HEIGHT = 84
 
 OP.PanelType = IntEnum(
   "PanelType",
@@ -74,31 +76,22 @@ class NavButton(Widget):
 
   def _render(self, rect):
     is_selected = self.panel_type == self.parent._current_panel
-    text_color = OP.TEXT_SELECTED if is_selected else OP.TEXT_NORMAL
-    content_x = rect.x + 90
-    panel_name = tr(self.panel_info.name)
-    text_size = measure_text_cached(self.parent._font_medium, panel_name, 65)
-
-    # Draw background if selected
+    pill = rl.Rectangle(rect.x + 16, rect.y + 4, rect.width - 32, rect.height - 8)
     if is_selected:
-      self.container_rect = rl.Rectangle(
-        content_x - 50, rect.y, OP.SIDEBAR_WIDTH - 50, OP.NAV_BTN_HEIGHT
-      )
-      rl.draw_rectangle_rounded(self.container_rect, 0.2, 5, OP.CLOSE_BTN_COLOR)
+      rl.draw_rectangle_rounded(pill, 0.34, 12, Zh.ACC_DIM)
+      rl.draw_rectangle_rounded(rl.Rectangle(pill.x, pill.y + 20, 4, pill.height - 40), 0.5, 4, Zh.ACC)
 
+    text_color = Zh.ACC if is_selected else Zh.TXT2
+    icon_color = Zh.ACC if is_selected else Zh.TXT3
+    panel_name = tr(self.panel_info.name)
+    tx = pill.x + 26
     if self.panel_info.icon:
       icon_texture = gui_app.texture(self.panel_info.icon, ICON_SIZE, ICON_SIZE, keep_aspect_ratio=True)
-      rl.draw_texture_ex(icon_texture, rl.Vector2(content_x, rect.y + (OP.NAV_BTN_HEIGHT - icon_texture.height) / 2), 0.0, 1.0, Zh.TXT)
-      content_x += ICON_SIZE + 20
-
-    # Draw button text (right-aligned)
-    text_pos = rl.Vector2(
-      content_x,
-      rect.y + (OP.NAV_BTN_HEIGHT - text_size.y) / 2
-    )
-    rl.draw_text_ex(self.parent._font_medium, panel_name, text_pos, 55, 0, text_color)
-
-    # Store button rect for click detection
+      rl.draw_texture_ex(icon_texture, rl.Vector2(tx, rect.y + (rect.height - ICON_SIZE) / 2), 0.0, 1.0, icon_color)
+      tx += ICON_SIZE + 18
+    text_size = measure_text_cached(self.parent._font_medium, panel_name, NAV_TEXT_SIZE)
+    rl.draw_text_ex(self.parent._font_medium, panel_name,
+                    rl.Vector2(tx, rect.y + (rect.height - text_size.y) / 2), NAV_TEXT_SIZE, 0, text_color)
     self.panel_info.button_rect = rect
 
 
@@ -132,57 +125,46 @@ class SettingsLayoutSP(OP.SettingsLayout):
     }
 
   def _draw_sidebar(self, rect: rl.Rectangle):
-    rl.draw_rectangle_rec(rect, OP.SIDEBAR_COLOR)
+    rl.draw_rectangle_rec(rect, Zh.PANEL)
+    rl.draw_rectangle_rec(rl.Rectangle(rect.x + rect.width - 1, rect.y, 1, rect.height), Zh.LINE_SOFT)
 
-    # Close button
-    close_btn_rect = rl.Rectangle(
-      rect.x + style.ITEM_PADDING * 3, rect.y + style.ITEM_PADDING * 2, style.CLOSE_BTN_SIZE, style.CLOSE_BTN_SIZE
-    )
+    # brand header
+    logo(rect.x + 48, rect.y + 58, 34, Zh.ACC)
+    text(rl.Rectangle(rect.x + 76, rect.y + 26, 220, 64), tr("设置"), 42, Zh.TXT, FontWeight.BOLD)
 
+    # circular close button (drawn X)
+    close_btn_rect = rl.Rectangle(rect.x + rect.width - 76, rect.y + 30, 52, 52)
     pressed = (rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT) and
                rl.check_collision_point_rec(rl.get_mouse_position(), close_btn_rect))
-    close_color = OP.CLOSE_BTN_PRESSED if pressed else OP.CLOSE_BTN_COLOR
-    rl.draw_rectangle_rounded(close_btn_rect, 1.0, 20, close_color)
-
-    icon_color = Zh.TXT if not pressed else Zh.ACC
-    icon_dest = rl.Rectangle(
-      close_btn_rect.x + (close_btn_rect.width - self._close_icon.width) / 2,
-      close_btn_rect.y + (close_btn_rect.height - self._close_icon.height) / 2,
-      self._close_icon.width,
-      self._close_icon.height,
-    )
-    rl.draw_texture_pro(
-      self._close_icon,
-      rl.Rectangle(0, 0, self._close_icon.width, self._close_icon.height),
-      icon_dest,
-      rl.Vector2(0, 0),
-      0,
-      icon_color,
-    )
-
-    # Store close button rect for click detection
+    rl.draw_rectangle_rounded(close_btn_rect, 0.5, 16, Zh.PANEL2 if pressed else Zh.TILE)
+    rl.draw_rectangle_rounded_lines_ex(close_btn_rect, 0.5, 16, 2, Zh.LINE_SOFT)
+    cx, cy = close_btn_rect.x + 26, close_btn_rect.y + 26
+    c = Zh.ACC if pressed else Zh.TXT2
+    rl.draw_line_ex(rl.Vector2(cx - 9, cy - 9), rl.Vector2(cx + 9, cy + 9), 3, c)
+    rl.draw_line_ex(rl.Vector2(cx + 9, cy - 9), rl.Vector2(cx - 9, cy + 9), 3, c)
     self._close_btn_rect = close_btn_rect
 
-    # Navigation buttons with scroller
+    # navigation buttons with scroller
     if not self._nav_items:
       for panel_type, panel_info in self._panels.items():
         nav_button = NavButton(self, panel_type, panel_info)
-        nav_button.rect.width = rect.width - 100  # Full width minus padding
-        nav_button.rect.height = OP.NAV_BTN_HEIGHT
+        nav_button.rect.width = rect.width - 20
+        nav_button.rect.height = NAV_BTN_HEIGHT
         self._nav_items.append(nav_button)
         self._sidebar_scroller.add_widget(nav_button)
 
-    # Draw navigation section with scroller
-    nav_rect = rl.Rectangle(
-      rect.x,
-      self._close_btn_rect.height + style.ITEM_PADDING * 4,  # Starting Y position for nav items
-      rect.width,
-      rect.height - 300  # Remaining height after close button
-    )
-
+    nav_top = rect.y + 108
+    nav_rect = rl.Rectangle(rect.x, nav_top, rect.width, rect.height - nav_top - 12)
     if self._nav_items:
       self._sidebar_scroller.render(nav_rect)
       return
+
+  def _draw_current_panel(self, rect: rl.Rectangle):
+    rl.draw_rectangle_rec(rect, Zh.BG)
+    content_rect = rl.Rectangle(rect.x + 36, rect.y + 22, rect.width - 72, rect.height - 44)
+    panel = self._panels[self._current_panel]
+    if panel.instance:
+      panel.instance.render(content_rect)
 
   def _handle_mouse_release(self, mouse_pos: MousePos) -> bool:
     # Check close button

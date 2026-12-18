@@ -3,7 +3,8 @@ from enum import IntEnum
 
 import pyray as rl
 
-from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
+from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, BIG_UI
+from openpilot.system.hardware import HARDWARE
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import Label
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -76,6 +77,46 @@ BUTTON_PRESSED_BACKGROUND_COLORS = {
 BUTTON_DISABLED_BACKGROUND_COLORS = {
   ButtonStyle.TRANSPARENT_WHITE_TEXT: rl.BLANK,
 }
+
+
+if BIG_UI or HARDWARE.get_device_type() in ("tici", "tizi"):  # bright big-screen palette
+  BUTTON_TEXT_COLOR.update({
+    ButtonStyle.NORMAL: rl.Color(7, 21, 36, 255),
+    ButtonStyle.PRIMARY: rl.WHITE,
+    ButtonStyle.DANGER: rl.WHITE,
+    ButtonStyle.TRANSPARENT: rl.Color(7, 21, 36, 255),
+    ButtonStyle.TRANSPARENT_WHITE_TEXT: rl.WHITE,
+    ButtonStyle.TRANSPARENT_WHITE_BORDER: rl.Color(7, 21, 36, 255),
+    ButtonStyle.ACTION: rl.Color(7, 21, 36, 255),
+    ButtonStyle.LIST_ACTION: rl.Color(7, 21, 36, 255),
+    ButtonStyle.NO_EFFECT: rl.Color(7, 21, 36, 255),
+    ButtonStyle.KEYBOARD: rl.Color(7, 21, 36, 255),
+    ButtonStyle.FORGET_WIFI: rl.Color(7, 21, 36, 255),
+  })
+  BUTTON_BACKGROUND_COLORS.update({
+    ButtonStyle.NORMAL: rl.Color(233, 240, 247, 255),
+    ButtonStyle.PRIMARY: rl.Color(0, 112, 243, 255),
+    ButtonStyle.DANGER: rl.Color(210, 44, 61, 255),
+    ButtonStyle.ACTION: rl.Color(233, 240, 247, 255),
+    ButtonStyle.LIST_ACTION: rl.Color(233, 240, 247, 255),
+    ButtonStyle.NO_EFFECT: rl.Color(233, 240, 247, 255),
+    ButtonStyle.KEYBOARD: rl.Color(233, 240, 247, 255),
+    ButtonStyle.FORGET_WIFI: rl.Color(233, 240, 247, 255),
+  })
+  BUTTON_PRESSED_BACKGROUND_COLORS.update({
+    ButtonStyle.NORMAL: rl.Color(214, 226, 238, 255),
+    ButtonStyle.PRIMARY: rl.Color(0, 83, 184, 255),
+    ButtonStyle.DANGER: rl.Color(180, 30, 48, 255),
+    ButtonStyle.ACTION: rl.Color(214, 226, 238, 255),
+    ButtonStyle.LIST_ACTION: rl.Color(214, 226, 238, 255),
+    ButtonStyle.NO_EFFECT: rl.Color(214, 226, 238, 255),
+    ButtonStyle.KEYBOARD: rl.Color(214, 226, 238, 255),
+    ButtonStyle.FORGET_WIFI: rl.Color(214, 226, 238, 255),
+  })
+  BUTTON_DISABLED_BACKGROUND_COLORS.update({
+    ButtonStyle.NORMAL: rl.Color(240, 244, 248, 255),
+    ButtonStyle.LIST_ACTION: rl.Color(240, 244, 248, 255),
+  })
 
 
 class Button(Widget):

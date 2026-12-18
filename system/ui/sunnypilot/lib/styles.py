@@ -9,8 +9,10 @@ import os
 
 import pyray as rl
 
-# Big-screen (BIG=1) uses the bright zhpilot theme; small screen keeps dark.
-_BIG = os.getenv("BIG", "0") == "1"
+from openpilot.system.hardware import HARDWARE
+
+# Big screen (BIG=1 or tici/tizi hardware) uses the bright zhpilot theme; small screen stays dark.
+_BIG = os.getenv("BIG", "0") == "1" or HARDWARE.get_device_type() in ("tici", "tizi")
 
 
 @dataclass

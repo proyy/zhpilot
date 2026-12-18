@@ -2,7 +2,8 @@ import os
 import pyray as rl
 from collections.abc import Callable
 from abc import ABC
-from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
+from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, BIG_UI
+from openpilot.system.hardware import HARDWARE
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
@@ -18,6 +19,10 @@ ITEM_TEXT_FONT_SIZE = 50
 ITEM_TEXT_COLOR = rl.WHITE
 ITEM_TEXT_VALUE_COLOR = rl.Color(170, 170, 170, 255)
 ITEM_DESC_TEXT_COLOR = rl.Color(128, 128, 128, 255)
+if BIG_UI or HARDWARE.get_device_type() in ("tici", "tizi"):  # bright big-screen palette
+  ITEM_TEXT_COLOR = rl.Color(7, 21, 36, 255)
+  ITEM_TEXT_VALUE_COLOR = rl.Color(63, 85, 108, 255)
+  ITEM_DESC_TEXT_COLOR = rl.Color(128, 148, 168, 255)
 ITEM_DESC_FONT_SIZE = 40
 ITEM_DESC_V_OFFSET = 140
 RIGHT_ITEM_PADDING = 20

@@ -14,7 +14,7 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.network import NetworkUI
 
 # Constants
-SIDEBAR_WIDTH = 500
+SIDEBAR_WIDTH = 420
 CLOSE_BTN_SIZE = 200
 CLOSE_ICON_SIZE = 70
 NAV_BTN_HEIGHT = 110

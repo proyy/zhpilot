@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from openpilot.common.params import Params
 from openpilot.system.hardware import HARDWARE
-from openpilot.system.ui.lib.application import gui_app, FontWeight, FONT_SCALE
+from openpilot.system.ui.lib.application import gui_app, FontWeight, FONT_SCALE, BIG_UI
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.scroll_panel import GuiScrollPanel
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -25,6 +25,18 @@ class AlertColors:
   SNOOZE_BG = rl.Color(79, 79, 79, 255)
   SNOOZE_BG_PRESSED = rl.Color(100, 100, 100, 255)
   TEXT = rl.WHITE
+
+
+if BIG_UI or HARDWARE.get_device_type() in ("tici", "tizi"):  # bright big-screen palette
+  AlertColors.HIGH_SEVERITY = rl.Color(210, 44, 61, 255)
+  AlertColors.LOW_SEVERITY = rl.Color(233, 242, 249, 255)
+  AlertColors.BACKGROUND = rl.Color(243, 247, 251, 255)
+  AlertColors.BUTTON = rl.Color(0, 112, 243, 255)
+  AlertColors.BUTTON_PRESSED = rl.Color(0, 83, 184, 255)
+  AlertColors.BUTTON_TEXT = rl.WHITE
+  AlertColors.SNOOZE_BG = rl.Color(233, 240, 247, 255)
+  AlertColors.SNOOZE_BG_PRESSED = rl.Color(214, 226, 238, 255)
+  AlertColors.TEXT = rl.Color(7, 21, 36, 255)
 
 
 class AlertConstants:
@@ -78,7 +90,7 @@ class ActionButton(Widget):
     rl.draw_rectangle_rounded(self._rect, roundness, 10, bg_color)
 
     # center text
-    color = rl.WHITE if self._style == ButtonStyle.DARK else rl.BLACK
+    color = rl.WHITE if self._style == ButtonStyle.LIGHT else (rl.Color(7, 21, 36, 255) if (BIG_UI or HARDWARE.get_device_type() in ("tici", "tizi")) else rl.WHITE)
     text_x = int(self._rect.x + (self._rect.width - text_size.x) // 2)
     text_y = int(self._rect.y + (self._rect.height - text_size.y) // 2)
     rl.draw_text_ex(self._font, self.text, rl.Vector2(text_x, text_y), AlertConstants.FONT_SIZE, 0, color)
@@ -295,6 +307,7 @@ class OffroadAlert(AbstractAlert):
       text_x = alert_rect.x + AlertConstants.ALERT_INSET
       text_y = alert_rect.y + AlertConstants.ALERT_INSET
 
+      text_color = rl.WHITE if (alert_data.severity > 0 and (BIG_UI or HARDWARE.get_device_type() in ("tici", "tizi"))) else AlertColors.TEXT
       for i, line in enumerate(wrapped_lines):
         rl.draw_text_ex(
           font,
@@ -302,7 +315,7 @@ class OffroadAlert(AbstractAlert):
           rl.Vector2(text_x, text_y + i * AlertConstants.FONT_SIZE * FONT_SCALE),
           AlertConstants.FONT_SIZE,
           0,
-          AlertColors.TEXT,
+          text_color,
         )
 
       y_offset += round(alert_item_height + AlertConstants.ALERT_SPACING)
