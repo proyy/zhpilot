@@ -82,20 +82,44 @@ class Camerad:
 
   def camera_runner(self, cam):
     rk = Ratekeeper(20, None)
-    for yuv in cam.read_frames():
-      self._send_yuv(yuv, cam.cur_frame_id, cam.cam_type_state, cam.stream_type)
-      cam.cur_frame_id += 1
-      rk.keep_time()
+    while True:
+      try:
+        for yuv in cam.read_frames():
+          self._send_yuv(yuv, cam.cur_frame_id, cam.cam_type_state, cam.stream_type)
+          cam.cur_frame_id += 1
+          rk.keep_time()
+      except Exception as e:
+        # read_frames self-heals on dropped reads; this is a last-resort net so a
+        # single bad frame / IPC hiccup never kills the camera thread (frozen view).
+        print(f"webcamerad: {cam.cam_type_state} runner error ({e}); restarting stream", flush=True)
+        time.sleep(1.0)
 
   def run(self):
     threads = []
     for cam in self.cameras:
-      cam_thread = threading.Thread(target=self.camera_runner, args=(cam,))
+      cam_thread = threading.Thread(target=self.camera_runner, args=(cam,), daemon=True)
       cam_thread.start()
       threads.append(cam_thread)
 
-    for t in threads:
-      t.join()
+    # Watchdog: read_frames self-heals dropped reads, but a capture can occasionally
+    # block inside cap.read() where no retry runs. If no camera advances a frame for
+    # a sustained window, exit so the manager re-opens the camera fresh instead of
+    # leaving the view frozen forever.
+    last = {id(c): c.cur_frame_id for c in self.cameras}
+    last_progress = time.monotonic()
+    while True:
+      time.sleep(2.0)
+      now = time.monotonic()
+      progressed = False
+      for c in self.cameras:
+        if c.cur_frame_id != last[id(c)]:
+          last[id(c)] = c.cur_frame_id
+          progressed = True
+      if progressed:
+        last_progress = now
+      elif now - last_progress > 10.0:
+        print("webcamerad: no camera frames for 10s (stalled capture); exiting for manager restart", flush=True)
+        os._exit(1)
 
 
 def main():
@@ -110,7 +134,15 @@ def main():
       continue
   if not CAMERAS:
     CAMERAS.extend(_camera_types(road_cam))
-  camerad = Camerad()
+  while True:
+    try:
+      camerad = Camerad()
+      break
+    except Exception as e:
+      # Camera not ready / busy at boot: keep the process alive and retry instead of
+      # exiting (manager would otherwise flap and the view stays frozen).
+      print(f"webcamerad: camera init failed ({e}); retrying in 2s", flush=True)
+      time.sleep(2.0)
   camerad.run()
 
 
