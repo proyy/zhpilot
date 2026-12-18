@@ -29,7 +29,7 @@ class TestDgCarState(unittest.TestCase):
     self.cps = CarInterface.get_params_sp(self.cp, CAR.GWM_HAVAL_DG, {}, [], True, False, False)
     self.ci = CarInterface(self.cp, self.cps)
 
-  def _feed(self, acc_speed=60, **extra):
+  def _feed(self, acc_speed=60, delivered_status=1, delivered_valid=1, **extra):
     p = self.packer
     frames = [
       _frame(p, 0x231, {'COUNTER': 0, 'FRONT_LEFT_WHEEL_SPEED': 60.0, 'FRONT_RIGHT_WHEEL_SPEED': 60.0}),
@@ -37,7 +37,8 @@ class TestDgCarState(unittest.TestCase):
       _frame(p, 0x0A1, {'COUNTER': 0, 'STEERING_ANGLE': 100.0, 'STEERING_DIRECTION': 0,
                         'STEERING_RATE': 10.0, 'RATE_DIRECTION': 0, 'AP_ACTIVATE_COMMAND': 0}),
       _frame(p, 0x162, {'COUNTER': 0, 'DRIVER_STEERING_TORQUE': 320,
-                        'EPS_LKA_TORQUE_DELIVERED_STATUS': 1, 'EPS_LKA_TORQUE_DELIVERED_VALID': 1}),
+                        'EPS_LKA_TORQUE_DELIVERED_STATUS': delivered_status,
+                        'EPS_LKA_TORQUE_DELIVERED_VALID': delivered_valid}),
       _frame(p, 0x149, {'COUNTER': 0, 'BRAKE_PEDAL_STATE_RAW': 6}),
       _frame(p, 0x102, {'COUNTER_BLOCK_0': 0, 'DRIVER_GAS_ACTIVE': 1}),
       _frame(p, 0x221, {'COUNTER': 0, 'GEAR_POSITION_RAW': 5}),
@@ -57,6 +58,20 @@ class TestDgCarState(unittest.TestCase):
     self.assertEqual(cs.cruiseState.speed, -1.0)
     cs = self._feed(acc_speed=60)
     self.assertAlmostEqual(cs.cruiseState.speed / CV.KPH_TO_MS, 60.0, places=2)
+
+  def test_dg_eps_status_ignored_when_not_valid(self):
+    # Startup frames carry DELIVERED_VALID=0 with status bits 2/3; they must not
+    # latch a steer fault (DBC CM_ EPS_LKA_TORQUE_DELIVERED_VALID).
+    cs = self._feed(delivered_status=3, delivered_valid=0)
+    self.assertFalse(cs.steerFaultPermanent)
+    self.assertFalse(cs.steerFaultTemporary)
+    cs = self._feed(delivered_status=2, delivered_valid=0)
+    self.assertFalse(cs.steerFaultTemporary)
+    # With VALID=1 the same statuses do map to faults.
+    cs = self._feed(delivered_status=3, delivered_valid=1)
+    self.assertTrue(cs.steerFaultPermanent)
+    cs = self._feed(delivered_status=2, delivered_valid=1)
+    self.assertTrue(cs.steerFaultTemporary)
 
   def test_dg_carstate_decodes_dbc_fields(self):
     cs = self._feed()

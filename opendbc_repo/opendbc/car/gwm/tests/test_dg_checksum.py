@@ -74,6 +74,19 @@ class TestDgChecksumTables(unittest.TestCase):
     parser = CANParser('gwm_haval_dg', [(0x12B, 50)], 0)
     self.assertEqual(parser.update([(1, [(0x12B, data, 0)])]), {0x12B})
 
+  def test_dg_steer_independent_counters_parse_continuous(self):
+    # COUNTER rolls 0..14 while COUNTER_X34 runs at a constant +3 phase offset.
+    # The parser must sequence-track only COUNTER; forcing the two independent
+    # counters through one shared state would drop canValid within ~5 frames and
+    # stop the steer template (lateral inhibited).
+    packer = CANPacker('gwm_haval_dg')
+    parser = CANParser('gwm_haval_dg', [(0x12B, 50)], 0)
+    for i in range(30):
+      c = i % 15
+      data = _dg_frame(packer, 0x12B, {'COUNTER': c, 'COUNTER_X34': (c + 3) % 15,
+                                       'TORQUE_CMD': 0, 'STEER_REQUEST': 0})
+      self.assertEqual(parser.update([(i + 1, [(0x12B, data, 0)])]), {0x12B}, f'frame {i}')
+
 
 if __name__ == '__main__':
   unittest.main()

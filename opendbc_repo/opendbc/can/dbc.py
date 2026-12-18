@@ -197,6 +197,14 @@ class DBC:
         counters[0].type = SignalType.COUNTER
         counters[0].counter_modulus = 15
         self.msgs[addr].synced_counters = counters
+      elif self.name in GWM_PT_DBCS:
+        # Independent counters on one message (e.g. DG STEER_CMD COUNTER and
+        # COUNTER_X34) cannot share the parser's single per-message counter
+        # state; sequence-track only the first and leave the rest as values.
+        counters = [s for s in sigs.values() if s.type == SignalType.COUNTER]
+        for c in counters[1:]:
+          c.type = SignalType.DEFAULT
+          c.counter_modulus = 0
 
 
 # ***** checksum functions *****

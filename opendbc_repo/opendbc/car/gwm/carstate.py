@@ -251,11 +251,15 @@ class CarState(CarStateBase):
       abs(ret.steeringTorque) >= DG_STEER_PRESSED_THRESHOLD, 5)
 
     # EPS LKA delivery status 2=inhibited, 3=permanently failed; steering angle
-    # sensor status 1/2=temporary, 3=permanent (zpilot DG semantics).
+    # sensor status 1/2=temporary, 3=permanent (zpilot DG semantics). The
+    # delivery status is only meaningful when EPS_LKA_TORQUE_DELIVERED_VALID is
+    # set; startup frames carry VALID=0 with status bits 2/3 that must not latch
+    # a fault (see DBC CM_ EPS_LKA_TORQUE_DELIVERED_VALID).
     delivered = int(body["EPS_LKA_TORQUE_DELIVERED_STATUS"])
+    delivered_valid = bool(body["EPS_LKA_TORQUE_DELIVERED_VALID"])
     angle_status = int(stalk["STEERING_ANGLE_SENSOR_STATUS"])
-    ret.steerFaultPermanent = delivered == 3 or angle_status == 3
-    ret.steerFaultTemporary = delivered == 2 or angle_status in (1, 2)
+    ret.steerFaultPermanent = (delivered_valid and delivered == 3) or angle_status == 3
+    ret.steerFaultTemporary = (delivered_valid and delivered == 2) or angle_status in (1, 2)
 
     ret.brakePressed = int(cp.vl["DG_BRAKE_149"]["BRAKE_PEDAL_STATE_RAW"]) >= 6
     ret.gasPressed = bool(cp.vl["DG_POWERTRAIN_102"]["DRIVER_GAS_ACTIVE"])
