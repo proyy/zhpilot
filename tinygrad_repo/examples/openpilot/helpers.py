@@ -36,9 +36,17 @@ def dump_pickle(obj, path):
 def load_pickle(path, *, out_of_band=False):
   with open(path, "rb") as f:
     if not out_of_band: return pickle.load(f)
-    opcodes, buffers = f.read(struct.unpack('<q', f.read(8))[0]), Tensor(pathlib.Path(path))[f.tell():].to(Device.DEFAULT).realize().uop.buffer
+    opcodes = f.read(struct.unpack('<q', f.read(8))[0])
+    # cl_mem handles are opaque. Offsetting a handle as a pointer corrupts
+    # parameters. Upload each saved tensor to an independent CL allocation.
+    cl_weights = f.read() if Device.DEFAULT.split(':')[0] == 'CL' else None
+    if cl_weights is None: buffers = Tensor(pathlib.Path(path))[f.tell():].to(Device.DEFAULT).realize().uop.buffer
 
-  def persistent_load(pid): return buffers.view(*pid)
+  def persistent_load(pid):
+    if cl_weights is None: return buffers.view(*pid)
+    nbytes, off = pid
+    if off < 0 or nbytes <= 0 or off + nbytes > len(cl_weights): raise ValueError('Invalid model weight range')
+    return Buffer(Device.DEFAULT, nbytes, initial_value=cl_weights[off:off+nbytes])
 
   u = pickle.Unpickler(io.BytesIO(opcodes))
   u.persistent_load = persistent_load

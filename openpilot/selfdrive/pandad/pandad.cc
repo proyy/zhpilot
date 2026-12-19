@@ -28,6 +28,7 @@ Panda *connect(std::string serial) {
   try {
     panda = std::make_unique<Panda>(serial);
   } catch (std::exception &e) {
+    LOGE("Panda connection failed: %s", e.what());
     return nullptr;
   }
 
@@ -40,10 +41,11 @@ Panda *connect(std::string serial) {
     panda->set_can_fd_auto(i, true);
   }
 
+#ifndef PANDAD_USB
   if (!panda->up_to_date() && !getenv("BOARDD_SKIP_FW_CHECK")) {
     throw std::runtime_error("Panda firmware out of date. Run pandad.py to update.");
   }
-
+#endif
   return panda.release();
 }
 
@@ -56,7 +58,7 @@ void can_send_thread(Panda *panda, bool fake_send) {
   subscriber->setTimeout(100);
 
   // run as fast as messages come in
-  while (!do_exit) {
+  while (!do_exit && panda->connected()) {
     std::unique_ptr<Message> msg(subscriber->receive());
     if (!msg) {
       continue;
@@ -351,7 +353,7 @@ void pandad_run(Panda *panda) {
   bool is_onroad = false;
 
   // Main loop: receive CAN first, then process lower priority panda and peripheral state.
-  while (!do_exit) {
+  while (!do_exit && panda->connected()) {
     can_recv(panda, &pm);
 
     // Process peripheral state at 20 Hz
@@ -390,7 +392,7 @@ void pandad_run(Panda *panda) {
   }
 
   // Close relay on exit to prevent a fault
-  if (is_onroad && !engaged) {
+  if (panda->connected() && is_onroad && !engaged) {
     panda->set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
   }
 
@@ -405,6 +407,12 @@ void pandad_main_thread(std::string serial) {
       LOGW("no pandas found, exiting");
       return;
     }
+#ifdef PANDAD_USB
+    if (serials.size() != 1) {
+      LOGE("multiple USB Pandas, specify the serial");
+      return;
+    }
+#endif
     serial = serials[0];
   }
 
@@ -414,7 +422,12 @@ void pandad_main_thread(std::string serial) {
   while (!do_exit) {
     panda = connect(serial);
     if (panda) break;
+#ifdef PANDAD_USB
+    // The supervisor must re-check the serial number and firmware on every connection.
+    return;
+#else
     util::sleep_for(100);
+#endif
   }
 
   if (!do_exit) {

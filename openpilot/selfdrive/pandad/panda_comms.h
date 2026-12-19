@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -10,6 +11,32 @@
 #define SPI_BUF_SIZE 4096
 
 
+#ifdef PANDAD_USB
+struct libusb_context;
+struct libusb_device_handle;
+
+class PandaUsbHandle {
+public:
+  explicit PandaUsbHandle(const std::string &serial);
+  ~PandaUsbHandle();
+  PandaUsbHandle(const PandaUsbHandle &) = delete;
+  PandaUsbHandle &operator=(const PandaUsbHandle &) = delete;
+
+  std::string hw_serial;
+  std::atomic<bool> connected{true};
+  static std::vector<std::string> list();
+  int control_write(uint8_t request, uint16_t param1, uint16_t param2);
+  int control_read(uint8_t request, uint16_t param1, uint16_t param2, unsigned char *data, uint16_t length);
+  int bulk_write(unsigned char endpoint, unsigned char *data, int length);
+  int bulk_read(unsigned char endpoint, unsigned char *data, int length);
+
+private:
+  int fail(int error);
+  libusb_context *context = nullptr;
+  libusb_device_handle *device = nullptr;
+};
+using PandaHandle = PandaUsbHandle;
+#else
 class PandaSpiHandle {
 public:
   std::string hw_serial;
@@ -50,3 +77,5 @@ private:
   spi_header header;
   uint32_t xfer_count = 0;
 };
+using PandaHandle = PandaSpiHandle;
+#endif

@@ -1,5 +1,6 @@
 import os
 import hashlib
+import json
 import base64
 import opendbc
 import subprocess
@@ -23,6 +24,10 @@ def objcopy(source, target, env, for_signature):
     return '$OBJCOPY -O binary %s %s' % (source[0], target[0])
 
 def get_version(builder, build_type):
+  if os.path.isfile(Dir('#').File('.zhpilot-target').abspath):
+    with open(Dir('#').File('build.json').abspath) as f:
+      commit = json.load(f)["openpilot"]["git_commit"][:8]
+    return f"{builder}-{commit}-{build_type}"
   try:
     git = subprocess.check_output(["git", "rev-parse", "--short=8", "HEAD"], encoding='utf8').strip()
   except subprocess.CalledProcessError:

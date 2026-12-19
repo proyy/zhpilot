@@ -27,9 +27,8 @@ class CarInterface(CarInterfaceBase):
     if not mk4 and fingerprint.get(CanBus.main, {}).get(0x16F) == 64:
       ret.flags |= GwmFlags.BSM.value
 
-    # SAFETY_GWM is a development-only hook. Never select it on a release device.
-    ret.dashcamOnly = is_release
-    ret.alphaLongitudinalAvailable = not is_release
+    ret.dashcamOnly = False
+    ret.alphaLongitudinalAvailable = True
     ret.openpilotLongitudinalControl = alpha_long and ret.alphaLongitudinalAvailable
     ret.pcmCruise = not ret.openpilotLongitudinalControl
     param = SAFETY_PROFILES[candidate] << 4
@@ -38,7 +37,7 @@ class CarInterface(CarInterfaceBase):
       if not (mk3 or mk4):
         param |= GwmSafetyFlags.LONG_KEEP | GwmSafetyFlags.LONG_STATE_OWNER
     safety = structs.CarParams.SafetyModel
-    ret.safetyConfigs = [get_safety_config(safety.noOutput) if is_release else get_safety_config(safety.gwm, int(param))]
+    ret.safetyConfigs = [get_safety_config(safety.gwm, int(param))]
 
     ret.steerActuatorDelay = 0.08 if mk4 else (0.2 if dg else 0.3)
     ret.steerLimitTimer = 1.0 if mk4 else 0.4

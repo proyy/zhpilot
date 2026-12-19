@@ -51,6 +51,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+zhpilot = [
+  "comma-deps-libusb",
+  "comma-deps-ncurses",
+  "opencv-python-headless",
+  "pyobjc-framework-AVFoundation ; sys_platform == 'darwin'",
+]
+
 testing = [
   "coverage",   # line coverage
   "ty",         # type checking

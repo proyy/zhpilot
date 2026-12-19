@@ -155,8 +155,10 @@ class Controls:
     # Only calibrated (car) frame is relevant for the carcontroller
     CC.currentCurvature = self.curvature
     if self.calibrated_pose is not None:
-      CC.orientationNED = self.calibrated_pose.orientation.xyz.tolist()
-      CC.angularVelocity = self.calibrated_pose.angular_velocity.xyz.tolist()
+      if self.sm['deviceMotion'].orientationNED.valid:
+        CC.orientationNED = self.calibrated_pose.orientation.xyz.tolist()
+      if self.sm['deviceMotion'].angularVelocityDevice.valid:
+        CC.angularVelocity = self.calibrated_pose.angular_velocity.xyz.tolist()
 
     CC.cruiseControl.override = CC.enabled and not CC.longActive and self.CP.openpilotLongitudinalControl
     CC.cruiseControl.cancel = CS.cruiseState.enabled and (not CC.enabled or not self.CP.pcmCruise)

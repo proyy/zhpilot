@@ -1,18 +1,27 @@
-import ctypes.util
 import glob
 import os
-from SCons.Script import Action, Value
+from SCons.Script import Action, Value, ARGUMENTS
 from openpilot.common.transformations.camera import _ar_ox_fisheye, _os_fisheye
 from openpilot.common.transformations.model import MEDMODEL_INPUT_SIZE, DM_INPUT_SIZE
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
+from openpilot.selfdrive.modeld.prepare_models import check_prebuilt
 
 
 Import('env', 'arch')
 
-# TODO: add GCC support to tinygrad?
-# tinygrad's CPU:LLVM backend requires libLLVM, skip the build on PC if it's not available
-if arch not in ('comma_arm64', 'Darwin') and ctypes.util.find_library('LLVM') is None:
-  print("\033[93mmodeld: LLVM not found, skipping tinygrad model compilation. Install LLVM to compile models.\033[0m")
+camera_configs = [(c.width, c.height) for c in (_ar_ox_fisheye, _os_fisheye)]
+if arch == 'comma_arm64':
+  model_device = 'QCOM'
+elif arch == 'Darwin':
+  model_device = 'METAL'
+else:
+  model_device = ARGUMENTS.get('MODELD_DEVICE', os.getenv('MODELD_DEVICE', 'CPU:CLANG' if arch == 'aarch64' else 'CPU:LLVM'))
+  if model_device not in ('CPU:CLANG', 'CPU:LLVM', 'CL'):
+    raise ValueError(f'Unsupported Linux MODELD_DEVICE {model_device}')
+
+if ARGUMENTS.get('PREBUILT_MODELS', '1' if arch == 'comma_arm64' else '0') == '1':
+  from pathlib import Path
+  check_prebuilt(Path(Dir('models').abspath), model_device, camera_configs)
   Return()
 
 lenv = env.Clone()
@@ -22,14 +31,12 @@ tinygrad_root = env.Dir("#").abspath
 tinygrad_files = ["#"+x for x in glob.glob(env.Dir("#tinygrad_repo").relpath + "/**", recursive=True, root_dir=tinygrad_root)
                   if 'pycache' not in x and os.path.isfile(os.path.join(tinygrad_root, x))]
 
-camera_configs = [(c.width, c.height) for c in (_ar_ox_fisheye, _os_fisheye)]
-
 if arch == 'comma_arm64':
   tg_flags = 'DEV=QCOM IMAGE=1 FLOAT16=1 NOLOCALS=1 JIT_BATCH_SIZE=0 OPENPILOT_HACKS=1'
 else:
   # JIT=2 disables graph batching, which produces incorrect outputs after buffers change.
   # Use Apple's clang for the CPU helper runtime without requiring libLLVM.
-  tg_flags = 'DEV=METAL HCQ_RUNTIME_DEV=CPU:CLANG JIT=2' if arch == 'Darwin' else 'DEV=CPU:LLVM'
+  tg_flags = f'DEV={model_device} HCQ_RUNTIME_DEV=CPU:CLANG JIT=2' if model_device != 'CPU:LLVM' else 'DEV=CPU:LLVM'
 
 # tinygrad calls brew which needs a $HOME in the env
 mac_brew_string = f'HOME={os.path.expanduser("~")}' if arch == 'Darwin' else ''
@@ -41,7 +48,8 @@ taskset = 'taskset -c 0-7 ' if arch == 'comma_arm64' else ''
 
 def compile_model(onnx_path, pkl_path):
   onnx_path, target_pkl_path = File(onnx_path).abspath, File(pkl_path).abspath
-  cmd = (f'{tg_flags} {mac_brew_string} {taskset}python3 "{compiler}/compile_onnx.py" '
+  model_flags = 'IMAGE=1 FLOAT16=1 OPENPILOT_HACKS=1 MAX_KERNEL_BUFFERS=8' if model_device == 'CL' else ''
+  cmd = (f'{tg_flags} {model_flags} {mac_brew_string} {taskset}python3 "{compiler}/compile_onnx.py" '
          f'"{onnx_path}" "{target_pkl_path}" --out-of-band --benchmark-runs 1')
   lenv.Command(
     target_pkl_path,

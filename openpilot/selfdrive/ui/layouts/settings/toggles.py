@@ -1,4 +1,5 @@
 from openpilot.cereal import log
+from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -102,6 +103,8 @@ class TogglesLayout(Widget):
       icon="speed_limit.png",
     )
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
+    if WHEEL_ONLY:
+      del self._toggle_defs["RecordFront"]
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(

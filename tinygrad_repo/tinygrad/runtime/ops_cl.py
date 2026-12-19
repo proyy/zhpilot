@@ -4,7 +4,7 @@ from tinygrad.runtime.autogen import opencl as cl, libc
 from tinygrad.runtime.support import c
 from tinygrad.helpers import to_char_p_p, from_mv, cpu_profile, OSX, DEBUG, suppress_finalizing, unwrap, round_up, is_image_shape, to_name
 from tinygrad.renderer.cstyle import OpenCLRenderer
-from tinygrad.device import BufferStorage, BufferSpec, HostAllocator, Compiled, MMIOInterface
+from tinygrad.device import Device, BufferStorage, BufferSpec, HostAllocator, Compiled, MMIOInterface
 from tinygrad.renderer import Compiler, CompileError, TinyELF
 from tinygrad.dtype import dtypes
 from tinygrad.uop.ops import Ops, UOp, UPat, PatternMatcher, KernelInfo, uopfunc
@@ -92,6 +92,9 @@ class CLAllocator(HostAllocator):
   def _free(self, storage:BufferStorage, options:BufferSpec):
     if storage.host is None: check(cl.clReleaseMemObject(storage.meta))
   def _copy(self, fn, name:str, mem:int, host, size:int): # blocking, so the host memory can go
+    # Wait for the CPU to submit earlier kernels before adding a blocking
+    # transfer to the in-order queue. No device-wide wait between kernels.
+    Device[self.dev.host].synchronize()
     with cpu_profile(name, f"{self.dev.device}:COPY"): check(fn(self.dev.queue, ctypes.cast(mem, cl.cl_mem), True, 0, size, host, 0, None, None))
   def _copyin(self, dest:int, src:memoryview): self._copy(cl.clEnqueueWriteBuffer, f"TINY -> {self.dev.device}", dest, bytes(src), src.nbytes)
   def _copyout(self, dest:memoryview, src:int): self._copy(cl.clEnqueueReadBuffer, f"{self.dev.device} -> TINY", src, from_mv(dest), dest.nbytes)
@@ -133,6 +136,7 @@ class CLDevice(Compiled):
 
   def count(self) -> int: return len(unwrap(self.device_ids))
   def _wait_signal(self, sig:MMIOInterface|memoryview, value:int, timeout:int|None=None):
+    Device[self.host].synchronize(timeout)
     check(cl.clFinish(self.queue))
     for s, i in [(s, i) for b, st in self.prof_ents for s in [b.host.view(fmt='Q')] for i in (st - 1, st + 1) if s[i]]: # [event, 0]
       check(cl.clGetEventProfilingInfo(ev:=ctypes.cast(s[i], cl.cl_event), cl.CL_PROFILING_COMMAND_END, 8, s.addr + i * 8 + 8, None))

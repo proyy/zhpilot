@@ -11,7 +11,8 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
-from openpilot.common.hardware import HARDWARE
+from openpilot.common.hardware import HARDWARE, PC
+from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.system.manager.helpers import unblock_stdout, save_bootlog
 from openpilot.system.manager.process import ensure_running
 from openpilot.system.manager.process_config import managed_processes
@@ -22,6 +23,9 @@ from openpilot.common.hardware.hw import Paths
 
 
 def manager_init() -> None:
+  prefix = os.getenv("OPENPILOT_PREFIX")
+  if prefix and os.path.basename(prefix) == prefix:
+    os.makedirs(os.path.join(Paths.shm_path(), "msgq_" + prefix), exist_ok=True)
   save_bootlog()
 
   build_metadata = get_build_metadata()
@@ -31,6 +35,8 @@ def manager_init() -> None:
   params.clear_all(ParamKeyFlag.CLEAR_ON_ONROAD_TRANSITION)
   params.clear_all(ParamKeyFlag.CLEAR_ON_OFFROAD_TRANSITION)
   params.clear_all(ParamKeyFlag.CLEAR_ON_IGNITION_ON)
+  if WHEEL_ONLY:
+    params.put_bool("IsDriverViewEnabled", False, block=True)
   if build_metadata.release_channel:
     params.clear_all(ParamKeyFlag.DEVELOPMENT_ONLY)
 
@@ -66,7 +72,11 @@ def manager_init() -> None:
   params.put("HardwareSerial", serial, block=True)
 
   # set dongle id
-  reg_res = register(show_spinner=True)
+  if (PC and os.getenv("ZHPILOT_TARGET")) or os.getenv("ZHPILOT_SMOKE") == "1":
+    reg_res = UNREGISTERED_DONGLE_ID
+    params.put("DongleId", reg_res, block=True)
+  else:
+    reg_res = register(show_spinner=True)
   if reg_res:
     dongle_id = reg_res
   else:

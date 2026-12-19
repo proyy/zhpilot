@@ -1,3 +1,5 @@
+import os
+import platform
 import sys
 import time
 from pathlib import Path
@@ -14,7 +16,8 @@ def modeld_pkl_path(chestnut: bool):
 
 def load_oob(path, chestnut=False):
   from tinygrad import Context
-  device = 'USB+AMD:LLVM' if chestnut else 'QCOM' if AGNOS else 'METAL' if sys.platform == 'darwin' else 'CPU:LLVM'
+  linux_device = os.getenv('MODELD_DEVICE', 'CPU:CLANG' if platform.machine() == 'aarch64' else 'CPU:LLVM')
+  device = 'USB+AMD:LLVM' if chestnut else 'QCOM' if AGNOS else 'METAL' if sys.platform == 'darwin' else linux_device
   with Context(DEV=device):
     from tinygrad_repo.examples.openpilot.helpers import load_pickle
     return load_pickle(path, out_of_band=True)

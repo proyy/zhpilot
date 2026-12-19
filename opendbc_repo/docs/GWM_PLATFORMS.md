@@ -1,0 +1,49 @@
+# GWM 1.0 平台构建与台架验证
+
+| 平台 | 启动入口 | 推理 | 相机与 Panda |
+|---|---|---|---|
+| C3X，AGNOS | `./launch_c3x.sh` | QCOM，沿用该分支的六份模型与图像变换文件 | 原厂 camerad 和内置 SPI Panda |
+| Apple Silicon Mac | `./launch_macos.sh` | Metal | AVFoundation 双路 UVC 和 USB Red Panda |
+| 小米 Pad 5，Linux aarch64 | `./launch_pad5.sh` | Adreno OpenCL，可用 `MODELD_DEVICE=CPU:CLANG` 对照 | V4L2 双路 UVC 和 USB Red Panda |
+
+## 构建和运行
+
+从根目录执行。需要 uv、Python 3.12、clang、make 和 ARM 裸机工具链 arm-none-eabi。C3X 还需要与 AGNOS 配套的相机驱动头文件。Pad 需要可用的 OpenCL 驱动及 X11 或 XWayland 桌面会话。本入口适用于 Linux，不能直接在 Android 中运行。
+
+```sh
+./launch_openpilot.sh --build-only
+./launch_openpilot.sh --devices
+./launch_openpilot.sh --ui-smoke
+./launch_openpilot.sh --run-only
+```
+
+通用入口自动选择平台。默认先构建再启动 manager。`--setup-only` 只准备依赖，`--devices` 列出相机与 USB Panda，`--smoke` 免界面联测，`--ui-smoke` 同时检查界面消息。两种联测都使用独立参数和消息目录，阻止 pandad 启动，不打开真实摄像头。Mac 和 Pad 使用合成图像与车况检查双路帧号、轨迹、里程计和驾驶员监控策略。
+
+在 Git 工作区中，每个平台在 `build/zhpilot/<平台>/src` 独立编译。仅复制 Git 跟踪的源码，新增文件先加入 Git 索引。分支自带的旧原生程序与固件不参与主机构建。主机首次构建会按大小和 SHA-256 校验 1.0 的 ONNX 文件。可把 `MODELD_ONNX_DIR` 设为存放 `driving_supercombo.onnx` 和 `dmonitoring_model.onnx` 的绝对目录。
+
+要在另一台设备上构建，可运行 `python3 scripts/zhpilot_stage.py pad5 --archive`。平台名也可填 `c3x` 或 `macos`。解压到新目录再执行上面的命令。导出包使用本目录的 `.venv`。更换设备、编译目标或后端时重新构建。启动器默认使用参数前缀 `zhpilot10`，不启动远程管理、上传和自动更新。C3X 正常启动沿用上游注册和内置 Panda 自动恢复流程。
+
+## 无座舱摄像头、IMU 和定位的 Mac 与 Pad
+
+默认只使用两路前摄。未设置 `DRIVER_CAM` 时，不启动座舱模型，不生成面部数据。驾驶员监控使用原有方向盘交互策略，从车辆和系统状态判断驾驶员操作，保留分级提醒、无响应减速和锁定。它无法识别视线和疲劳。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
+
+没有 IMU 时，使用视觉里程计、相机外参和有效车况估计相对运动，保留 `sensorsOK=false`，不声明绝对姿态有效。没有定位时不启动导航或地图服务。若外部服务实际提供加速度计与陀螺仪，可设置 `ZHPILOT_IMU=1`，如提供定位可设置 `ZHPILOT_GPS=1`。这些设置在启动时生效，不根据运行中的断线自动切换。C3X 继续使用原厂流程。
+
+## 外接设备
+
+本机配置文件为 `~/.config/zhpilot-1.0/environment`，使用 shell 环境变量格式。建议先执行 `--devices`，再按实际安装位置分别填写。
+
+| 设置 | 用途 |
+|---|---|
+| `ROAD_CAM`、`WIDE_CAM` | 默认自动分配两台 IMX678。用设备列表中的 `uid:…` 固定窄角和广角，Linux 上保持 USB 端口不变 |
+| `CAMERA_DIAGONAL_FOV`、`WIDE_CAMERA_DIAGONAL_FOV` | 分别填真实镜头对角视场角，单位为度。默认 58° 只用于连通检查，广角模型可能出现边缘缺失 |
+| `DRIVER_CAM`、`DRIVER_CAMERA_DIAGONAL_FOV` | 单独的驾驶员相机及 16∶9 镜头对角视场角。双前摄不提供驾驶员监控 |
+| `ROAD_CAM_FLIP`、`WIDE_CAM_FLIP`、`DRIVER_CAM_FLIP` | 按安装方向填写 `none`、`0`、`1` 或 `-1` |
+| `PANDA_SERIAL` | 多块 USB Panda 时必须指定单块设备的序列号，重连仍核对该序列号 |
+| `PANDA_FW_PATH` | 已刷入的同版 H7 签名固件的绝对路径。默认使用当前构建的 `panda/board/obj/panda_h7.bin.signed`，不同工具链的产物可能不同 |
+
+默认前摄输入为 1920×1080、20 Hz，缩放裁剪到 1344×760，按采集时间配对。摄像头断开、图像过期或配对超时会暂停双路输出。USB Panda 仅接受外置 H7 Red Panda，校验型号、协议和固件签名，失败时等待重连，不自动刷写。
+
+## 验证边界
+
+五个已登记的 GWM 平台均走车型控制路径。驾驶员接管、制动、故障、已配置输入的健康检查、用户开关和 Panda 校验保持有效。合成测试不验证曝光同步、镜头几何、视觉运动估计精度、实车 CAN 收发或 EPS 和制动响应。20 Hz 的单帧预算为 50 毫秒，必须在目标设备上另测持续负载。

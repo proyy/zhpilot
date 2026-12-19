@@ -161,15 +161,17 @@ class Panda:
   HARNESS_STATUS_NORMAL = 1
   HARNESS_STATUS_FLIPPED = 2
 
-  def __init__(self, serial: str | None = None, claim: bool = True, disable_checks: bool = True, can_speed_kbps: int = 500, cli: bool = True):
+  def __init__(self, serial: str | None = None, claim: bool = True, disable_checks: bool = True, can_speed_kbps: int = 500,
+               cli: bool = True, *, spi_only: bool = False):
     self._disable_checks = disable_checks
+    self._spi_only = spi_only
 
     self._handle: BaseHandle
     self._handle_open = False
     self.can_rx_overflow_buffer = b''
     self._can_speed_kbps = can_speed_kbps
 
-    if cli and serial is None:
+    if cli and serial is None and not spi_only:
       self._connect_serial = self._cli_select_panda()
     else:
       self._connect_serial = serial
@@ -217,8 +219,9 @@ class Panda:
 
     self._handle = None
     while self._handle is None:
-      # try USB first, then SPI
-      self._context, self._handle, serial, self.bootstub = self.usb_connect(self._connect_serial, claim=claim, no_error=wait)
+      # On comma hardware, internal recovery must never select an attached USB board.
+      if not self._spi_only:
+        self._context, self._handle, serial, self.bootstub = self.usb_connect(self._connect_serial, claim=claim, no_error=wait)
       if self._handle is None:
         self._context, self._handle, serial, self.bootstub = self.spi_connect(self._connect_serial)
       if not wait:
@@ -304,6 +307,9 @@ class Panda:
 
             break
     except Exception:
+      if handle is not None:
+        handle.close()
+        handle = None
       logger.exception("USB connect error")
 
     usb_handle = None
@@ -475,10 +481,10 @@ class Panda:
       self.reset(enter_bootstub=True)
       self.reset(enter_bootloader=True)
 
-    if not self.wait_for_dfu(dfu_serial, timeout=timeout):
+    if not self.wait_for_dfu(dfu_serial, timeout=timeout, spi_only=self._spi_only):
       return False
 
-    dfu = PandaDFU(dfu_serial)
+    dfu = PandaDFU(dfu_serial, spi_only=self._spi_only)
     dfu.recover()
 
     # reflash after recover
@@ -487,27 +493,29 @@ class Panda:
     return True
 
   @staticmethod
-  def wait_for_dfu(dfu_serial: str | None, timeout: int | None = None) -> bool:
+  def wait_for_dfu(dfu_serial: str | None, timeout: int | None = None, *, spi_only: bool = False) -> bool:
     t_start = time.monotonic()
-    dfu_list = PandaDFU.list()
+    devices = PandaDFU.spi_list if spi_only else PandaDFU.list
+    dfu_list = devices()
     while (dfu_serial is None and len(dfu_list) == 0) or (dfu_serial is not None and dfu_serial not in dfu_list):
       logger.debug("waiting for DFU...")
       time.sleep(0.1)
       if timeout is not None and (time.monotonic() - t_start) > timeout:
         return False
-      dfu_list = PandaDFU.list()
+      dfu_list = devices()
     return True
 
   @classmethod
-  def wait_for_panda(cls, serial: str | None, timeout: int) -> bool:
+  def wait_for_panda(cls, serial: str | None, timeout: int, *, spi_only: bool = False) -> bool:
     t_start = time.monotonic()
-    serials = cls.list()
+    devices = cls.spi_list if spi_only else cls.list
+    serials = devices()
     while (serial is None and len(serials) == 0) or (serial is not None and serial not in serials):
       logger.debug("waiting for panda...")
       time.sleep(0.1)
       if timeout is not None and (time.monotonic() - t_start) > timeout:
         return False
-      serials = cls.list()
+      serials = devices()
     return True
 
   def up_to_date(self, fn=None) -> bool:

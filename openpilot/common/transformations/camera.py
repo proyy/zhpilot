@@ -1,4 +1,6 @@
 import itertools
+import math
+import os
 import numpy as np
 from dataclasses import dataclass
 
@@ -52,6 +54,22 @@ _ar_ox_config = DeviceCameraConfig(CameraConfig(1928, 1208, 2648.0), _ar_ox_fish
 _os_config = DeviceCameraConfig(CameraConfig(2688 // 2, 1520 // 2, 1522.0 * 3 / 4), _os_fisheye, _os_fisheye)
 _neo_config = DeviceCameraConfig(CameraConfig(1164, 874, 910.0), CameraConfig(816, 612, 650.0), _NoneCameraConfig())
 
+
+def imx678_camera(diagonal_fov: float) -> CameraConfig:
+  if not 0 < diagonal_fov < 180:
+    raise ValueError("IMX678 diagonal FOV must be between 0 and 180 degrees")
+  # A 16:9 UVC frame is scaled to the height of the 1344x760 model warp,
+  # then center-cropped horizontally. Focal length scales with the full image.
+  width, height = _os_fisheye.size
+  diagonal = math.hypot(height * 16 / 9, height)
+  return CameraConfig(width, height, diagonal / (2 * math.tan(math.radians(diagonal_fov) / 2)))
+
+
+# HBVCAM's reference lens is 58 degrees diagonally. Lens choice is independent
+# of sensor type and can differ across the two USB cameras.
+_imx678_config = DeviceCameraConfig(imx678_camera(float(os.getenv("CAMERA_DIAGONAL_FOV", "58"))), _os_fisheye,
+                                    imx678_camera(float(os.getenv("WIDE_CAMERA_DIAGONAL_FOV", "58"))))
+
 DEVICE_CAMERAS: dict[tuple[str, str], DeviceCameraConfig] = {
   # A "device camera" is defined by a device type and sensor
 
@@ -66,6 +84,8 @@ DEVICE_CAMERAS: dict[tuple[str, str], DeviceCameraConfig] = {
 
   # simulator (emulates a tici)
   ("pc", "unknown"): _ar_ox_config,
+  ("pc", "imx678"): _imx678_config,
+  ("unknown", "imx678"): _imx678_config,
 }
 prods = itertools.product(('tici', 'tizi', 'mici'), (('ar0231', _ar_ox_config), ('ox03c10', _ar_ox_config), ('os04c10', _os_config)))
 DEVICE_CAMERAS.update({(d, c[0]): c[1] for d, c in prods})

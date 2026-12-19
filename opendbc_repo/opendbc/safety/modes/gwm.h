@@ -3,7 +3,6 @@
 
 #include "opendbc/safety/declarations.h"
 
-#ifdef ALLOW_DEBUG
 // GWM CAN-FD. Bus 0 is the chassis and bus 2 is the stock camera.
 // Wire formats and calibrations from the zhpilot GWM DBCs and community
 // ports (H6 MK3/MK4 by Alexandre Sato). See also opendbc/car/gwm/values.py.
@@ -696,5 +695,4 @@ const safety_hooks gwm_hooks = {
   .get_quality_flag_valid = gwm_counters_valid,
 };
 
-#endif  // ALLOW_DEBUG
 #endif  // SAFETY_MODES_GWM_H

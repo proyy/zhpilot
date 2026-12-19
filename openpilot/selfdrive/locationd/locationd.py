@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from openpilot.cereal import log, messaging
 from openpilot.cereal.services import SERVICE_LIST
+from openpilot.common.hardware.host import NO_IMU
 from openpilot.common.transformations.orientation import rot_from_euler
 from openpilot.common.realtime import config_realtime_process
 from openpilot.common.params import Params
@@ -261,6 +262,35 @@ def sensor_all_checks(acc_msgs, gyro_msgs, sensor_valid, sensor_recv_time, senso
   return all(sensor_alive.values()) and all(sensor_valid.values())
 
 
+class CameraMotionEstimator(LocationEstimator):
+  """Relative motion from camera odometry. No absolute attitude or inertial observations."""
+  def __init__(self, debug=False):
+    super().__init__(debug)
+    self.last_eof = 0
+
+  def update(self, sm):
+    odo = sm['cameraOdometry']
+    calib = sm['extrinsicsCalibration']
+    cs = sm['carState']
+    t = sm.logMonoTime['cameraOdometry'] * 1e-9
+    age = t - odo.timestampEof * 1e-9
+    vectors = (odo.trans, odo.rot, odo.transStd, odo.rotStd, calib.rpyCalib)
+    valid = (sm.all_checks() and cs.canValid and np.isfinite(cs.vEgo) and 0 <= age < MAX_FILTER_REWIND_TIME
+             and odo.timestampEof > self.last_eof and all(len(v) == 3 and np.isfinite(v).all() for v in vectors))
+    if valid:
+      if self.last_eof and (odo.timestampEof - self.last_eof) * 1e-9 > MAX_FILTER_REWIND_TIME:
+        self.reset(None)
+      for name in ('carState', 'extrinsicsCalibration', 'cameraOdometry'):
+        if self.handle_log(t, name, sm[name]) != HandleLogResult.SUCCESS:
+          valid = False
+          break
+    if valid:
+      self.last_eof = odo.timestampEof
+    msg = self.get_msg(sensors_valid=False, inputs_valid=bool(valid), filter_initialized=bool(valid))
+    msg.deviceMotion.orientationNED.valid = False
+    return msg
+
+
 def main():
   config_realtime_process([0, 1, 2, 3], 5)
 
@@ -269,6 +299,13 @@ def main():
 
   pm = messaging.PubMaster(['deviceMotion'])
   sm = messaging.SubMaster(['carState', 'extrinsicsCalibration', 'cameraOdometry'], poll='cameraOdometry')
+  if NO_IMU:
+    visual = CameraMotionEstimator(DEBUG)
+    while True:
+      sm.update()
+      if sm.updated['cameraOdometry']:
+        pm.send('deviceMotion', visual.update(sm))
+
   # separate sensor sockets for efficiency
   sensor_sockets = [messaging.sub_sock(which, timeout=20) for which in ['accelerometer', 'gyroscope']]
   sensor_alive, sensor_valid, sensor_recv_time = defaultdict(bool), defaultdict(bool), defaultdict(float)

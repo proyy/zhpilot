@@ -12,7 +12,10 @@ import eigen
 import SCons.Errors
 from SCons.Defaults import _stripixes
 
-COMMA_HARDWARE = os.path.isfile('/AGNOS')
+# Also allow building C3X binaries in a native ARM64 Linux build container.
+if ARGUMENTS.get('TARGET_C3X') == '1' and (platform.system(), platform.machine()) != ('Linux', 'aarch64'):
+  raise SCons.Errors.UserError("TARGET_C3X requires Linux aarch64")
+COMMA_HARDWARE = os.path.isfile('/AGNOS') or ARGUMENTS.get('TARGET_C3X') == '1'
 
 SCons.Warnings.warningAsException(True)
 

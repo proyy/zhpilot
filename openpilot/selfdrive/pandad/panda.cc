@@ -13,10 +13,20 @@
 const bool PANDAD_MAXOUT = getenv("PANDAD_MAXOUT") != nullptr;
 
 Panda::Panda(std::string serial) {
-  handle = std::make_unique<PandaSpiHandle>(serial);
+  handle = std::make_unique<PandaHandle>(serial);
+#ifdef PANDAD_USB
+  LOGW("connected to %s over USB", serial.c_str());
+  hw_type = get_hw_type();
+  // Never configure an unverified board, even when launched without the wrapper.
+  if (hw_type != cereal::PandaState::PandaType::RED_PANDA || !up_to_date()) {
+    throw std::runtime_error("USB Panda hardware or firmware mismatch");
+  }
+  set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
+#else
   LOGW("connected to %s over SPI", serial.c_str());
 
   hw_type = get_hw_type();
+#endif
   can_reset_communications();
 }
 
@@ -25,7 +35,15 @@ std::string Panda::hw_serial() {
 }
 
 std::vector<std::string> Panda::list() {
-  return PandaSpiHandle::list();
+  return PandaHandle::list();
+}
+
+bool Panda::connected() const {
+#ifdef PANDAD_USB
+  return handle->connected;
+#else
+  return true;
+#endif
 }
 
 void Panda::set_safety_model(cereal::CarParams::SafetyModel safety_model, uint16_t safety_param) {
@@ -99,8 +117,13 @@ std::optional<std::vector<uint8_t>> Panda::get_firmware_version() {
 
 bool Panda::up_to_date() {
   if (auto fw_sig = get_firmware_version()) {
-    for (auto fn : { "panda.bin.signed", "panda_h7.bin.signed" }) {
-      auto content = util::read_file(std::string("../../../panda/board/obj/") + fn);
+#ifdef PANDAD_USB
+    const std::string paths[] = {util::getenv("PANDA_FW_PATH", "../../../panda/board/obj/panda_h7.bin.signed")};
+#else
+    const std::string paths[] = {"../../../panda/board/obj/panda.bin.signed", "../../../panda/board/obj/panda_h7.bin.signed"};
+#endif
+    for (const auto &path : paths) {
+      auto content = util::read_file(path);
       if (content.size() >= fw_sig->size() &&
           memcmp(content.data() + content.size() - fw_sig->size(), fw_sig->data(), fw_sig->size()) == 0) {
         return true;
@@ -179,7 +202,7 @@ void Panda::pack_can_buffer(const capnp::List<cereal::CanData>::Reader &can_data
 }
 
 void Panda::can_send(const capnp::List<cereal::CanData>::Reader &can_data_list) {
-  pack_can_buffer(can_data_list, [=](uint8_t* data, size_t size) {
+  pack_can_buffer(can_data_list, [this](uint8_t* data, size_t size) {
     handle->bulk_write(3, data, size);
   });
 }
@@ -190,6 +213,7 @@ bool Panda::can_receive(std::vector<can_frame>& out_vec) {
 
   int recv = handle->bulk_read(0x81, &receive_buffer[receive_buffer_size], RECV_SIZE);
 
+  if (recv < 0) return false;
   if (PANDAD_MAXOUT) {
     static uint8_t junk[RECV_SIZE];
     handle->bulk_read(0xab, junk, RECV_SIZE - recv);
@@ -210,7 +234,7 @@ void Panda::can_reset_communications() {
 bool Panda::unpack_can_buffer(uint8_t *data, uint32_t &size, std::vector<can_frame> &out_vec) {
   int pos = 0;
 
-  while (pos <= size - sizeof(can_header)) {
+  while (pos + sizeof(can_header) <= size) {
     can_header header;
     memcpy(&header, &data[pos], sizeof(can_header));
 

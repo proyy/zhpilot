@@ -366,6 +366,11 @@ def sched_batches(l:UOp, profile:bool) -> UOp:
     run = list(grp)
     peers = {d: peer_group(d) for d in dedup(d[0] for _, d in run if d)}
     batches = [[(c, d[0], queue_for(c)) for c, d in run if peers[d[0]] == pg] for pg in dedup(peers.values())]
+    # CL image kernels expand to many host calls. Bound the size of the CPU
+    # submission program while preserving order on the same command queue.
+    if hcq and len(peers) == 1 and next(iter(peers)).split(":")[0] == "CL":
+      batch = batches[0]
+      batches = [batch[i:i+48] for i in range(0, len(batch), 48)]
     if hcq: srcs += [_finalize_batch(BatchCtx(batch, profile), batch is not batches[-1]) for batch in batches]
     else: srcs += [c for c, _ in run]
   return l.replace(src=tuple(srcs))

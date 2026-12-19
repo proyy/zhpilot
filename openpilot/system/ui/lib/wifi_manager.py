@@ -1,5 +1,7 @@
 import atexit
+import os
 import queue
+import sys
 import threading
 import time
 import uuid
@@ -159,18 +161,18 @@ class WifiManager:
   def __init__(self):
     self._networks: list[Network] = []  # an unsorted list of available Networks. a Network can be comprised of multiple APs
     self._active = True  # used to not run when not in settings
-    self._exit = False
+    self._exit = sys.platform == "darwin" or os.getenv("ZHPILOT_SMOKE") == "1"
 
     # DBus connections
-    try:
-      self._router_main = DBusRouter(open_dbus_connection_threading(bus="SYSTEM"))  # used by scanner / general method calls
-      _wrap_router(self._router_main)
-      self._conn_monitor = open_dbus_connection_blocking(bus="SYSTEM")  # used by state monitor thread
-      self._nm = DBusAddress(NM_PATH, bus_name=NM, interface=NM_IFACE)
-    except Exception:
-      # missing, or too slow to answer: AGNOS runs D-Bus in the background, which can be starved or out of memory
-      cloudlog.exception("Failed to connect to system D-Bus")
-      self._exit = True
+    if not self._exit:
+      try:
+        self._router_main = DBusRouter(open_dbus_connection_threading(bus="SYSTEM"))  # used by scanner / general method calls
+        _wrap_router(self._router_main)
+        self._conn_monitor = open_dbus_connection_blocking(bus="SYSTEM")  # used by state monitor thread
+        self._nm = DBusAddress(NM_PATH, bus_name=NM, interface=NM_IFACE)
+      except Exception:
+        cloudlog.exception("Failed to connect to system D-Bus")
+        self._exit = True
 
     # Store wifi device path
     self._wifi_device: str | None = None

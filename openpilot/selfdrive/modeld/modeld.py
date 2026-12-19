@@ -180,6 +180,22 @@ class ModelState:
                          for name, (shape, dtype) in self.input_shapes.items() if name in self.state_pairs}
     shapes = {'tfm': (2, 3, 3)} | {name: shape for name, (shape, _) in self.input_shapes.items()
                                    if name not in self.state_pairs and name != 'new_img'}
+    if self.model_device.split(':')[0] == 'CL':
+      # CL memory objects are opaque handles. Keep one upload per input.
+      self.npy = {name: np.zeros(shape, dtype=np.float32) for name, shape in shapes.items()}
+      self.frames = np.empty((2, self.frame_copy_size), dtype=np.uint8)
+      uploads = {**self.npy, 'input_frame': self.frames}
+      tensors = {key: Tensor(data, device='CL').realize() for key, data in uploads.items()}
+      self.warp_inputs = {'input_frame': tensors['input_frame'], 'M_inv': tensors['tfm']}
+      self.input_queues.update({key: tensors[key] for key in shapes if key != 'tfm'})
+      copies = [(tensors[key]._buffer(), Tensor(data, device='NPY')._buffer()) for key, data in uploads.items()]
+
+      def upload():
+        for dest, src in copies:
+          dest.copy_from(src)
+
+      self.copy_inputs = upload
+      return
     npy_size = sum(round_up(math.prod(shape) * 4, 128) for shape in shapes.values())
     self.packed_input = np.zeros(npy_size + 2 * self.frame_copy_size, dtype=np.uint8)
     self.input_host = Tensor(self.packed_input, device='NPY')
@@ -235,7 +251,9 @@ class ModelState:
     eye = np.eye(3, dtype=np.float32)
     dims = {'desire_pulse': ModelConstants.DESIRE_LEN, 'traffic_convention': 2, 'action_t': 2}
     self.run(dummy_frames, dict.fromkeys(self.vision_input_names, eye), {k: np.zeros(v, dtype=np.float32) for k, v in dims.items()})
-    self.packed_input[:] = 0
+    self.frames.fill(0)
+    for array in self.npy.values():
+      array.fill(0)
     for key in self.state_pairs:
       self.input_queues[key].assign(0).realize()
     self.prev_desire[:] = 0

@@ -1,3 +1,2 @@
 #!/usr/bin/env bash
-
-exec ./launch_chffrplus.sh
+exec "$(dirname "$0")/start_zhpilot.sh" "$@"

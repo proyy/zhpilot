@@ -149,7 +149,8 @@ def ui_thread():
 
     sm.update(0)
 
-    camera = DEVICE_CAMERAS[("tici", str(sm['narrowRoadCameraState'].sensor))]
+    sensor = str(sm['narrowRoadCameraState'].sensor)
+    camera = DEVICE_CAMERAS[("pc" if sensor == "imx678" else "tici", sensor)]
     calib_scale = camera.narrow_road.width / 640.0
 
     if camera_view.frame:

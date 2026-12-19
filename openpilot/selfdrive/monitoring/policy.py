@@ -166,7 +166,7 @@ def face_orientation_from_model(orient_model, pos_model, rpy_calib):
 
 
 class DriverMonitoring:
-  def __init__(self, rhd_saved=False, settings=None, always_on=False):
+  def __init__(self, rhd_saved=False, settings=None, always_on=False, wheel_only=False):
     # init policy settings
     self.settings = settings if settings is not None else DRIVER_MONITOR_SETTINGS()
     self.always_on_sleep_filter = AlwaysOnSleepFilter(self.settings)
@@ -184,7 +184,8 @@ class DriverMonitoring:
     self.distracted_types = defaultdict(bool)
     self.driver_distracted = False
     self.driver_distraction_filter = FirstOrderFilter(0., self.settings._DISTRACTED_FILTER_TS, DT_DMON)
-    self.wheel_on_right = False
+    self.wheel_only = wheel_only
+    self.wheel_on_right = rhd_saved if wheel_only else False
     self.wheel_on_right_last = None
     self.wheel_on_right_default = rhd_saved
     self.face_detected = False
@@ -211,7 +212,7 @@ class DriverMonitoring:
     self.dcam_reset_cnt = 0
 
     self._reset_awareness()
-    self._set_policy(MonitoringPolicy.vision)
+    self._set_policy(MonitoringPolicy.wheeltouch if wheel_only else MonitoringPolicy.vision)
 
   def _reset_awareness(self):
     self.awareness = 1.
@@ -497,7 +498,7 @@ class DriverMonitoring:
     return dat
 
   def run_step(self, sm, demo=False):
-    if demo:
+    if demo and not self.wheel_only:
       car_speed = 30
       enabled = True
       wrong_gear = False
@@ -512,6 +513,9 @@ class DriverMonitoring:
       wrong_gear = sm['carState'].gearShifter not in (car.CarState.GearShifter.drive, car.CarState.GearShifter.low)
       lowspeed = car_speed < self.settings._ALERT_MIN_SPEED
       driver_engaged = sm['carState'].steeringPressed or sm['carState'].gasPressed
+      if self.wheel_only:
+        self._update_events(driver_engaged, enabled, lowspeed, wrong_gear)
+        return
       brake_disengage_prob = sm['modelV2'].meta.disengagePredictions.brakeDisengageProbs[0] # brake disengage prob in next 2s
       steering_angle_deg = sm['carState'].steeringAngleDeg
       rpyCalib = sm['extrinsicsCalibration'].rpyCalib

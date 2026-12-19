@@ -166,6 +166,7 @@ enum class ImageSensor_d810b1e7705dd69c: uint16_t {
   AR0231,
   OX03C10,
   OS04C10,
+  IMX678,
 };
 CAPNP_DECLARE_ENUM(ImageSensor, d810b1e7705dd69c);
 CAPNP_DECLARE_SCHEMA(d12afc512f9cda94);

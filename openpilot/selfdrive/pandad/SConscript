@@ -1,10 +1,19 @@
 Import('env', 'arch', 'common', 'messaging')
 
-if arch != "Darwin":
-  libs = [common, messaging, 'pthread']
-  panda = env.Library('panda', ['panda.cc', 'spi.cc'])
+panda_env = env.Clone()
+libs = [common, messaging, 'pthread']
+if arch == "comma_arm64":
+  transport = 'spi.cc'
+else:
+  import libusb
+  transport = 'usb.cc'
+  panda_env.Append(CPPDEFINES=['PANDAD_USB'], CPPPATH=[libusb.INCLUDE_DIR], LIBPATH=[libusb.LIB_DIR])
+  libs.append('usb-1.0')
+  if arch == 'Darwin':
+    panda_env.Append(FRAMEWORKS=['IOKit', 'CoreFoundation', 'Security'])
 
-  env.Program('pandad', ['main.cc', 'pandad.cc', 'panda_safety.cc'], LIBS=[panda] + libs)
+panda = panda_env.Library('panda', ['panda.cc', transport])
+panda_env.Program('pandad', ['main.cc', 'pandad.cc', 'panda_safety.cc'], LIBS=[panda] + libs)
 
-  if GetOption('extras'):
-    env.Program('tests/test_pandad_canprotocol', ['tests/test_pandad_canprotocol.cc'], LIBS=[panda] + libs)
+if GetOption('extras'):
+  panda_env.Program('tests/test_pandad_canprotocol', ['tests/test_pandad_canprotocol.cc'], LIBS=[panda] + libs)

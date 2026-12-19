@@ -17,23 +17,19 @@ def identify(car, alpha, release=False):
 
 
 class TestGwmIntegration(unittest.TestCase):
+  @classmethod
+  def setUpClass(cls):
+    cls.release_safety = libsafety_py.ffi.dlopen(libsafety_py._build_libsafety(release=True))
+
   def test_platforms_and_release(self):
     self.assertEqual(set(DBC), set(CAR))
     self.assertEqual(set(FINGERPRINTS), set(CAR))
     self.assertEqual(len(set(SAFETY_PROFILES.values())), len(CAR))
     self.assertEqual(structs.CarParams.SafetyModel.byd, 35)
     for car in CAR:
-      with self.subTest(car=car):
-        ci = identify(car, True, release=True)
-        self.assertEqual(ci.CP.carFingerprint, car)
-        self.assertTrue(ci.CP.dashcamOnly)
-        self.assertEqual(ci.CP.safetyConfigs[0].safetyModel, "noOutput")
-        self.assertFalse(ci.CP.alphaLongitudinalAvailable or ci.CP.openpilotLongitudinalControl)
-        f = Chassis(car, ci=ci)
-        cc = structs.CarControl(enabled=True, latActive=True, longActive=True)
-        for tick in range(12):
-          f.step(engagement(car, False, tick))
-          self.assertFalse(ci.apply(cc, f.now)[1])
+      for alpha in (False, True):
+        with self.subTest(car=car, alpha=alpha):
+          self._drive(car, alpha, release=True)
 
   def test_camera_to_panda(self):
     for car in CAR:
@@ -41,16 +37,18 @@ class TestGwmIntegration(unittest.TestCase):
         with self.subTest(car=car, alpha=alpha):
           self._drive(car, alpha)
 
-  def _drive(self, car, alpha):
-    ci = identify(car, alpha)
+  def _drive(self, car, alpha, release=False):
+    ci = identify(car, alpha, release)
     self.assertEqual(ci.CP.carFingerprint, car)
+    self.assertFalse(ci.CP.dashcamOnly)
+    self.assertTrue(ci.CP.alphaLongitudinalAvailable)
     self.assertEqual(ci.CP.pcmCruise, not alpha)
     self.assertEqual(ci.CP.openpilotLongitudinalControl, alpha)
     self.assertEqual(ci.CP.steerControlType, "angle" if car == MK4 else "torque")
     cfg = ci.CP.safetyConfigs[0]
     self.assertEqual(cfg.safetyModel.raw, 39)
     self.assertEqual(cfg.safetyParam, (SAFETY_PROFILES[car] << 4) | ((1 if car in (MK3, MK4) else 7) if alpha else 0))
-    safety = libsafety_py.libsafety
+    safety = self.release_safety if release else libsafety_py.libsafety
     self.assertEqual(safety.set_safety_hooks(cfg.safetyModel.raw, cfg.safetyParam), 0)
     safety.init_tests()
     f = Chassis(car, ci=ci)

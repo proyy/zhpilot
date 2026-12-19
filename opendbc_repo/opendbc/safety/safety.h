@@ -356,9 +356,9 @@ static const safety_hook_config safety_hook_registry[] = {
   {SAFETY_RIVIAN, &rivian_hooks},
   {SAFETY_TESLA, &tesla_hooks},
   {SAFETY_HYUNDAI_CANFD, &hyundai_canfd_hooks},
+  {SAFETY_GWM, &gwm_hooks},
 #ifdef ALLOW_DEBUG
   {SAFETY_MG, &mg_hooks},
-  {SAFETY_GWM, &gwm_hooks},
   {SAFETY_CHRYSLER_CUSW, &chrysler_cusw_hooks},
   {SAFETY_PSA, &psa_hooks},
   {SAFETY_BYD, &byd_hooks},

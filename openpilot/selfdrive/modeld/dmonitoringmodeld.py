@@ -14,7 +14,7 @@ from msgq.visionipc import VisionIpcClient, VisionBuf
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.realtime import config_realtime_process
 from openpilot.common.transformations.model import dmonitoringmodel_intrinsics
-from openpilot.common.transformations.camera import _ar_ox_fisheye, _os_fisheye
+from openpilot.common.transformations.camera import _ar_ox_fisheye, _os_fisheye, imx678_camera
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 from openpilot.selfdrive.modeld.parse_model_outputs import sigmoid, safe_exp
 
@@ -41,7 +41,9 @@ class ModelState:
     self.frame_buf_params = get_nv12_info(cam_w, cam_h)
     self.tensor_inputs = {k: Tensor(v, device=self.DEV).realize() for k,v in self.numpy_inputs.items()}
     self.calib_host = Tensor(self.numpy_inputs['calib'], device='NPY')._buffer()
-    self._blob_cache : dict[int, Tensor] = {}
+    self._blob_cache: dict[int, Tensor] = {}
+    # External Metal and OpenCL pointers are device handles, not host addresses.
+    self.frame = None if self.DEV == 'QCOM' else Tensor.empty(self.frame_buf_params[3], dtype='uint8', device=self.DEV).realize()
     self.model_run = jits['run']
     self.outputs = {name: Tensor(np.zeros(shape, dtype=dtype), device=device).realize() for name, (shape, dtype, device) in jits['output_specs'].items()}
     with open(MODELS_DIR / f'dm_warp_{cam_w}x{cam_h}_tinygrad.pkl', "rb") as f:
@@ -53,13 +55,18 @@ class ModelState:
     t1 = time.perf_counter()
     self.tensor_inputs['calib']._buffer().copy_from(self.calib_host)
 
-    ptr = np.frombuffer(buf.data, dtype=np.uint8).ctypes.data
-    # There is a ringbuffer of imgs, just cache tensors pointing to all of them
-    if ptr not in self._blob_cache:
-      self._blob_cache[ptr] = Tensor.from_blob(ptr, (self.frame_buf_params[3],), dtype='uint8', device=self.DEV)
+    data = np.frombuffer(buf.data, dtype=np.uint8, count=self.frame_buf_params[3])
+    if self.frame is None:
+      ptr = data.ctypes.data
+      if ptr not in self._blob_cache:
+        self._blob_cache[ptr] = Tensor.from_blob(ptr, data.shape, dtype='uint8', device=self.DEV)
+      frame = self._blob_cache[ptr]
+    else:
+      frame = self.frame
+      frame._buffer().copy_from(Tensor(data, device="NPY")._buffer())
 
     self.warp_inputs_np['transform'][:] = transform[:]
-    self.tensor_inputs['input_img'] = self.image_warp(input_frame=self._blob_cache[ptr], M_inv=self.warp_inputs['transform'])
+    self.tensor_inputs['input_img'] = self.image_warp(input_frame=frame, M_inv=self.warp_inputs['transform'])
 
     self.model_run(output_buffers=self.outputs, **self.tensor_inputs)
     output = self.outputs['outputs'].numpy().astype(np.float32).reshape(-1)
@@ -136,6 +143,8 @@ def main():
 
     if model_transform is None:
       cam = _os_fisheye if buf.width == _os_fisheye.width else _ar_ox_fisheye
+      if os.getenv("USE_WEBCAM") and buf.width == _os_fisheye.width and os.getenv("DRIVER_CAMERA_DIAGONAL_FOV"):
+        cam = imx678_camera(float(os.environ["DRIVER_CAMERA_DIAGONAL_FOV"]))
       model_transform = np.linalg.inv(np.dot(dmonitoringmodel_intrinsics, np.linalg.inv(cam.intrinsics))).astype(np.float32)
 
     sm.update(0)
