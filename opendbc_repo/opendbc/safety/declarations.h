@@ -42,6 +42,7 @@
 #define SAFETY_PSA 31U
 #define SAFETY_BYD 35U
 #define SAFETY_MG 38U
+#define SAFETY_GWM 39U
 #endif
 
 #define GET_FLAG(value, mask) (((value) & (mask)) == (mask))
@@ -322,6 +323,27 @@ typedef struct {
 
   RxStatus rx_status[MAX_RX_CHECKS];  // dynamic state of current_safety_config.rx_checks
 
+  // GWM controls are handed back to the camera independently on each axis.
+  uint32_t gwm_last_steer_ts;
+  uint32_t gwm_last_acc_ts;
+  uint32_t gwm_last_button_ts;
+  uint32_t gwm_wheel_sums[2];
+  uint8_t gwm_steer_counter;
+  uint8_t gwm_acc_counter;
+  uint8_t gwm_steer_rx;
+  uint8_t gwm_acc_rx;
+  bool gwm_steer_active;
+  bool gwm_acc_active;
+  bool gwm_drive;
+  bool gwm_cancel;
+  bool gwm_eps_fault;
+  bool gwm_button_armed;
+  bool gwm_button_seen;
+  uint8_t gwm_button_counter;
+  bool gwm_steer_template;
+  bool gwm_acc_template;
+  bool gwm_cruise_inhibit;
+
   uint32_t honda_brake;
   bool honda_brake_switch_prev;
   bool honda_fwd_brake;
@@ -420,5 +442,6 @@ extern const safety_hooks volkswagen_pq_hooks;
 extern const safety_hooks psa_hooks;
 extern const safety_hooks byd_hooks;
 extern const safety_hooks mg_hooks;
+extern const safety_hooks gwm_hooks;
 
 #endif  // SAFETY_DECLARATIONS_H

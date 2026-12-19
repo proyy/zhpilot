@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from opendbc.car.carlog import carlog
 from opendbc.can.dbc import DBC, Signal
+from opendbc.car.gwm.checksums import GWM_PT_DBCS, valid_gwm_frame
 
 
 MAX_BAD_COUNTER = 5
@@ -30,6 +31,10 @@ class MessageState:
   counter_fail: int = 0
   first_seen_nanos: int = 0
   last_warning_log_nanos: int = 0
+  counter_copies: tuple[Signal, ...] = ()
+  gwm_dbc: str | None = None
+  last_data: bytes | None = None
+  last_rejected: bool = False
 
   def rate_limited_log(self, last_update_nanos: int, msg: str) -> None:
     if (last_update_nanos - self.last_warning_log_nanos) >= 1_000_000_000:
@@ -37,6 +42,10 @@ class MessageState:
       self.last_warning_log_nanos = last_update_nanos
 
   def parse(self, nanos: int, dat: bytes) -> bool:
+    if self.gwm_dbc and (len(dat) != self.size or not valid_gwm_frame(self.gwm_dbc, self.address, dat)):
+      return False
+    if self.gwm_dbc and self.timestamps and nanos < self.timestamps[-1]:
+      return False
     tmp_vals: list[float] = [0.0] * len(self.signals)
     checksum_failed = False
     counter_failed = False
@@ -64,7 +73,16 @@ class MessageState:
       tmp_vals[i] = tmp * sig.factor + sig.offset
 
     if not self.ignore_counter and counter_sig is not None:
+      if self.gwm_dbc:
+        # A reserved count or a corrupt block cannot be used as a control template.
+        if checksum_failed or counter > counter_sig.max_counter or any(s.get_raw_value(dat) != counter for s in self.counter_copies):
+          return False
+        if not self.timestamps:
+          self.counter = counter - 1
+      repeated = self.gwm_dbc is not None and bool(self.timestamps) and counter == self.counter
       counter_failed = not self.update_counter(counter, counter_sig.max_counter)
+      if repeated:
+        return False
 
     # must have good counter and checksum to update data
     if checksum_failed or counter_failed:
@@ -79,6 +97,8 @@ class MessageState:
       self.all_vals[i].append(v)
 
     self.timestamps.append(nanos)
+    if self.gwm_dbc:
+      self.last_data = bytes(dat)
 
     if self.frequency < 1e-5 and len(self.timestamps) >= 3:
       dt = (self.timestamps[-1] - self.timestamps[0]) * 1e-9
@@ -168,6 +188,8 @@ class CANParser:
       name=msg.name,
       size=msg.size,
       signals=list(msg.sigs.values()),
+      counter_copies=msg.counter_copies,
+      gwm_dbc=self.dbc.name if self.dbc.name in GWM_PT_DBCS else None,
       ignore_alive=freq is not None and math.isnan(freq),
       ignore_checksum=self.dbc.checksum_state.ignore_checksum if self.dbc.checksum_state else False,
       ignore_counter=self.dbc.checksum_state.ignore_counter if self.dbc.checksum_state else False,
@@ -232,9 +254,12 @@ class CANParser:
           continue
         bus_empty = False
         state = self.message_states.get(address)
-        if state is None or len(dat) > 64:
+        if state is None:
           continue
-        if state.parse(t, dat):
+        accepted = len(dat) <= 64 and state.parse(t, dat)
+        if state.gwm_dbc:
+          state.last_rejected = not accepted
+        if accepted:
           updated_addrs.add(address)
 
           vl_addr = self.vl[address]

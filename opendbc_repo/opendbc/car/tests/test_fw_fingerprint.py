@@ -271,9 +271,10 @@ class TestFwFingerprintTiming(unittest.TestCase):
         print(f'get_vin {name} case, query time={self.total_time / self.N} seconds')
 
   def test_fw_query_timing(self):
-    total_ref_time = 8.3
+    total_ref_time = 8.55
     brand_ref_times = {
       'gm': 1.0,
+      'gwm': 0.25,
       'body': 0.1,
       'byd': 0.0,
       'chrysler': 0.3,

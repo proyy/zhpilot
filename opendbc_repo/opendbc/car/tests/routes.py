@@ -2,6 +2,7 @@ from typing import NamedTuple
 
 from opendbc.car.chrysler.values import CAR as CHRYSLER
 from opendbc.car.gm.values import CAR as GM
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.ford.values import CAR as FORD
 from opendbc.car.honda.values import CAR as HONDA
 from opendbc.car.hyundai.values import CAR as HYUNDAI
@@ -22,6 +23,11 @@ from opendbc.car.mg.values import CAR as MG
 # FIXME: add routes for these cars
 non_tested_cars = [
   MOCK.MOCK,
+  # No public routes. Offline CAN and safety integration coverage lives in car/gwm/tests.
+  GWM.GWM_TANK_500,
+  GWM.GWM_HAVAL_RAPTOR_23_24,
+  GWM.GWM_HAVAL_DG,
+  GWM.GWM_HAVAL_H6_PHEV19_MK4,
   GM.CADILLAC_ATS,
   GM.HOLDEN_ASTRA,
   GM.CHEVROLET_MALIBU,
@@ -49,6 +55,7 @@ class CarTestRoute(NamedTuple):
 
 
 routes = [
+  CarTestRoute("5046371b6e9f0f3e/0000006f--fed43edbf9", GWM.GWM_HAVAL_H6_PHEV_2024, 0),
   CarTestRoute("efdf9af95e71cd84/2022-05-13--19-03-31", COMMA.COMMA_BODY),
 
   CarTestRoute("c5e3aa51055c8f47/2023-12-06--20-01-44", CHRYSLER.JEEP_CHEROKEE_5TH_GEN),

@@ -1,4 +1,5 @@
 legend = ["LAT_ACCEL_FACTOR", "MAX_LAT_ACCEL_MEASURED", "FRICTION"]
+"GWM_HAVAL_H6_PHEV19_MK4" = [nan, 1.5, nan]
 ### angle control
 # Nissan appears to have torque
 "NISSAN_XTRAIL" = [nan, 1.5, nan]

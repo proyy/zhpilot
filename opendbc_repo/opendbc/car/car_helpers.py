@@ -1,5 +1,6 @@
 import os
 import time
+from collections import deque
 
 from opendbc.car import gen_empty_fingerprint
 from opendbc.car.can_definitions import CanRecvCallable, CanSendCallable
@@ -7,6 +8,7 @@ from opendbc.car.carlog import carlog
 from opendbc.car.structs import CarParams, CarParamsT
 from opendbc.car.fingerprints import eliminate_incompatible_cars, all_legacy_fingerprint_cars
 from opendbc.car.fw_versions import ObdCallback, get_fw_versions_ordered, get_present_ecus, match_fw_to_car
+from opendbc.car.gwm.fingerprints import REQUIRED_PT, camera_idle_profile, has_gwm_chassis, match_gwm
 from opendbc.car.mock.values import CAR as MOCK
 from opendbc.car.values import BRANDS
 from opendbc.car.vin import get_vin, is_valid_vin, VIN_UNKNOWN
@@ -42,6 +44,7 @@ interfaces = load_interfaces(interface_names)
 def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, dict]]:
   finger = gen_empty_fingerprint()
   candidate_cars = {i: all_legacy_fingerprint_cars() for i in [0, 1]}  # attempt fingerprint on both bus 0 and 1
+  gwm_idle = deque(maxlen=3)
   frame = 0
   car_fingerprint = None
   done = False
@@ -51,6 +54,8 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
     can_packets = can_recv(wait_for_one=True)
     for can_packet in can_packets:
       for can in can_packet:
+        if can.src == 2 and can.address == 0x143:
+          gwm_idle.append(camera_idle_profile(can.dat))
         # The fingerprint dict is generated for all buses, this way the car interface
         # can use it to detect a (valid) multipanda setup and initialize accordingly
         if can.src < 128:
@@ -66,9 +71,14 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
       # if we only have one car choice and the time since we got our first
       # message has elapsed, exit
       for b in candidate_cars:
-        if len(candidate_cars[b]) == 1 and frame > FRAME_FINGERPRINT:
-          # fingerprint done
-          car_fingerprint = candidate_cars[b][0]
+        candidates = candidate_cars[b]
+        if not candidates or frame <= FRAME_FINGERPRINT:
+          continue
+        if candidates[0] in REQUIRED_PT:
+          if b == 0:
+            car_fingerprint = match_gwm(candidates, finger[0], gwm_idle)
+        elif len(candidates) == 1:
+          car_fingerprint = candidates[0]
 
       # bail if no cars left or we've been waiting for more than 2s
       failed = (all(len(cc) == 0 for cc in candidate_cars.values()) and frame > FRAME_FINGERPRINT) or frame > 200
@@ -133,9 +143,15 @@ def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_mu
 
   # If FW query returns exactly 1 candidate, use it
   if len(fw_candidates) == 1:
-    car_fingerprint = list(fw_candidates)[0]
-    source = CarParams.FingerprintSource.fw
-    exact_match = exact_fw_match
+    fw_car = next(iter(fw_candidates))
+    # MK4 has a single known engine version. Require its live chassis as well,
+    # including correct DLC, even when the FW result came from the cache.
+    if fw_car not in REQUIRED_PT or (exact_fw_match and car_fingerprint in (None, fw_car) and has_gwm_chassis(fw_car, finger[0])):
+      car_fingerprint = fw_car
+      source = CarParams.FingerprintSource.fw
+      exact_match = exact_fw_match
+    else:
+      car_fingerprint = None
 
   if fixed_fingerprint:
     car_fingerprint = fixed_fingerprint

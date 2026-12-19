@@ -10,12 +10,15 @@ class CANPacker:
     self.dbc = DBC(dbc_name)
     self.counters: dict[int, int] = {}
 
-  def pack(self, address: int, values: Mapping[str, float]) -> bytearray:
+  def pack(self, address: int, values: Mapping[str, float], *, base: bytes | None = None) -> bytearray:
     msg = self.dbc.addr_to_msg.get(address)
     if msg is None:
       carlog.error(f"msg not found for {address=}")
       return bytearray()
-    dat = bytearray(msg.size)
+    # A validated factory frame can carry opaque signals outside the DBC.
+    if base is not None and len(base) != msg.size:
+      raise ValueError(f"Expected {msg.size} bytes for {msg.name}, got {len(base)}")
+    dat = bytearray(msg.size if base is None else base)
     counter_set = False
     for name, value in values.items():
       sig = msg.sigs.get(name)
@@ -26,24 +29,35 @@ class CANPacker:
       if ival < 0:
         ival = (1 << sig.size) + ival
       set_value(dat, sig, ival)
-      if sig.type == SignalType.COUNTER or sig.name == "COUNTER":
+      if sig.type == SignalType.COUNTER or (sig.name == "COUNTER" and not msg.counter_copies):
         counter_set = True
-    # a counter may be split across signals
-    counter_sigs = [s for s in msg.sigs.values() if s.type == SignalType.COUNTER or s.name == "COUNTER"]
+    # A duplicated counter has one primary signal. Split counters use several.
+    counter_sigs = [s for s in msg.sigs.values() if s.type == SignalType.COUNTER or (s.name == "COUNTER" and not msg.counter_copies)]
+    if msg.counter_copies and not counter_set:
+      for copy in msg.counter_copies:
+        if copy.name in values:
+          set_value(dat, counter_sigs[0], copy.get_raw_value(dat))
+          counter_set = True
+          break
     if counter_set:
       self.counters[address] = sum(s.get_raw_value(dat) << s.counter_shift for s in counter_sigs)
-    elif counter_sigs:
+    elif counter_sigs and base is None:
       counter = self.counters.get(address, 0)
       for sig in counter_sigs:
         set_value(dat, sig, counter >> sig.counter_shift)
       self.counters[address] = (counter + 1) % (counter_sigs[0].max_counter + 1)
+    if msg.counter_copies:
+      counter = counter_sigs[0].get_raw_value(dat)
+      for copy in msg.counter_copies:
+        if copy.name not in values:
+          set_value(dat, copy, counter)
     for sig in msg.sigs.values():
       if sig.calc_checksum:
         checksum = sig.calc_checksum(address, sig, dat)
         set_value(dat, sig, checksum)
     return dat
 
-  def make_can_msg(self, name_or_addr, bus: int, values: Mapping[str, float]):
+  def make_can_msg(self, name_or_addr, bus: int, values: Mapping[str, float], *, base: bytes | None = None):
     if isinstance(name_or_addr, int):
       addr = name_or_addr
     else:
@@ -52,7 +66,7 @@ class CANPacker:
         carlog.error(f"msg not found for {name_or_addr=}")
         return 0, b'', bus
       addr = msg.address
-    dat = self.pack(addr, values)
+    dat = self.pack(addr, values, base=base)
     if len(dat) == 0:
       return 0, b'', bus
     return addr, bytes(dat), bus

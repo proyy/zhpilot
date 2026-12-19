@@ -22,6 +22,7 @@ from opendbc.car.psa.psacan import psa_checksum
 from opendbc.car.rivian.riviancan import rivian_checksum
 from opendbc.car.ford.fordcan import FORD_CHECKSUM_FIELDS, ford_checksum
 from opendbc.car.mg.mgcan import mg_checksum
+from opendbc.car.gwm.checksums import GWM_PT_DBCS, setup_gwm_message
 
 
 class SignalType:
@@ -44,6 +45,7 @@ class SignalType:
   FORD_CHECKSUM = 16
   MG_CHECKSUM = 17
   HYUNDAI_CHECKSUM = 18
+  GWM_BLOCK_CHECKSUM = 19
 
 
 @dataclass
@@ -87,6 +89,7 @@ class Msg:
   address: int
   size: int
   sigs: dict[str, Signal]
+  counter_copies: tuple[Signal, ...] = ()
 
 
 @dataclass
@@ -192,6 +195,8 @@ class DBC:
         self.vals.append(Val(sgname, val_addr, val_def))
     for addr, sigs in signals_temp.items():
       self.msgs[addr].sigs = sigs
+      if self.name in GWM_PT_DBCS:
+        setup_gwm_message(self.name, self.msgs[addr])
       if checksum_state and checksum_state.checksum_fields and addr in checksum_state.checksum_fields:
         fields = tuple(sigs[name] for name in checksum_state.checksum_fields[addr])
         for sig in sigs.values():

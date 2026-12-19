@@ -3,6 +3,8 @@ from opendbc.car.body.values import CAR as BODY
 from opendbc.car.chrysler.values import CAR as CHRYSLER
 from opendbc.car.ford.values import CAR as FORD
 from opendbc.car.gm.values import CAR as GM
+from opendbc.car.gwm.fingerprints import GWM_DIAGNOSTICS
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.honda.values import CAR as HONDA
 from opendbc.car.hyundai.values import CAR as HYUNDAI
 from opendbc.car.mazda.values import CAR as MAZDA
@@ -38,6 +40,9 @@ def eliminate_incompatible_cars(msg, candidate_cars):
   compatible_cars = []
 
   for car_name in candidate_cars:
+    if msg.address in GWM_DIAGNOSTICS and car_name in (GWM.GWM_HAVAL_DG, GWM.GWM_HAVAL_H6_PHEV_2024):
+      compatible_cars.append(car_name)
+      continue
     car_fingerprints = _FINGERPRINTS[car_name]
 
     for fingerprint in car_fingerprints:

@@ -309,7 +309,12 @@ class TestCarModelBase(unittest.TestCase):
         for addr, dat, bus in sendcan:
           packet = libsafety_py.make_CANPacket(addr, bus % 4, dat)
           self.assertTrue(self.safety.safety_tx_hook(packet), (addr, dat, bus))
-      self.assertGreater(msgs_sent, 50)
+      if self.CP.brand == "gwm":
+        # Even an enabled controller must stay silent without fresh camera templates.
+        # car/gwm/tests/test_integration.py checks active TX against the C hooks.
+        self.assertEqual(msgs_sent, 0)
+      else:
+        self.assertGreater(msgs_sent, 50)
 
     test_car_controller(structs.CarControl().as_reader())
 
