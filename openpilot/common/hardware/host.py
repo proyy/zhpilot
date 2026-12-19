@@ -13,3 +13,4 @@ def host_inputs(pc: bool, env: dict[str, str]) -> tuple[bool, bool, bool]:
 
 
 WHEEL_ONLY, NO_IMU, NO_GPS = host_inputs(PC, dict(os.environ))
+HOST_WEBCAM = PC and os.getenv("ZHPILOT_TARGET") in ("macos", "pad5") and bool(os.getenv("USE_WEBCAM"))

@@ -1,4 +1,4 @@
-"""Exercise the isolated manager, native IPC, GWM registration and both real inference programs without hardware I/O."""
+"""Isolated GWM and model checks. Only --camera-smoke opens external road cameras."""
 import argparse
 import os
 from pathlib import Path
@@ -54,25 +54,40 @@ def check_models():
   print(f"Driving {drive.model_device}, median {np.median(times[1:]):.1f} ms, max {max(times[1:]):.1f} ms (four warm samples)")
 
 
-def check_vision():
-  """Feed generated frames to the actual model processes in the isolated IPC namespace."""
+def check_vision(live_camera=False):
+  """Feed generated or live frames to modeld with synthetic vehicle state and no CAN transport."""
   from opendbc.car.car_helpers import interfaces
   from opendbc.car.gwm.values import CAR
   from openpilot.cereal import messaging
   from openpilot.common.params import Params
   from openpilot.system.camerad.webcam.camera import Frame, bgr_to_nv12
-  from openpilot.system.camerad.webcam.camerad import Camerad
-  from openpilot.system.camerad.webcam.devices import Device
+  from openpilot.system.camerad.webcam.camerad import Camerad, camera_requests
+  from openpilot.system.camerad.webcam.devices import Device, list_devices, resolve_devices
 
   car = CAR.GWM_HAVAL_H6_PHEV19_MK4
   cp = interfaces[car].get_params(car, {}, [], False, True, False)
   Params().put("CarParams", cp.to_bytes(), block=True)
-  roles = ("ROAD", "WIDE") if WHEEL_ONLY else ("ROAD", "WIDE", "DRIVER")
-  server = Camerad({role: Device(i, role, "IMX678") for i, role in enumerate(roles)})
+  env = os.environ.copy()
+  server = None
+  images = {}
+  if live_camera:
+    devices = resolve_devices(camera_requests(), list_devices())
+    devices.pop("DRIVER", None)
+    if any(dev.sensor != "imx678" for dev in devices.values()):
+      raise RuntimeError("Camera check only supports external IMX678 road cameras")
+    dual = "WIDE" in devices
+    env.update(ROAD_CAM="uid:" + devices["ROAD"].uid, WIDE_CAM="uid:" + devices["WIDE"].uid if dual else "", DRIVER_CAM="")
+    env.pop("NARROW_ROAD_CAM", None)
+  else:
+    dual = bool(os.getenv("WIDE_CAM", "").strip())
+    roles = ["ROAD"] + (["WIDE"] if dual else []) + ([] if WHEEL_ONLY else ["DRIVER"])
+    server = Camerad({role: Device(i, role, "IMX678") for i, role in enumerate(roles)})
+    images = {role: bgr_to_nv12(np.full((1080, 1920, 3), 50 + 60*i, np.uint8), (1344, 760), None) for i, role in enumerate(roles)}
   pm = messaging.PubMaster(["deviceState", "extrinsicsCalibration", "carState", "selfdriveState"])
-  driver = "driverMonitoringState" if WHEEL_ONLY else "driverStateV2"
-  sm = messaging.SubMaster(["modelV2", driver, "cameraOdometry", "drivingModelData"] + (["deviceMotion"] if NO_IMU else []))
-  images = {role: bgr_to_nv12(np.full((1080, 1920, 3), 50 + 60*i, np.uint8), (1344, 760), None) for i, role in enumerate(roles)}
+  wheel = WHEEL_ONLY or live_camera
+  driver = "driverMonitoringState" if wheel else "driverStateV2"
+  cameras = ["narrowRoadCameraState"] + (["wideRoadCameraState"] if dual else [])
+  sm = messaging.SubMaster(["modelV2", driver, "cameraOdometry", "drivingModelData"] + cameras + (["deviceMotion"] if NO_IMU else []))
   processes = []
   pairs, drivers, motions = set(), set(), set()
   first_pair = None
@@ -84,25 +99,28 @@ def check_vision():
     pm.send("selfdriveState", messaging.new_message("selfdriveState", valid=True))
 
   try:
-    modules = ["modeld.modeld", "monitoring.dmonitoringd" if WHEEL_ONLY else "modeld.dmonitoringmodeld"]
+    if live_camera:
+      processes.append(subprocess.Popen([sys.executable, "-m", "openpilot.system.camerad.webcam.camerad"], env=env))
+    modules = ["modeld.modeld", "monitoring.dmonitoringd" if wheel else "modeld.dmonitoringmodeld"]
     if NO_IMU:
       modules.append("locationd.locationd")
     for name in modules:
-      processes.append(subprocess.Popen([sys.executable, "-m", f"openpilot.selfdrive.{name}"]))
+      processes.append(subprocess.Popen([sys.executable, "-m", f"openpilot.selfdrive.{name}"], env=env))
     start = time.monotonic()
-    frame_id = 0
+    tick = 0
     while time.monotonic() - start < 60 and all(p.poll() is None for p in processes):
-      frame_id += 1
-      msg = messaging.new_message("deviceState", valid=True)
-      msg.deviceState.deviceType = "pc"
-      pm.send("deviceState", msg)
-      if frame_id % 5 == 1:
+      if tick % 50 == 0:
+        msg = messaging.new_message("deviceState", valid=True)
+        msg.deviceState.deviceType = "pc"
+        pm.send("deviceState", msg)
+      if tick % 25 == 0:
         msg = messaging.new_message("extrinsicsCalibration", valid=True)
         msg.extrinsicsCalibration.rpyCalib = [0., 0., 0.]
         pm.send("extrinsicsCalibration", msg)
       publish_vehicle()
-      now = time.monotonic_ns()
-      server.publish(frame_id, {k: Frame(now, now, v) for k, v in images.items()})
+      if server is not None and tick % 5 == 0:
+        now = time.monotonic_ns()
+        server.publish(1 + tick // 5, {k: Frame(now, now, v) for k, v in images.items()})
       sm.update(0)
       if sm.updated["modelV2"] and sm.valid["modelV2"]:
         m = sm["modelV2"]
@@ -112,7 +130,7 @@ def check_vision():
           first_pair = time.monotonic()
         pairs.add(m.frameId)
       if sm.updated[driver] and sm.valid[driver]:
-        if WHEEL_ONLY and sm[driver].activePolicy != "wheeltouch":
+        if wheel and sm[driver].activePolicy != "wheeltouch":
           raise RuntimeError("Unexpected monitoring policy without cabin camera")
         drivers.add(sm.logMonoTime[driver])
       if NO_IMU and sm.updated["deviceMotion"] and sm.valid["deviceMotion"]:
@@ -121,14 +139,13 @@ def check_vision():
           raise RuntimeError("Unexpected inertial data or invalid camera rotation")
         motions.add(motion.timestamp)
       elapsed = time.monotonic() - first_pair if first_pair is not None else 0.
-      if min(len(pairs), len(drivers)) >= 6 and (not NO_IMU or len(motions) >= 3) and all(sm.seen.values()) and elapsed >= 2.:
-        print(f"VisionIPC OK, {len(pairs)} modelV2 pairs, {len(drivers)} {driver} updates, {len(motions)} visual motion estimates")
+      if min(len(pairs), len(drivers)) >= 6 and (not NO_IMU or len(motions) >= 3) and all(sm.seen.values()) and elapsed >= (5. if live_camera else 2.):
+        print(f"VisionIPC OK, {len(cameras)} road stream(s), {len(pairs)} modelV2 frames,",
+              f"{len(drivers)} {driver} updates, {len(motions)} visual motion estimates")
         print(f"Observed modelV2 rate with driver monitoring: {(len(pairs)-1)/elapsed:.1f} Hz over {elapsed:.1f} s (20 Hz input)")
         return
-      for tick in range(1, 6):
-        time.sleep(max(0, start + (frame_id-1) * 0.05 + tick * 0.01 - time.monotonic()))
-        if tick < 5:
-          publish_vehicle()
+      tick += 1
+      time.sleep(max(0, start + tick * 0.01 - time.monotonic()))
     raise RuntimeError(f"VisionIPC failed, model {len(pairs)}, driver {len(drivers)}, motion {len(motions)}, statuses {[p.poll() for p in processes]}")
   finally:
     for proc in processes:
@@ -181,12 +198,18 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--smoke", action="store_true")
   parser.add_argument("--ui-smoke", action="store_true")
+  parser.add_argument("--camera-smoke", action="store_true")
   args = parser.parse_args()
   prefix = os.environ["OPENPILOT_PREFIX"]
   if "_check_" not in prefix or not os.getenv("NOBOARD"):
     raise RuntimeError("Use the launcher to isolate the test")
   from openpilot.common.hardware.hw import Paths
   (Path(Paths.shm_path()) / ("msgq_" + prefix)).mkdir(parents=True, exist_ok=True)
+  if args.camera_smoke:
+    if os.getenv("ZHPILOT_TARGET") not in ("macos", "pad5"):
+      raise RuntimeError("Camera test requires a host launcher")
+    check_vision(live_camera=True)
+    return
   check_manager(args.ui_smoke)
   if os.getenv("USE_WEBCAM"):
     check_vision()

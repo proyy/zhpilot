@@ -51,7 +51,10 @@ def resolve_devices(requests: dict[str, str], devices: list[Device]) -> dict[str
   """Resolve explicit roles first. Auto-assign the rest in stable port/UID order."""
   selected: dict[str, Device] = {}
   automatic = []
+  auto_wide = requests.get("WIDE") == "auto"
   for role, selector in requests.items():
+    if role == "WIDE" and auto_wide:
+      continue
     selector = selector.strip()
     if selector.lower() == "usb:imx678":
       automatic.append(role)
@@ -68,12 +71,16 @@ def resolve_devices(requests: dict[str, str], devices: list[Device]) -> dict[str
   used = {dev.uid for dev in selected.values()}
   if len(used) != len(selected):
     raise ValueError("Each camera role requires a distinct device")
-  if automatic:
+  if automatic or auto_wide:
     candidates = sorted((dev for dev in devices if dev.sensor == "imx678" and dev.uid not in used), key=lambda dev: dev.uid)
+    if auto_wide and len(candidates) > len(automatic):
+      if "ROAD" in selected and selected["ROAD"].sensor != "imx678":
+        raise LookupError("Select WIDE_CAM explicitly when using a different road camera")
+      automatic.append("WIDE")
     if len(candidates) != len(automatic) or len({dev.uid for dev in candidates}) != len(automatic):
       raise LookupError(f"Expected {len(automatic)} distinct IMX678 cameras, found {len(candidates)}. Select cameras explicitly.")
     selected.update(zip(automatic, candidates, strict=True))
-  return {role: selected[role] for role in requests}
+  return {role: selected[role] for role in requests if role in selected}
 
 
 if __name__ == "__main__":

@@ -3,9 +3,9 @@ import os
 import platform
 import threading
 import unittest
-from types import SimpleNamespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import cv2 as cv
@@ -26,6 +26,36 @@ DUAL = {"ROAD": "usb:imx678", "WIDE": "usb:imx678"}
 
 
 class TestWebcam(unittest.TestCase):
+  def test_auto_wide(self):
+    auto = {"ROAD": "usb:imx678", "WIDE": "auto"}
+    with self.assertRaises(LookupError):
+      resolve_devices(auto, [CABIN])
+    self.assertEqual(resolve_devices(auto, [CABIN, ROAD]), {"ROAD": ROAD})
+    self.assertEqual(resolve_devices(auto, [WIDE, CABIN, ROAD]), {"ROAD": ROAD, "WIDE": WIDE})
+    self.assertEqual(resolve_devices(auto | {"DRIVER": "uid:B"}, [ROAD, WIDE]), {"ROAD": ROAD, "DRIVER": WIDE})
+    self.assertEqual(resolve_devices(auto | {"ROAD": "uid:B"}, [ROAD, WIDE]), {"ROAD": WIDE, "WIDE": ROAD})
+    with self.assertRaises(LookupError):
+      resolve_devices(auto, [ROAD, WIDE, Device(3, "D", "IMX678")])
+    with self.assertRaises(LookupError):
+      resolve_devices(DUAL, [ROAD])
+    with patch.dict(os.environ, {"ROAD_CAM": "uid:B", "WIDE_CAM": ""}, clear=True):
+      self.assertEqual(resolve_devices(camera_requests(), [ROAD, WIDE]), {"ROAD": WIDE})
+
+  def test_single_and_dual_requirements(self):
+    from openpilot.selfdrive.selfdrived.selfdrived import SelfdriveD
+    road, wide = STREAMS["ROAD"][1], STREAMS["WIDE"][1]
+    for dual in (False, True):
+      sd = SelfdriveD.__new__(SelfdriveD)
+      sd.detect_wide = True
+      sd.sm = SimpleNamespace(ignore_alive=[], ignore_valid=[])
+      sd._resolve_webcam_streams(set())
+      self.assertTrue(sd.detect_wide)
+      sd._resolve_webcam_streams({road, wide} if dual else {road})
+      self.assertFalse(sd.detect_wide)
+      sd._resolve_webcam_streams({road})
+      for ignored in (sd.sm.ignore_alive, sd.sm.ignore_valid):
+        self.assertEqual(ignored, [] if dual else ["wideRoadCameraState"])
+
   def test_avfoundation_indices_match_opencv(self):
     def camera(dev):
       return SimpleNamespace(uniqueID=lambda: dev.uid, localizedName=lambda: dev.name)

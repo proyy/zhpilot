@@ -5,8 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 action="${1:---start}"
 case "$action" in
-  --start|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke) ;;
-  -h|--help) echo 'start_zhpilot.sh [--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--devices]'; exit 0 ;;
+  --start|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke|--camera-smoke) ;;
+  -h|--help) echo 'start_zhpilot.sh [--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--camera-smoke|--devices]'; exit 0 ;;
   *) echo "Unknown action: $action" >&2; exit 2 ;;
 esac
 if [[ -e /AGNOS ]]; then
@@ -45,11 +45,12 @@ export OPENPILOT_PREFIX="${OPENPILOT_PREFIX:-zhpilot10}"
 export BLOCK="${BLOCK:+$BLOCK,}manage_athenad,uploader,updated"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 if [[ "$target" == c3x ]]; then
+  [[ "$action" != --camera-smoke ]] || { echo 'USB camera test requires Mac or Pad' >&2; exit 2; }
   unset USE_WEBCAM
   export LOG_ROOT="${LOG_ROOT:-/data/media/0/realdata_zhpilot10}"
   export MODELD_DEVICE=QCOM DEV=QCOM
 else
-  export USE_WEBCAM=1 ROAD_CAM="${ROAD_CAM:-usb:imx678}" WIDE_CAM="${WIDE_CAM-usb:imx678}"
+  export USE_WEBCAM=1 ROAD_CAM="${ROAD_CAM:-usb:imx678}" WIDE_CAM="${WIDE_CAM-auto}"
   export BIG="${BIG:-1}" FPS="${FPS:-20}" HCQ_RUNTIME_DEV=CPU:CLANG JIT=2
   if [[ "$target" == macos ]]; then
     # The macOS desktop backend cannot reliably recreate its NSOpenGLContext
@@ -86,7 +87,7 @@ if [[ ! -f .zhpilot-built || "$(<.zhpilot-built)" != "$target/$MODELD_DEVICE" ]]
   echo 'Build for the selected platform and model backend first.' >&2; exit 1
 fi
 if [[ "$action" == --build-only || "$action" == --no-launch ]]; then exit 0; fi
-if [[ "$action" == --smoke || "$action" == --ui-smoke ]]; then
+if [[ "$action" == --smoke || "$action" == --ui-smoke || "$action" == --camera-smoke ]]; then
   export OPENPILOT_PREFIX="${OPENPILOT_PREFIX}_check_$$" NOBOARD=1
   exec "$venv/bin/python" -m scripts.zhpilot_smoke "$action"
 fi

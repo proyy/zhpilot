@@ -12,7 +12,7 @@ For manager startup, export the same variables before launching the host. macOS 
 ## Select cameras
 
 - `NARROW_ROAD_CAM` or `ROAD_CAM` selects the main road camera. The module defaults to index 0.
-- `WIDE_CAM` selects a second physical road camera. Leave it unset for single-road capture.
+- The Mac and Pad launchers default to `WIDE_CAM=auto`. One detected IMX678 uses only the narrow road stream. Two use both streams. Set `WIDE_CAM=''` for one camera or specify both UIDs to require two. A running pair never drops to single-camera mode on disconnect.
 - `DRIVER_CAM` selects a separate cabin stream. Two forward cameras do not supply driver monitoring.
 - Each selector accepts a numeric index, the printed `uid:...` identifier, a Linux `/dev/videoN` or `/dev/v4l/by-path/...` path, or `usb:imx678`.
 - `usb:imx678` matches the verified USB 4KHD HBVCAM Camera product name or an explicit IMX678 label. Explicit roles are reserved first. Matching cameras are assigned in ascending UID order. Missing, ambiguous or duplicate cameras cannot replace a configured stream. Set explicit IDs after verifying narrow and wide placement. On Linux the UID follows the USB port. Keep the physical ports fixed.

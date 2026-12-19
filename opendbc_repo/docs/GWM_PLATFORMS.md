@@ -3,8 +3,8 @@
 | 平台 | 启动入口 | 推理 | 相机与 Panda |
 |---|---|---|---|
 | C3X，AGNOS | `./launch_c3x.sh` | QCOM，沿用该分支的六份模型与图像变换文件 | 原厂 camerad 和内置 SPI Panda |
-| Apple Silicon Mac | `./launch_macos.sh` | Metal | AVFoundation 双路 UVC 和 USB Red Panda |
-| 小米 Pad 5，Linux aarch64 | `./launch_pad5.sh` | Adreno OpenCL，可用 `MODELD_DEVICE=CPU:CLANG` 对照 | V4L2 双路 UVC 和 USB Red Panda |
+| Apple Silicon Mac | `./launch_macos.sh` | Metal | AVFoundation 单摄或双摄和 USB Red Panda |
+| 小米 Pad 5，Linux aarch64 | `./launch_pad5.sh` | Adreno OpenCL，可用 `MODELD_DEVICE=CPU:CLANG` 对照 | V4L2 单摄或双摄和 USB Red Panda |
 
 ## 构建和运行
 
@@ -25,17 +25,26 @@
 
 ## 无座舱摄像头、IMU 和定位的 Mac 与 Pad
 
-默认只使用两路前摄。未设置 `DRIVER_CAM` 时，不启动座舱模型，不生成面部数据。驾驶员监控使用原有方向盘交互策略，从车辆和系统状态判断驾驶员操作，保留分级提醒、无响应减速和锁定。它无法识别视线和疲劳。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
+默认使用一路或两路前摄。未设置 `DRIVER_CAM` 时，不启动座舱模型，不生成面部数据。驾驶员监控使用原有方向盘交互策略，从车辆和系统状态判断驾驶员操作，保留分级提醒、无响应减速和锁定。它无法识别视线和疲劳。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
 
 没有 IMU 时，使用视觉里程计、相机外参和有效车况估计相对运动，保留 `sensorsOK=false`，不声明绝对姿态有效。没有定位时不启动导航或地图服务。若外部服务实际提供加速度计与陀螺仪，可设置 `ZHPILOT_IMU=1`，如提供定位可设置 `ZHPILOT_GPS=1`。这些设置在启动时生效，不根据运行中的断线自动切换。C3X 继续使用原厂流程。
 
 ## 外接设备
 
+单台 IMX678 可直接启动。启动器默认 `WIDE_CAM=auto`，按相机进程启动时的设备数量选定单摄或双摄。单摄只发布主摄流，模型从同一帧按主摄内参生成两个输入，无法获得镜头之外的视野。更换单双摄配置后重启相机进程和模型。要求双摄时显式指定两台设备，避免启动时因连接延迟只选择一路。
+
+```sh
+./launch_macos.sh --camera-smoke
+WIDE_CAM='' ./launch_pad5.sh --camera-smoke
+```
+
+`--camera-smoke` 只采集外接 IMX678 前摄，使用合成车况与零外参，不保存画面，不启动 Panda 或车控。无硬件时可用 `WIDE_CAM='' ./launch_macos.sh --smoke` 验证单摄消息链。
+
 本机配置文件为 `~/.config/zhpilot-1.0/environment`，使用 shell 环境变量格式。建议先执行 `--devices`，再按实际安装位置分别填写。
 
 | 设置 | 用途 |
 |---|---|
-| `ROAD_CAM`、`WIDE_CAM` | 默认自动分配两台 IMX678。用设备列表中的 `uid:…` 固定窄角和广角，Linux 上保持 USB 端口不变 |
+| `ROAD_CAM`、`WIDE_CAM` | `WIDE_CAM=''` 固定单摄，`WIDE_CAM=usb:imx678` 要求双摄。多台设备建议用 `uid:…` 固定相机角色，Linux 上保持 USB 端口不变 |
 | `CAMERA_DIAGONAL_FOV`、`WIDE_CAMERA_DIAGONAL_FOV` | 分别填真实镜头对角视场角，单位为度。默认 58° 只用于连通检查，广角模型可能出现边缘缺失 |
 | `DRIVER_CAM`、`DRIVER_CAMERA_DIAGONAL_FOV` | 单独的驾驶员相机及 16∶9 镜头对角视场角。双前摄不提供驾驶员监控 |
 | `ROAD_CAM_FLIP`、`WIDE_CAM_FLIP`、`DRIVER_CAM_FLIP` | 按安装方向填写 `none`、`0`、`1` 或 `-1` |

@@ -15,7 +15,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import config_realtime_process, Priority, Ratekeeper, DT_CTRL
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.gps import get_gps_location_service
-from openpilot.common.hardware.host import WHEEL_ONLY, NO_IMU, NO_GPS
+from openpilot.common.hardware.host import HOST_WEBCAM, WHEEL_ONLY, NO_IMU, NO_GPS
 
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
@@ -78,7 +78,10 @@ class SelfdriveD:
     self.gps_location_service = None if NO_GPS else get_gps_location_service(self.params)
     self.gps_packets = [self.gps_location_service] if self.gps_location_service else []
     self.sensor_packets = [] if NO_IMU else ["accelerometer", "gyroscope"]
-    self.camera_packets = ["narrowRoadCameraState", "wideRoadCameraState"]
+    self.camera_packets = ["narrowRoadCameraState"]
+    self.detect_wide = HOST_WEBCAM and os.getenv("WIDE_CAM") == "auto"
+    if not HOST_WEBCAM or os.getenv("WIDE_CAM", "").strip():
+      self.camera_packets.append("wideRoadCameraState")
     if not WHEEL_ONLY:
       self.camera_packets.append("cabinCameraState")
 
@@ -479,23 +482,36 @@ class SelfdriveD:
         self.params.put('LongitudinalPersonality', self.personality)
         self.events.add(EventName.personalityChanged)
 
+  def _resolve_webcam_streams(self, streams):
+    # Inspect the declared streams once, never infer single-camera mode
+    # from lost frames. A disconnected member of a pair stays required.
+    if self.detect_wide and VisionStreamType.VISION_STREAM_NARROW_ROAD in streams:
+      self.detect_wide = False
+      if VisionStreamType.VISION_STREAM_WIDE_ROAD not in streams:
+        self.sm.ignore_alive.append("wideRoadCameraState")
+        self.sm.ignore_valid.append("wideRoadCameraState")
+
   def data_sample(self):
     _car_state = messaging.recv_one(self.car_state_sock)
     CS = _car_state.carState if _car_state else self.CS_prev
 
     self.sm.update(0)
 
+    if self.detect_wide and self.sm.seen["narrowRoadCameraState"]:
+      self._resolve_webcam_streams(VisionIpcClient.available_streams("camerad", block=False))
+
     if not self.initialized:
       all_valid = CS.canValid and self.sm.all_checks()
       timed_out = self.sm.frame * DT_CTRL > 6.
       if all_valid or timed_out or (SIMULATION and not REPLAY):
-        available_streams = VisionIpcClient.available_streams("camerad", block=False)
-        if VisionStreamType.VISION_STREAM_NARROW_ROAD not in available_streams:
-          self.sm.ignore_alive.append('narrowRoadCameraState')
-          self.sm.ignore_valid.append('narrowRoadCameraState')
-        if VisionStreamType.VISION_STREAM_WIDE_ROAD not in available_streams:
-          self.sm.ignore_alive.append('wideRoadCameraState')
-          self.sm.ignore_valid.append('wideRoadCameraState')
+        if not HOST_WEBCAM:
+          available_streams = VisionIpcClient.available_streams("camerad", block=False)
+          if VisionStreamType.VISION_STREAM_NARROW_ROAD not in available_streams:
+            self.sm.ignore_alive.append('narrowRoadCameraState')
+            self.sm.ignore_valid.append('narrowRoadCameraState')
+          if VisionStreamType.VISION_STREAM_WIDE_ROAD not in available_streams:
+            self.sm.ignore_alive.append('wideRoadCameraState')
+            self.sm.ignore_valid.append('wideRoadCameraState')
 
         if REPLAY and any(ps.controlsAllowed for ps in self.sm['pandaStates']):
           self.state_machine.state = State.enabled
