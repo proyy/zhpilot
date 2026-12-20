@@ -222,22 +222,32 @@ class CarState(CarStateBase):
           self.armed = allowed and self.lever_prev == 15 and pos == 75
         self.lever_prev = pos
       buttons["enable"] = int(position == 75)
+      events.extend(create_button_events(buttons["enable"], self.buttons.get("enable", 0), {1: ButtonType.mainCruise}))
     else:
-      enable = int(stalk["AP_ACTIVATE_COMMAND" if self.dg else "AP_ENABLE_COMMAND"])
+      # Panda sees every frame, even when one drain contains both edges.
+      # A second gesture in the same drain must not leave a pending request.
+      key = "AP_ACTIVATE_COMMAND" if self.dg else "AP_ENABLE_COMMAND"
       prev = self.buttons.get("enable", 0)
       if not allowed:
         self.armed = False
-      elif enable and not prev:
-        self.armed = True
-      elif not enable:
-        self.enable_request = self.armed and bool(prev)
-        self.armed = False
-      buttons["enable"] = enable
+      released = False
+      for sample in pt.vl_all[0xA1][key]:
+        enable = int(sample)
+        if enable != prev:
+          events.extend(create_button_events(enable, prev, {1: ButtonType.mainCruise}))
+          if enable:
+            self.enable_request = False
+            self.armed = allowed and not released
+          else:
+            self.enable_request = self.armed
+            self.armed = False
+            released = True
+          prev = enable
+      buttons["enable"] = prev
       for signal, kind in STALK_BUTTONS.items():
         buttons[signal] = int(stalk[signal])
         events.extend(create_button_events(buttons[signal], self.buttons.get(signal, 0), {1: kind}))
 
-    events.extend(create_button_events(buttons["enable"], self.buttons.get("enable", 0), {1: ButtonType.mainCruise}))
     ret.buttonEvents = events
     self.buttons = buttons
     self.last_button_ts = timestamp

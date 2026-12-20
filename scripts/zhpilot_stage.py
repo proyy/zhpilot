@@ -1,4 +1,4 @@
-"""Stage native builds separately, leaving the release branch's ARM binaries untouched."""
+"""Stage native builds separately from the working tree."""
 import argparse
 import json
 from pathlib import Path
@@ -7,7 +7,9 @@ import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED = {"prebuilt", "build.json", "openpilot/selfdrive/pandad/pandad", "openpilot/system/camerad/camerad",
+EXCLUDED = {"openpilot/common/hardware/comma/id_rsa", "openpilot/common/hardware/comma/updater",
+            "openpilot/selfdrive/pandad/tests/bootstub.panda_h7.bin", "prebuilt", "build.json", "openpilot/selfdrive/pandad/pandad",
+            "openpilot/system/camerad/camerad",
             "openpilot/system/loggerd/bootlog", "openpilot/system/loggerd/loggerd", "openpilot/system/loggerd/encoderd"}
 
 

@@ -19,7 +19,7 @@
 
 通用入口自动选择平台。默认先构建再启动 manager。`--setup-only` 只准备依赖，`--devices` 列出相机与 USB Panda，`--smoke` 免界面联测，`--ui-smoke` 同时检查界面消息。两种联测都使用独立参数和消息目录，阻止 pandad 启动，不打开真实摄像头。Mac 和 Pad 使用合成图像与车况检查双路帧号、轨迹、里程计和驾驶员监控策略。
 
-在 Git 工作区中，每个平台在 `build/zhpilot/<平台>/src` 独立编译。仅复制 Git 跟踪的源码，新增文件先加入 Git 索引。分支自带的旧原生程序与固件不参与主机构建。主机首次构建会按大小和 SHA-256 校验 1.0 的 ONNX 文件。可把 `MODELD_ONNX_DIR` 设为存放 `driving_supercombo.onnx` 和 `dmonitoring_model.onnx` 的绝对目录。
+在 Git 工作区中，每个平台在 `build/zhpilot/<平台>/src` 独立编译。仅复制 Git 跟踪的源码，新增文件先加入 Git 索引。原生程序与 H7 固件均从本分支构建。主机首次构建会按大小和 SHA-256 校验 1.0 的 ONNX 文件。可把 `MODELD_ONNX_DIR` 设为存放 `driving_supercombo.onnx` 和 `dmonitoring_model.onnx` 的绝对目录。
 
 Mac 或 Pad 可用 `./launch_openpilot.sh --gwm-smoke` 运行[五款车的独立进程联测](GWM.md#离线检查)。`--run-only` 会先校验 H7 文件和构建版本，在 Git 工作区还要求构建对应当前提交。尚未提交的源码变更需要重新运行 `--build-only` 才会生效。
 

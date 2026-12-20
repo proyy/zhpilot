@@ -1,7 +1,10 @@
+import random
 import unittest
 from unittest.mock import patch
 
 from opendbc.can import CANPacker, CANParser
+from opendbc.can.dbc import DBC as Database
+from opendbc.can.packer import set_value
 from opendbc.car import Bus, CanData, structs
 from opendbc.car.car_helpers import FRAME_FINGERPRINT, can_fingerprint, fingerprint
 from opendbc.car.gwm.checksums import BLOCK_XOR_BY_DBC, MK4_CRC_INIT, MK4_DBC, SYNCED_COUNTERS_BY_DBC
@@ -11,6 +14,28 @@ from opendbc.car.gwm.values import DBC
 
 
 class TestGwmProtocol(unittest.TestCase):
+  def test_signal_bit_layout(self):
+    # Use an independent full-payload shift as an oracle for both byte orders.
+    rng = random.Random(19)
+    for name in sorted({table[Bus.pt] for table in DBC.values()}):
+      for msg in Database(name).msgs.values():
+        size = msg.size
+        for sig in msg.sigs.values():
+          with self.subTest(dbc=name, msg=msg.name, signal=sig.name):
+            bit = sig.start_bit
+            shift = bit if sig.is_little_endian else size * 8 - (bit // 8 * 8 + 7 - bit % 8) - sig.size
+            self.assertGreaterEqual(shift, 0)
+            self.assertLessEqual(shift + sig.size, size * 8)
+            mask = (1 << sig.size) - 1
+            order = "little" if sig.is_little_endian else "big"
+            for data in (bytes(size), b"\xff" * size, rng.randbytes(size)):
+              payload = int.from_bytes(data, order)
+              raw = (payload >> shift) & mask
+              self.assertEqual(sig.get_raw_value(data), raw)
+              buf = bytearray(data)
+              set_value(buf, sig, raw ^ mask)
+              self.assertEqual(int.from_bytes(buf, order) ^ payload, mask << shift)
+
   def test_crc_and_dlc(self):
     for dbc, messages in (BLOCK_XOR_BY_DBC | {MK4_DBC: MK4_CRC_INIT}).items():
       packer = CANPacker(dbc)

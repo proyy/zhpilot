@@ -98,6 +98,22 @@ class TestGwmCarState(unittest.TestCase):
         self.assertTrue(f.step().buttonEnable)
         self.assertFalse(f.step().buttonEnable)
 
+  def test_coalesced_stalk_edges(self):
+    for car in (DG, MK3, TANK, RAPTOR):
+      for levels, cancel, expected in (((1, 0), False, True), ((1, 0), True, False),
+                                       ((1, 0, 1), False, False), ((1, 0, 1, 0), False, False)):
+        with self.subTest(car=car, levels=levels, cancel=cancel):
+          f = Chassis(car)
+          f.step()
+          key = "AP_ACTIVATE_COMMAND" if car == DG else "AP_ENABLE_COMMAND"
+          frames = [(f.now + i * 10_000_000, [f.packer.make_can_msg(0xA1, 0, {key: level, "AP_CANCEL_COMMAND": int(cancel and i == 1)})])
+                    for i, level in enumerate(levels, 1)]
+          out = f.ci.update(frames)
+          self.assertEqual([e.pressed for e in out.buttonEvents if e.type == ButtonType.mainCruise], list(levels))
+          self.assertEqual(out.buttonEnable, expected)
+          f.now = frames[-1][0]
+          self.assertFalse(f.step().buttonEnable)
+
   def test_button_counter_gap(self):
     for car in (TANK, RAPTOR, DG, MK3, MK4):
       with self.subTest(car=car):
