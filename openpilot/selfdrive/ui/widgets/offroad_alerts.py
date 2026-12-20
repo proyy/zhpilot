@@ -219,6 +219,9 @@ class OffroadAlert(AbstractAlert):
 
       if alert_json:
         text = alert_json.get("text", "").replace("%1", alert_json.get("extra", ""))
+        if alert_data.key == "Offroad_PandaUpdate":
+          text = tr("Panda update pending. Park and switch off ignition. Keep power connected for automatic retry.")
+          text += "\n" + alert_json.get("extra", "")
 
       alert_data.text = text
       alert_data.visible = bool(text)

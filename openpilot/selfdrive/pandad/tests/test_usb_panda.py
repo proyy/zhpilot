@@ -31,6 +31,7 @@ class TestUsbPanda(unittest.TestCase):
     self.enterContext(patch.object(Panda, "get_signature_from_firmware", return_value=b"1" * 64 + b"2" * 64))
     self.enterContext(patch.object(Panda, "spi_connect", side_effect=AssertionError("unexpected SPI")))
     self.enterContext(patch.object(pandad, "PC", True))
+    self.notice = self.enterContext(patch.object(pandad, "update_notice"))
 
   def test_select_and_verify(self):
     self.boards.return_value = [SERIAL, OTHER]
@@ -159,6 +160,37 @@ class TestUsbPanda(unittest.TestCase):
       self.poll()
     self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
 
+  def test_legacy_wait_reports_line_and_pins_board_before_reset(self):
+    self.start_update()
+    self.responses[0xdd] = struct.pack("<II", 0xbe6ad9d2, 0x75abf276)
+    # DEV-33a253cf-DEBUG, ignition line on, CAN ignition and both control axes off.
+    health = bytearray(61)
+    health[32] = health[35] = health[40] = 1
+    self.responses[0xd2] = health
+    with self.assertRaisesRegex(pandad.PandaUpdatePending, "ignitionLine=1  ignitionCan=0  controlsAllowed=0  lateral=0  longitudinal=0"):
+      self.poll()
+    self.boards.return_value = [OTHER]
+    with self.assertRaisesRegex(RuntimeError, "waiting for USB"):
+      self.poll()
+    self.handle.controlWrite.assert_not_called()
+    self.boards.return_value = [SERIAL]
+    health[32] = 0
+    with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+      self.poll()
+    self.assertEqual(self.handle.controlWrite.call_count, 1)
+
+  def test_update_notice_changes_only_on_transition(self):
+    handlers = {}
+    wait = pandad.PandaUpdatePending(ignitionLine=True, ignitionCan=False, controlsAllowed=False)
+    with patch.object(pandad, "usb_panda_ready", side_effect=[wait, wait, SERIAL]), \
+         patch.object(pandad, "verify_firmware", return_value=(b"boot", b"app")), patch.object(pandad, "cloudlog"), \
+         patch.object(pandad.signal, "signal", side_effect=handlers.__setitem__), patch.object(pandad.time, "sleep"), \
+         patch.object(pandad.subprocess, "Popen") as launch:
+      launch.return_value.wait.side_effect = lambda: handlers[signal.SIGINT](signal.SIGINT, None)
+      pandad.main()
+    self.assertEqual([c.args[0] for c in self.notice.call_args_list], [None, wait.signals, None])
+    launch.assert_called_once()
+
   def test_usb_bootstub_dfu_recovery_is_serial_bound_and_limited(self):
     self.start_update()
     dfu_id = PandaDFU.st_serial_to_dfu_serial(SERIAL)
@@ -277,6 +309,7 @@ class TestFirmwarePreflight(unittest.TestCase):
 
 class TestInternalPanda(unittest.TestCase):
   def setUp(self):
+    self.enterContext(patch.object(pandad, "update_notice"))
     self.enterContext(patch.object(pandad, "PC", False))
     self.enterContext(patch.object(Panda, "usb_connect", side_effect=AssertionError("unexpected USB")))
     self.enterContext(patch.object(Panda, "usb_list", side_effect=AssertionError("unexpected USB")))

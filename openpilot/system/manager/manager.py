@@ -126,6 +126,7 @@ def manager_thread(updater: ManualUpdater) -> bool:
 
   started_prev = False
   ignition_prev = False
+  previous_running = None
 
   while True:
     sm.update(1000)
@@ -152,8 +153,10 @@ def manager_thread(updater: ManualUpdater) -> bool:
 
     running = ' '.join("{}{}\u001b[0m".format("\u001b[32m" if p.proc.is_alive() else "\u001b[31m", p.name)
                        for p in managed_processes.values() if p.proc)
-    print(running)
-    cloudlog.debug(running)
+    if running != previous_running:
+      print(running, flush=True)
+      cloudlog.debug(running)
+      previous_running = running
 
     # send managerState
     msg = messaging.new_message('managerState', valid=True)

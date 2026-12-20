@@ -68,7 +68,7 @@ FONT_SCALE = 1.242 if BIG_UI else 1.16
 
 ASSETS_DIR = files("openpilot.selfdrive").joinpath("assets")
 FONT_DIR = ASSETS_DIR.joinpath("fonts")
-EXTRA_FONT_CHARS = "–‑✓×°§•X⚙✕◀▶✔⌫⇧␣○●↳çêüñ–‑✓×°§•€£¥"
+EXTRA_FONT_CHARS = "–‑✓×°§•◀▶⇧␣○●çêüñ€£¥"
 NOTO_FONTS = {
   "ja": "NotoSansCJKjp-Regular.otf",
   "ko": "NotoSansCJKkr-Regular.otf",
@@ -668,7 +668,7 @@ class GuiApplication:
     if language not in self._fallback_fonts:
       chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
       chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
-      codepoints = sorted(map(ord, chars))
+      codepoints = sorted(ord(c) for c in chars if c.isprintable())
       with as_file(FONT_DIR) as fspath:
         font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), 48,
                                codepoints, len(codepoints))
@@ -686,7 +686,8 @@ class GuiApplication:
 
   def _load_fonts(self):
     base_chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
-    unifont_chars = set(base_chars)
+    unifont_chars = base_chars | set("⚙✕✔⌫↳")
+    base_chars.update("⌫↳")
     for language, code in multilang.languages.items():
       unifont_chars.update(language)
       if code not in FONT_FALLBACK_LANGUAGES:
@@ -696,7 +697,7 @@ class GuiApplication:
     for font_weight_file in FontWeight:
       with as_file(FONT_DIR) as fspath:
         unifont = font_weight_file == FontWeight.UNIFONT
-        codepoints = sorted(map(ord, unifont_chars if unifont else base_chars))
+        codepoints = sorted(ord(c) for c in (unifont_chars if unifont else base_chars) if c.isprintable())
         font = rl.load_font_ex((fspath / font_weight_file).as_posix(), 16 if unifont else 200,
                                codepoints, len(codepoints))
         if font_weight_file != FontWeight.UNIFONT:

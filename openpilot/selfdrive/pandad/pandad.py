@@ -21,6 +21,18 @@ LEGACY_HEALTH = 0xbe6ad9d2
 PACKETS = struct.pack("<II", Panda.HEALTH_PACKET_VERSION, Panda.CAN_PACKET_VERSION)
 
 
+class PandaUpdatePending(RuntimeError):
+  def __init__(self, **signals):
+    self.signals = "  ".join(f"{key}={int(value)}" for key, value in signals.items())
+    reason = f"Panda firmware update waiting for ignition and controls to turn off ({self.signals})."
+    super().__init__(f"{reason} Park, switch off ignition and keep power connected. Retrying automatically.")
+
+
+def update_notice(signals):
+  from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
+  set_offroad_alert("Offroad_PandaUpdate", bool(signals), signals)
+
+
 @contextlib.contextmanager
 def firmware_change():
   params = Params()
@@ -44,15 +56,18 @@ def check_parked(handle, versions):
   health_version, _ = struct.unpack("<II", versions)
   if health_version == Panda.HEALTH_PACKET_VERSION:
     flags = Panda.HEALTH_STRUCT.unpack(read(handle, 0xd2, Panda.HEALTH_STRUCT.size))[8]
-    busy = flags & (Panda.HEALTH_FLAG_IGNITION_LINE | Panda.HEALTH_FLAG_IGNITION_CAN | Panda.HEALTH_FLAG_CONTROLS_ALLOWED)
+    signals = {"ignitionLine": bool(flags & Panda.HEALTH_FLAG_IGNITION_LINE),
+               "ignitionCan": bool(flags & Panda.HEALTH_FLAG_IGNITION_CAN),
+               "controlsAllowed": bool(flags & Panda.HEALTH_FLAG_CONTROLS_ALLOWED)}
   elif health_version == LEGACY_HEALTH:
     # Eight uint32 fields, ignition line/CAN, controls, ... lateral and longitudinal.
     health = read(handle, 0xd2, 61)
-    busy = any(health[32:35]) or any(health[59:61])
+    signals = {"ignitionLine": bool(health[32]), "ignitionCan": bool(health[33]), "controlsAllowed": bool(health[34]),
+               "lateral": bool(health[59]), "longitudinal": bool(health[60])}
   else:
     raise RuntimeError("Unknown Panda health format, cannot verify ignition state")
-  if busy:
-    raise RuntimeError("Panda firmware update waiting for ignition and controls to turn off")
+  if any(signals.values()):
+    raise PandaUpdatePending(**signals)
 
 
 def check_app(handle, expected):
@@ -174,11 +189,12 @@ def usb_panda_ready(requested: str | None, firmware: Path, updater: UsbUpdater |
       raise RuntimeError("USB Panda is in bootstub")
     if read(handle, 0xc1, 1) != Panda.HW_TYPE_RED_PANDA:
       raise RuntimeError("expected an external H7 Red Panda")
-    if not bootstub:
-      if check_app(handle, Panda.get_signature_from_firmware(firmware)):
-        if updater:
-          check_identity(handle, serial, False)
-        return serial
+    if updater:
+      # Bind the target even if it must wait for ignition off before its first reset.
+      check_identity(handle, serial, False)
+      updater.serial = serial
+    if not bootstub and check_app(handle, Panda.get_signature_from_firmware(firmware)):
+      return serial
     if updater is not None:
       updater.update(handle, serial, bootstub, firmware)
       raise RuntimeError("Waiting for selected USB Panda to re-enumerate")
@@ -272,6 +288,8 @@ def main() -> None:
     env["PANDA_FW_PATH"] = str(firmware)
 
   previous_error = None
+  pending = None
+  update_notice(None)
   flash_attempted = False
   while not do_exit:
     try:
@@ -298,6 +316,10 @@ def main() -> None:
 
       if do_exit:
         break
+      if pending:
+        update_notice(None)
+        pending = None
+        cloudlog.warning("Panda firmware verified. Starting pandad.")
       previous_error = None
       process = subprocess.Popen(command, cwd=os.path.join(BASEDIR, "openpilot/selfdrive/pandad"), env=env)
       if do_exit:
@@ -305,11 +327,17 @@ def main() -> None:
       process.wait()
       process = None
     except Exception as exc:
+      signals = exc.signals if isinstance(exc, PandaUpdatePending) else None
+      if signals != pending:
+        update_notice(signals)
+        pending = signals
       if str(exc) != previous_error:
         cloudlog.warning(f"pandad: {exc}")
         previous_error = str(exc)
     if not do_exit:
       time.sleep(1.0)
+  if pending:
+    update_notice(None)
 
 
 if __name__ == "__main__":

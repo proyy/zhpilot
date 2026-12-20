@@ -101,6 +101,8 @@ ZHPILOT_CAMERA_SECONDS=120 WIDE_CAM='' ./launch_pad5.sh --camera-smoke
 
 旧版 zhpilot 的健康报文与 1.0 使用不同布局，两者分别读取点火和控制标志。无法识别或写入失败时，先检查版本、数据线、供电、USB 权限和串号选择，查看 pandad 日志。不要把普通 STM32 DFU 设备当作 Panda。模拟测试覆盖旧版迁移、断线重连、错误目标、短写、超时和重复恢复保护。USB、C3X 实体刷写以及断电后恢复仍需实物验证。
 
+需要更新且点火或控制仍开时，首页和启动日志会列出阻塞信号。例：`ignitionLine=1  ignitionCan=0  controlsAllowed=0` 表示线束点火有效。停车熄火并保持供电，系统每秒复查，信号解除后自动更新。外置板在等待期间已绑定 UID，换板需重新启动。进程列表仅在变化时打印。
+
 线束台架应检查 `pandaStates.ignitionLine` 随点火开关切换，并确认 `deviceState.started` 正常进入和退出行车状态。当前固件没有经五款 GWM 验证的纯 CAN 点火判断，USB 枚举成功不能证明点火输入有效。联测中的点火和设备状态由测试程序提供。
 
 ## 验证边界
