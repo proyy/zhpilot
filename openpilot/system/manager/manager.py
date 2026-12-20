@@ -21,6 +21,7 @@ from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 from openpilot.common.swaglog import cloudlog, add_file_handler
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
+from openpilot.system.updated.zhpilot import ManualUpdater
 
 
 def manager_init() -> None:
@@ -62,7 +63,7 @@ def manager_init() -> None:
   # set params
   serial = HARDWARE.get_serial()
   params.put("Version", build_metadata.openpilot.version, block=True)
-  # The UI still needs a local version label with the updater disabled.
+  # Display the running build separately from the manual GitHub update target.
   op = build_metadata.openpilot
   params.put("UpdaterCurrentDescription", f"{op.version} / {build_metadata.channel} / {op.git_commit[:7]} / {op.git_commit_date[:10]}", block=True)
   params.put("UpdaterCurrentReleaseNotes", op.release_notes.encode(), block=True)
@@ -106,7 +107,7 @@ def manager_cleanup() -> None:
   cloudlog.info("everything is dead")
 
 
-def manager_thread() -> None:
+def manager_thread(updater: ManualUpdater) -> bool:
   cloudlog.bind(daemon="manager")
   cloudlog.info("manager start")
 
@@ -176,7 +177,12 @@ def manager_thread() -> None:
         cloudlog.warning(f"Shutting down manager - {param} set")
 
     if shutdown:
-      break
+      return False
+
+    panda_ok = not sm.seen["pandaStates"] or (sm.alive["pandaStates"] and sm.valid["pandaStates"])
+    parked = not started and not ignition and panda_ok and sm.alive["deviceState"] and sm.valid["deviceState"]
+    if updater.tick(parked):
+      return True
 
 
 def main() -> None:
@@ -187,12 +193,15 @@ def main() -> None:
   # SystemExit on sigterm
   signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(1))
 
+  updater = ManualUpdater(Params())
+  restart = False
   try:
-    manager_thread()
+    restart = manager_thread(updater)
   except Exception:
     traceback.print_exc()
     cloudlog.exception("crash")
   finally:
+    updater.stop()
     manager_cleanup()
 
   params = Params()
@@ -205,10 +214,17 @@ def main() -> None:
   elif params.get_bool("DoShutdown"):
     cloudlog.warning("shutdown")
     HARDWARE.shutdown()
+  elif restart:
+    # The existing pty parent and Pad power watcher survive exec.
+    env = os.environ.copy()
+    launcher = os.path.join(env.pop("ZHPILOT_INSTALL_ROOT"), "start_zhpilot.sh")
+    env["ZHPILOT_RESTART"] = "1"
+    os.execve(launcher, [launcher, "--run-only"], env)
 
 
 if __name__ == "__main__":
-  unblock_stdout()
+  if not os.getenv("ZHPILOT_RESTART"):
+    unblock_stdout()
 
   try:
     main()

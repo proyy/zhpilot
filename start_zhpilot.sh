@@ -5,8 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 action="${1:---start}"
 case "$action" in
-  --start|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke|--camera-smoke|--gwm-smoke) ;;
-  -h|--help) echo 'start_zhpilot.sh [--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--camera-smoke|--gwm-smoke|--devices]'; exit 0 ;;
+  --start|--check-update|--rollback|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke|--camera-smoke|--gwm-smoke) ;;
+  -h|--help) echo 'start_zhpilot.sh [--check-update|--rollback|--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--camera-smoke|--gwm-smoke|--devices]'; exit 0 ;;
   *) echo "Unknown action: $action" >&2; exit 2 ;;
 esac
 if [[ -e /AGNOS ]]; then
@@ -20,6 +20,20 @@ else
 fi
 if [[ -n "${ZHPILOT_TARGET:-}" && "$target" != "$ZHPILOT_TARGET" ]]; then
   echo "Wrong launcher for $target" >&2; exit 2
+fi
+export ZHPILOT_TARGET="$target"
+# Keep the original entry point stable. Never replace the running source tree.
+if [[ -z "${ZHPILOT_INSTALL_ROOT:-}" ]]; then
+  export ZHPILOT_INSTALL_ROOT="$root"
+  updater="$root/openpilot/system/updated/zhpilot.py"
+  if [[ "$action" == --check-update ]]; then
+    exec python3 -I "$updater" check
+  elif [[ "$action" == --rollback ]]; then
+    exec python3 -I "$updater" rollback
+  elif [[ -f "$root/build/zhpilot/updates/$target/versions.json" ]]; then
+    active="$(python3 -I "$updater" resolve)"
+    if [[ "$active" != "$root" ]]; then exec "$active/start_zhpilot.sh" "$@"; fi
+  fi
 fi
 config="${XDG_CONFIG_HOME:-$HOME/.config}/zhpilot-1.0/environment"
 if [[ -f "$config" ]]; then set -a; source "$config"; set +a; fi
@@ -95,7 +109,7 @@ if [[ "$action" == --run-only ]]; then
   "$venv/bin/python" -c 'import sys; from openpilot.selfdrive.pandad.firmware import verify_firmware; verify_firmware(expected_commit=sys.argv[1])' "$expected_commit"
 fi
 runtime=("$venv/bin/python" -m)
-if [[ "$target" == pad5 && "${ZHPILOT_PERFORMANCE:-1}" == 1 && -x /usr/bin/python3 ]]; then
+if [[ "$target" == pad5 && -z "${ZHPILOT_RESTART:-}" && "${ZHPILOT_PERFORMANCE:-1}" == 1 && -x /usr/bin/python3 ]]; then
   runtime=(/usr/bin/python3 -I scripts/zhpilot_pad.py "${runtime[@]}")
 fi
 if [[ "$action" == --gwm-smoke ]]; then
@@ -110,7 +124,7 @@ fi
 if [[ "$target" == pad5 && -z "${DISPLAY:-}" && "${RAYLIB_BACKEND:-}" != headless ]]; then
   echo 'No X11/XWayland session. For a non-graphical bench set RAYLIB_BACKEND=headless.' >&2; exit 1
 fi
-if [[ "$target" == pad5 && -x /usr/bin/flock ]]; then
+if [[ "$target" == pad5 && -z "${ZHPILOT_RESTART:-}" && -x /usr/bin/flock ]]; then
   # A second desktop tap must not start another manager on the same bus.
   exec 9>"$src/.zhpilot-manager.lock"
   /usr/bin/flock -n 9 || { echo 'ZHPilot is already running on this Pad.' >&2; exit 1; }

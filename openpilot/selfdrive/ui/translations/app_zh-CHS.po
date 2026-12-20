@@ -809,3 +809,87 @@ msgstr "✓ 已订阅"
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "SHARING"
 msgstr "数据共享"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Manual updates only"
+msgstr "仅手动更新"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Checking GitHub…"
+msgstr "正在检查 GitHub…"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Up to date"
+msgstr "已是最新版本"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "New version"
+msgstr "发现新版本"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Downloading and building…"
+msgstr "正在下载并编译…"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Ready to install"
+msgstr "已就绪，可以安装"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Restarting ZHPilot…"
+msgstr "正在重启 ZHPilot…"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Stopped. Turn ignition off and retry."
+msgstr "已停止，请熄火后重试"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Update timed out. Retry."
+msgstr "更新超时，请重试"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Cannot reach GitHub. Retry."
+msgstr "无法连接 GitHub，请重试"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Download or build failed. Check update.log."
+msgstr "下载或编译失败，请查看 update.log"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Update failed. Current build kept."
+msgstr "升级失败，已保留当前版本"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Use the ZHPilot launcher"
+msgstr "请使用 ZHPilot 启动器"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Update status"
+msgstr "更新状态"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Update source"
+msgstr "更新源"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Check for updates"
+msgstr "检查更新"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Check"
+msgstr "检查"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Download and build"
+msgstr "下载并编译"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Install"
+msgstr "安装"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Turn ignition off to update"
+msgstr "请熄火后更新"
+
+#: openpilot/selfdrive/ui/layouts/settings/software.py
+msgid "Install {} and restart ZHPilot?"
+msgstr "安装 {} 并重启 ZHPilot？"

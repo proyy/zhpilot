@@ -25,3 +25,7 @@ cd zhpilot-1.0
 Mac 和 Pad 可运行 `./launch_openpilot.sh --gwm-smoke` 检查五套配置的十种组合。使用 `--devices` 枚举设备，`--camera-smoke` 检查真实 IMX678 与模型。单摄设置 `WIDE_CAM=''`，双摄建议分别固定设备标识和真实视场角。无座舱摄像头时使用方向盘交互策略，无法判断视线。缺少 IMU 或定位时仅提供有限的相对运动信息。
 
 外置 USB Panda 仅校验匹配的 H7 固件，自动恢复只用于内置 SPI Panda。项目保留上游公开开发签名测试材料。构建产物、设备密钥、私有行程及主机环境不随源码发布。关闭注册、上传、遥测、Firehose、远控、直播和自动更新，保留联网下载依赖及校验模型的能力。本地日志和前向录像仍可能包含敏感信息。
+
+## 软件更新
+
+使用平台启动器后，进入 **设置 → 软件 → 检查更新**。默认来源为 GitHub [proyy/zhpilot · openpilot-1.0](https://github.com/proyy/zhpilot/tree/openpilot-1.0)。熄火后可手动下载并编译，核对目标提交，再确认安装并重启 ZHPilot。不会自动检查或静默安装。参阅[升级与回退](opendbc_repo/docs/GWM_PLATFORMS.md#手动升级与回退)。
