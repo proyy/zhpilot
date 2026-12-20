@@ -12,12 +12,11 @@ from collections import OrderedDict, namedtuple
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from openpilot.cereal.services import SERVICE_LIST
-from openpilot.common.utils import strip_deprecated_keys
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_HW
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
-from openpilot.common.hardware import HARDWARE, COMMA_HARDWARE, PC
+from openpilot.common.hardware import HARDWARE, COMMA_HARDWARE
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.git import get_short_branch
 from openpilot.common.hardware.usb import CHESTNUT_FW_VERSION, CHESTNUT_USB_PRODUCT, get_usb_state, get_usb_topology, is_chestnut_usb_id, set_usb_state
@@ -29,7 +28,6 @@ from openpilot.system.hardware.fan_controller import FanController
 from openpilot.system.hardware.chestnut.monitoring import chestnut_state_thread
 from openpilot.system.hardware.chestnut.status import ChestnutStatus
 from openpilot.common.version import terms_version, training_version
-from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 
 ThermalStatus = log.DeviceState.ThermalStatus
 NetworkType = log.DeviceState.NetworkType
@@ -201,7 +199,7 @@ def hw_state_thread(end_event, hw_queue):
 def hardware_thread(end_event, hw_queue) -> None:
   system_stats = LinuxSystemStats() if sys.platform == "linux" else None
   pm = messaging.PubMaster(['deviceState'])
-  sm = messaging.SubMaster(["peripheralState", "gpsLocationExternal", "selfdriveState", "pandaStates", "chestnutState"], poll="pandaStates")
+  sm = messaging.SubMaster(["peripheralState", "selfdriveState", "pandaStates", "chestnutState"], poll="pandaStates")
 
   count = 0
 
@@ -377,12 +375,6 @@ def hardware_thread(end_event, hw_queue) -> None:
     if show_alert:
       msg.deviceState.fanSpeedPercentDesired = 100
 
-    # *** registration check ***
-    if not PC:
-      # we enforce this for our software, but you are welcome
-      # to make a different decision in your software
-      startup_conditions["registered_device"] = params.get("DongleId") != UNREGISTERED_DONGLE_ID
-
     # Handle offroad/onroad transition
     should_start = all(onroad_conditions.values())
     if started_ts is None:
@@ -448,32 +440,8 @@ def hardware_thread(end_event, hw_queue) -> None:
     msg.deviceState.started = started_ts is not None
     msg.deviceState.startedMonoTime = int(1e9*(started_ts or 0))
 
-    last_ping = params.get("LastAthenaPingTime")
-    if last_ping is not None:
-      msg.deviceState.lastAthenaPingTime = last_ping
-
     msg.deviceState.thermalStatus = thermal_status
     pm.send("deviceState", msg)
-
-    # report to server once every 10 minutes, or every 1s when thermally blocked
-    rising_edge_started = should_start and not should_start_prev
-    status_packet_interval = 1. if show_alert else 600.
-    if rising_edge_started or (count % int(status_packet_interval / DT_HW)) == 0:
-      dat = {
-        'count': count,
-        'pandaStates': [strip_deprecated_keys(p.to_dict()) for p in pandaStates],
-        'peripheralState': strip_deprecated_keys(peripheralState.to_dict()),
-        'location': (strip_deprecated_keys(sm["gpsLocationExternal"].to_dict()) if sm.alive["gpsLocationExternal"] else None),
-        'deviceState': strip_deprecated_keys(msg.to_dict())
-      }
-      cloudlog.event("STATUS_PACKET", **dat)
-
-      # save last one before going onroad
-      if rising_edge_started:
-        try:
-          params.put("LastOffroadStatusPacket", dat, block=True)
-        except Exception:
-          cloudlog.exception("failed to save offroad status")
 
     # a param write is a file write and two fsyncs, which keep the storage from going idle. only write on change
     if msg.deviceState.networkMetered != network_metered_prev:

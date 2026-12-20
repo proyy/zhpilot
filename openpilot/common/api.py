@@ -3,6 +3,7 @@ import os
 import requests
 from datetime import datetime, timedelta, UTC
 from openpilot.common.hardware.hw import Paths
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.version import get_version
 
 API_HOST = os.getenv('API_HOST', 'https://api.commadotai.com')
@@ -14,6 +15,7 @@ KEYS = {"id_rsa": "RS256",
 
 class Api:
   def __init__(self, dongle_id):
+    require_cloud_service()
     self.dongle_id = dongle_id
     self.jwt_algorithm, self.private_key, _ = get_key_pair()
 
@@ -45,6 +47,7 @@ class Api:
 
 
 def api_get(endpoint, method='GET', timeout=None, access_token=None, session=None, **params):
+  require_cloud_service()
   headers = {}
   if access_token is not None:
     headers['Authorization'] = "JWT " + access_token

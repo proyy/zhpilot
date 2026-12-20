@@ -4,6 +4,7 @@ import requests
 import threading
 import time
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.api import Api, api_get
 from openpilot.common.params import Params
 from openpilot.common.realtime import drop_realtime
@@ -45,8 +46,6 @@ class PrimeState:
     self._pairing_email: str | None = self._params.get("PairingEmail")
     self._commacare = False
     self._onroad_fetch_window_start = float('-inf')
-
-    set_offroad_alert("Offroad_Pairing", self.prime_type <= PrimeType.UNPAIRED)
 
     self._running = False
     self._thread = None
@@ -121,7 +120,6 @@ class PrimeState:
         self.prime_type = prime_type
         self._params.put("PrimeType", int(prime_type))
         cloudlog.info(f"Prime type updated to {prime_type}")
-        set_offroad_alert("Offroad_Pairing", self.prime_type <= PrimeType.UNPAIRED)
 
   def set_provider(self, provider: Provider | None, email: str | None):
     with self._lock:
@@ -174,6 +172,7 @@ class PrimeState:
         time.sleep(self.SLEEP_INTERVAL)
 
   def start(self) -> None:
+    require_cloud_service()
     if self._thread and self._thread.is_alive():
       return
     self._running = True

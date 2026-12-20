@@ -192,9 +192,12 @@ def check_vision(live_camera=False):
 
 def check_manager(ui):
   from openpilot.cereal import messaging
+  from openpilot.common.privacy import REMOTE_SERVICES
   from openpilot.system.manager.process_config import managed_processes
   from opendbc.car.car_helpers import interfaces
   from opendbc.car.gwm.values import CAR
+  if remote := REMOTE_SERVICES.intersection(managed_processes):
+    raise RuntimeError(f"Unexpected remote services before smoke-test exclusions: {sorted(remote)}")
   for car in CAR:
     cp = interfaces[car].get_params(car, {}, [], True, True, False)
     if cp.dashcamOnly or cp.safetyConfigs[0].safetyModel != "gwm" or not cp.openpilotLongitudinalControl:

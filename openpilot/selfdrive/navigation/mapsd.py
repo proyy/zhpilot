@@ -5,6 +5,7 @@ import numpy as np
 
 import openpilot.cereal.messaging as messaging
 from msgq.visionipc import VisionIpcServer
+from openpilot.common.privacy import require_cloud_service
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
@@ -64,6 +65,7 @@ class MapsD:
 
 
 def main():
+  require_cloud_service()
   rk = Ratekeeper(20.0)
   sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal', 'navRoute'])
   server = VisionIpcServer('mapsd')

@@ -1,5 +1,4 @@
 from openpilot.cereal import log
-from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -27,9 +26,7 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when openpilot is not engaged."),
-  'RecordFront': tr_noop("Upload data from the cabin camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
-  "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
 }
 
 
@@ -64,18 +61,6 @@ class TogglesLayout(Widget):
         "monitoring.png",
         False,
       ),
-      "RecordFront": (
-        lambda: tr("Record and Upload Cabin Camera"),
-        DESCRIPTIONS["RecordFront"],
-        "monitoring.png",
-        True,
-      ),
-      "RecordAudio": (
-        lambda: tr("Record and Upload Microphone Audio"),
-        DESCRIPTIONS["RecordAudio"],
-        "microphone.png",
-        True,
-      ),
       "IsMetric": (
         lambda: tr("Use Metric System"),
         DESCRIPTIONS["IsMetric"],
@@ -103,8 +88,6 @@ class TogglesLayout(Widget):
       icon="speed_limit.png",
     )
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
-    if WHEEL_ONLY:
-      del self._toggle_defs["RecordFront"]
     self._locked_toggles = set()
     for param, (title, desc, icon, needs_restart) in self._toggle_defs.items():
       toggle = toggle_item(

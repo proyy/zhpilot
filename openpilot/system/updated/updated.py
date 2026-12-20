@@ -12,6 +12,7 @@ import threading
 from collections import defaultdict
 from pathlib import Path
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.common.time_helpers import system_time_valid
@@ -416,6 +417,7 @@ class Updater:
 
 
 def main() -> None:
+  require_cloud_service()
   # own process group, so manager also stops git gc's children
   os.setpgrp()
   params = Params()

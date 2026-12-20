@@ -11,12 +11,13 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
-from openpilot.common.hardware import HARDWARE, PC
+from openpilot.common.hardware import HARDWARE
+from openpilot.common.privacy import configure_privacy
 from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.system.manager.helpers import unblock_stdout, save_bootlog
 from openpilot.system.manager.process import ensure_running
 from openpilot.system.manager.process_config import managed_processes
-from openpilot.system.athena.registration import register, UNREGISTERED_DONGLE_ID
+from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 from openpilot.common.swaglog import cloudlog, add_file_handler
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
@@ -26,7 +27,6 @@ def manager_init() -> None:
   prefix = os.getenv("OPENPILOT_PREFIX")
   if prefix and os.path.basename(prefix) == prefix:
     os.makedirs(os.path.join(Paths.shm_path(), "msgq_" + prefix), exist_ok=True)
-  save_bootlog()
 
   build_metadata = get_build_metadata()
 
@@ -40,8 +40,7 @@ def manager_init() -> None:
   if build_metadata.release_channel:
     params.clear_all(ParamKeyFlag.DEVELOPMENT_ONLY)
 
-  if params.get_bool("RecordFrontLock"):
-    params.put_bool("RecordFront", True, block=True)
+  configure_privacy(params)
 
   if params.get_bool("AlwaysOnDMLock"):
     params.put_bool("AlwaysOnDM", True, block=True)
@@ -63,6 +62,10 @@ def manager_init() -> None:
   # set params
   serial = HARDWARE.get_serial()
   params.put("Version", build_metadata.openpilot.version, block=True)
+  # The UI still needs a local version label with the updater disabled.
+  op = build_metadata.openpilot
+  params.put("UpdaterCurrentDescription", f"{op.version} / {build_metadata.channel} / {op.git_commit[:7]} / {op.git_commit_date[:10]}", block=True)
+  params.put("UpdaterCurrentReleaseNotes", op.release_notes.encode(), block=True)
   params.put("GitCommit", build_metadata.openpilot.git_commit, block=True)
   params.put("GitCommitDate", build_metadata.openpilot.git_commit_date, block=True)
   params.put("GitBranch", build_metadata.channel, block=True)
@@ -71,16 +74,9 @@ def manager_init() -> None:
   params.put_bool("IsReleaseBranch", build_metadata.release_channel, block=True)
   params.put("HardwareSerial", serial, block=True)
 
-  # set dongle id
-  if (PC and os.getenv("ZHPILOT_TARGET")) or os.getenv("ZHPILOT_SMOKE") == "1":
-    reg_res = UNREGISTERED_DONGLE_ID
-    params.put("DongleId", reg_res, block=True)
-  else:
-    reg_res = register(show_spinner=True)
-  if reg_res:
-    dongle_id = reg_res
-  else:
-    raise Exception(f"Registration failed for device {serial}")
+  # Leave installed credentials alone. No key/IMEI lookup or cloud registration.
+  dongle_id = UNREGISTERED_DONGLE_ID
+  save_bootlog()
   os.environ['DONGLE_ID'] = dongle_id  # Needed for swaglog
   os.environ['GIT_ORIGIN'] = build_metadata.openpilot.git_normalized_origin # Needed for swaglog
   os.environ['GIT_BRANCH'] = build_metadata.channel # Needed for swaglog
@@ -113,13 +109,10 @@ def manager_cleanup() -> None:
 def manager_thread() -> None:
   cloudlog.bind(daemon="manager")
   cloudlog.info("manager start")
-  cloudlog.info({"environ": os.environ})
 
   params = Params()
 
   ignore: list[str] = []
-  if params.get("DongleId") in (None, UNREGISTERED_DONGLE_ID):
-    ignore += ["manage_athenad", "uploader"]
   if os.getenv("NOBOARD") is not None:
     ignore.append("pandad")
   ignore += [x for x in os.getenv("BLOCK", "").split(",") if len(x) > 0]

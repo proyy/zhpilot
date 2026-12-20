@@ -211,33 +211,6 @@ class TrainingGuideDMTutorial(NavWidget):
     rl.end_scissor_mode()
 
 
-class TrainingGuideRecordFront(NavScroller):
-  def __init__(self, continue_callback: Callable[[], None]):
-    super().__init__()
-
-    def on_accept():
-      ui_state.params.put_bool("RecordFront", True)
-      continue_callback()
-
-    def on_decline():
-      ui_state.params.put_bool("RecordFront", False)
-      continue_callback()
-
-    self._accept_button = BigConfirmationCircleButton("allow data uploading", gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64),
-                                                      on_accept, exit_on_confirm=False)
-
-    self._decline_button = BigConfirmationCircleButton("no, don't upload", gui_app.texture("icons_mici/setup/cancel.png", 64, 64), on_decline,
-                                                       exit_on_confirm=False)
-
-    self._scroller.add_widgets([
-      GreyBigButton("cabin camera data", "do you want to share video data for training?",
-                    gui_app.texture("icons_mici/setup/green_dm.png", 64, 64)),
-      GreyBigButton("", "Sharing your data with comma helps improve openpilot for everyone."),
-      self._accept_button,
-      self._decline_button,
-    ])
-
-
 class TrainingGuideAttentionNotice(Scroller):
   def __init__(self, continue_callback: Callable[[], None]):
     super().__init__()
@@ -324,7 +297,7 @@ class TrainingGuide(NavWidget):
 
     steps: list[Callable[..., Widget]] = [TrainingGuideAttentionNotice, TrainingGuideEngage, TrainingGuideMaxSpeed, TrainingGuideLaneChange]
     if not skip_dm:
-      steps += [TrainingGuidePreDMTutorial, TrainingGuideDMTutorial, TrainingGuideRecordFront]
+      steps += [TrainingGuidePreDMTutorial, TrainingGuideDMTutorial]
     self._steps: list[Widget] = [step(continue_callback=next_step(i + 1)) for i, step in enumerate(steps)]
 
     self._child(self._steps[0])

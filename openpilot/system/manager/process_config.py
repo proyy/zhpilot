@@ -4,6 +4,7 @@ import platform
 
 from opendbc.car.structs import car
 from openpilot.common.params import Params
+from openpilot.common.privacy import REMOTE_SERVICES
 from openpilot.common.hardware import PC, COMMA_HARDWARE
 from openpilot.common.hardware.host import WHEEL_ONLY, NO_GPS
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
@@ -63,7 +64,7 @@ def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started
 
 def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return params.get_bool("IsLiveStreaming")
+  return False
 
 def or_(*fns):
   return lambda *args: operator.or_(*(fn(*args) for fn in fns))
@@ -124,4 +125,7 @@ procs = [
   PythonProcess("joystick", "openpilot.tools.joystick.joystick_control", and_(joystick, iscar)),
 ]
 
+# Keep cloud processes out of both the start list and managerState. A
+# pre-existing device ID, stale flags or BLOCK="" cannot enable them.
+procs = [p for p in procs if p.name not in REMOTE_SERVICES]
 managed_processes = {p.name: p for p in procs}

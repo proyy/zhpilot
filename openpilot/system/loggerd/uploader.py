@@ -9,6 +9,7 @@ import traceback
 import datetime
 from collections.abc import Iterator
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.cereal import log
 import openpilot.cereal.messaging as messaging
 from openpilot.common.api import Api
@@ -138,6 +139,7 @@ class Uploader:
     return None
 
   def do_upload(self, key: str, fn: str):
+    require_cloud_service()
     url_resp = self.api.get("v1.4/" + self.dongle_id + "/upload_url/", timeout=10, path=key, access_token=self.api.get_token())
     if url_resp.status_code == 412:
       return url_resp
@@ -225,6 +227,7 @@ class Uploader:
 
 
 def main(exit_event: threading.Event | None = None) -> None:
+  require_cloud_service()
   if exit_event is None:
     exit_event = threading.Event()
 

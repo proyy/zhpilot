@@ -173,6 +173,10 @@ msgstr "拒绝并卸载 openpilot"
 msgid "Developer"
 msgstr "开发者"
 
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Data sharing off"
+msgstr "数据共享已关闭"
+
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Device"
 msgstr "设备"
@@ -390,6 +394,10 @@ msgstr "离线"
 #: openpilot/system/ui/widgets/html_render.py
 msgid "OK"
 msgstr "确定"
+
+#: openpilot/selfdrive/ui/layouts/sidebar.py
+msgid "OFF"
+msgstr "已关闭"
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "ONLINE"
@@ -798,3 +806,6 @@ msgstr[1] "{} 分钟前"
 msgid "✓ SUBSCRIBED"
 msgstr "✓ 已订阅"
 
+#: openpilot/selfdrive/ui/layouts/sidebar.py
+msgid "SHARING"
+msgstr "数据共享"

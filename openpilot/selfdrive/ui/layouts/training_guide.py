@@ -15,7 +15,7 @@ from openpilot.selfdrive.ui.onroad.alert_renderer import (ALERT_BORDER_RADIUS, A
                                                           ALERT_LINE_SPACING, ALERT_MARGIN, ALERT_PADDING, AlertSize, AlertStatus)
 from openpilot.selfdrive.ui.onroad.augmented_road_view import BORDER_COLORS
 from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS, FONT_SIZES, UI_CONFIG
-from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
+from openpilot.selfdrive.ui.ui_state import UIStatus
 
 ASSETS = "training"
 MARGIN = 112
@@ -42,8 +42,6 @@ RED = (rl.Color(154, 35, 35, 255), rl.Color(220, 56, 56, 255))
 NEXT_RECT = rl.Rectangle(1840, 0, 320, 1080)
 BACK_RECT = rl.Rectangle(0, 980, 220, 80)
 BEGIN_RECT = rl.Rectangle(MARGIN, 804, 618, 163)
-DM_NO_RECT = rl.Rectangle(MARGIN, 804, 530, 163)
-DM_YES_RECT = rl.Rectangle(706, 804, 530, 163)
 RESTART_RECT = rl.Rectangle(MARGIN, 804, 422, 163)
 FINISH_RECT = rl.Rectangle(630, 804, 626, 163)
 PATH_RECT = rl.Rectangle(1526, 473, 427, 472)
@@ -56,7 +54,7 @@ WHEEL_RECT = rl.Rectangle(1351, 0, 807, 1080)
 PEDAL_RECT = rl.Rectangle(1336, 438, 490, 393)
 
 # what goes to the next step, for tests
-STEP_RECTS = [BEGIN_RECT, NEXT_RECT, NEXT_RECT, PATH_RECT, LEAD_RECT, NEXT_RECT, SET_RECT, DRIVER_RECT, ALERT_RECT, DM_NO_RECT,
+STEP_RECTS = [BEGIN_RECT, NEXT_RECT, NEXT_RECT, PATH_RECT, LEAD_RECT, NEXT_RECT, SET_RECT, DRIVER_RECT, ALERT_RECT,
               MAX_SPEED_RECT, NEXT_RECT, WHEEL_RECT, NEXT_RECT, NEXT_RECT, PEDAL_RECT, NEXT_RECT, NEXT_RECT, FINISH_RECT]
 
 
@@ -392,15 +390,6 @@ class TrainingGuide(Widget):
                        loader)
     welcome.add_control(GuideButton(tr_noop("Begin Training"), nxt, rl.WHITE), BEGIN_RECT)
 
-    dm_record = PhotoStep("driver", tr_noop("Improve Driver Monitoring"), (
-      (
-        tr_noop("Help improve driver monitoring by including your driving data in the training data set."),
-        tr_noop("Your preference can be changed at any time in Settings. Would you like to share your data?"),
-      ),
-    ), None, "driver_cam", TEAL, loader)
-    dm_record.add_control(GuideButton(tr_noop("No"), lambda: self._record_front(False), _shade(TEAL[0], -0.55), rl.WHITE), DM_NO_RECT)
-    dm_record.add_control(GuideButton(tr_noop("Yes"), lambda: self._record_front(True), rl.WHITE), DM_YES_RECT)
-
     finish = HeroStep("bg_finish", tr_noop("Congratulations! You have completed openpilot training."),
                       (
                         tr_noop("This guide can be replayed at any time from the device settings."),
@@ -461,7 +450,6 @@ class TrainingGuide(Widget):
           tr_noop("If the problem persists, the system will begin decelerating the vehicle."),
         ),
       ), tr_noop("Tap the alert to continue"), "alert", TEAL, loader, ALERT_RECT, nxt, draw_distracted_screen),
-      dm_record,
       PhotoStep("max_speed", tr_noop("Adjust the Max Speed"), (
         tr_noop("Press + or - on your cruise control inputs to adjust the max speed shown in the upper left corner."),
         tr_noop("This is only a maximum, not a set speed. openpilot may drive slower for curves, the road scene, red lights, and stop signs."),
@@ -531,10 +519,6 @@ class TrainingGuide(Widget):
 
   def _restart(self):
     self._step = 0
-
-  def _record_front(self, record: bool):
-    ui_state.params.put_bool("RecordFront", record, block=True)
-    self._next()
 
   def _render(self, rect: rl.Rectangle):
     self._steps[self._step].render(rect)

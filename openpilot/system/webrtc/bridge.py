@@ -8,10 +8,13 @@ from teleoprtc.stream import RTCSessionDescription, StreamingOffer
 
 from openpilot.cereal import messaging
 from openpilot.cereal.services import SERVICE_LIST
+from openpilot.common.privacy import require_cloud_service
 from openpilot.system.webrtc.helpers import WEBRTCD_PORT
 
 
 async def bridge(ip: str, services_in: list[str], services_out: list[str]) -> None:
+  require_cloud_service()
+
   async def connect(offer: StreamingOffer) -> RTCSessionDescription:
     body = {"sdp": offer.sdp, "cameras": [], "enabled": True, "raw": True,
             "bridge_services_in": services_out, "bridge_services_out": services_in}

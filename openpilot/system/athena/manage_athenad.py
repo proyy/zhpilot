@@ -3,6 +3,7 @@
 import time
 from multiprocessing import Process
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.params import Params
 from openpilot.system.manager.process import launcher
 from openpilot.common.swaglog import cloudlog
@@ -13,6 +14,7 @@ ATHENA_MGR_PID_PARAM = "AthenadPid"
 
 
 def main():
+  require_cloud_service()
   params = Params()
   dongle_id = params.get("DongleId")
   build_metadata = get_build_metadata()

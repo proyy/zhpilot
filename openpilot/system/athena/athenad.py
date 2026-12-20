@@ -34,6 +34,7 @@ from websocket import (ABNF, WebSocket, WebSocketException, WebSocketTimeoutExce
                        create_connection)
 
 import openpilot.cereal.messaging as messaging
+from openpilot.common.privacy import require_cloud_service
 from openpilot.cereal import log
 from opendbc.car.structs import car
 from openpilot.cereal.services import SERVICE_LIST
@@ -218,6 +219,7 @@ def fork(target: Callable, *args) -> multiprocessing.process.BaseProcess:
 
 
 def run_session(ws_uri: str, dongle_id: str, retries: int) -> None:
+  require_cloud_service()
   # each connection gets a fresh process. killing it, like on a network change, drops all of its sockets and threads at once
   die_with_parent()
   start = time.monotonic()
@@ -371,6 +373,7 @@ def upload_handler(end_event: threading.Event) -> None:
 
 
 def _do_upload(upload_item: UploadItem, callback: Callable | None = None) -> requests.Response:
+  require_cloud_service()
   path = upload_item.path
   compress = False
 
@@ -688,6 +691,7 @@ def uploadFileToUrl(fn: str, url: str, headers: dict[str, str]) -> UploadFilesTo
 
 @dispatcher.add_method(files_data=list_of(UPLOAD_FILE))
 def uploadFilesToUrls(files_data: list[UploadFileDict]) -> UploadFilesToUrlResponse:
+  require_cloud_service()
   files = map(UploadFile.from_dict, files_data)
 
   items: list[UploadItemDict] = []
@@ -777,6 +781,7 @@ def setRouteViewed(route: str) -> dict[str, int | str]:
 
 @dispatcher.add_method(remote_ws_uri=regex(r'wss://ssh\.comma\.ai(:(443|8443))?/[0-9a-f]{16}'), local_port=one_of(8022, *LOCAL_PORT_WHITELIST))
 def startLocalProxy(remote_ws_uri: str, local_port: int) -> dict[str, int]:
+  require_cloud_service()
   try:
     # migration, can be removed once 0.9.8 is out for a while
     if local_port == 8022:
@@ -858,6 +863,7 @@ def getNetworkMetered() -> bool:
 
 @dispatcher.add_method(sdp=regex(r'[\x20-\x7e\r\n]*'), enabled=boolean)
 def startStream(sdp: str, enabled: bool) -> dict:
+  require_cloud_service()
   from openpilot.system.webrtc.helpers import StreamRequestBody, post_stream_request, wait_for_webrtcd
   params = Params()
   bridge_services_in = []
@@ -904,6 +910,7 @@ def get_logs_to_send_sorted() -> list[str]:
 
 
 def log_handler(end_event: threading.Event) -> None:
+  require_cloud_service()
   if PC:
     return
 
@@ -1078,6 +1085,7 @@ def backoff(retries: int) -> int:
 
 
 def main(exit_event: threading.Event | None = None):
+  require_cloud_service()
   exit_event = exit_event or threading.Event()
   try:
     set_core_affinity([0, 1, 2, 3])

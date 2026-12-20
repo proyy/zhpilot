@@ -321,6 +321,10 @@ msgid "VEHICLE"
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
+msgid "OFF"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "ONLINE"
 msgstr ""
 
@@ -662,6 +666,10 @@ msgstr ""
 msgid " Steering torque response calibration is {}% complete."
 msgstr ""
 
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Data sharing off"
+msgstr ""
+
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Device"
 msgstr ""
@@ -796,3 +804,6 @@ msgstr ""
 msgid "camera starting"
 msgstr ""
 
+#: openpilot/selfdrive/ui/layouts/sidebar.py
+msgid "SHARING"
+msgstr ""

@@ -5,20 +5,15 @@ from typing import Union
 
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
-from openpilot.common.time_helpers import system_time_valid
-from openpilot.selfdrive.ui.mici.layouts.settings.device.prime import PrimeScroller
 from openpilot.system.ui.widgets.scroller import NavRawScrollPanel, NavScroller
 from openpilot.selfdrive.ui.mici.widgets.info import InfoLayoutMici
-from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButton, BigToggle, BigParamControl
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButton, BigToggle
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationDialog
 from openpilot.selfdrive.ui.mici.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import TrainingGuide, TermsPage
-from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
-from openpilot.system.ui.lib.application import gui_app, MousePos
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.system.ui.widgets.html_render import HtmlRenderer
-from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 
 
 class ReviewTermsPage(TermsPage, NavScroller):
@@ -97,60 +92,11 @@ class DeviceInfoLayoutMici(InfoLayoutMici):
     super().__init__("device ID", params.get("DongleId") or 'N/A', "serial", params.get("HardwareSerial") or 'N/A', width=380)
 
 
-class PairBigButton(BigButton):
-  def __init__(self):
-    self._commacare_badge = gui_app.texture("icons_mici/settings/device/commacare.png", 27, 32)
-    self._show_commacare = False
-    self._comma_icon = gui_app.texture("icons_mici/settings/comma_icon.png", 33, 60)
-    self._provider_icons = {provider: gui_app.texture(f"icons_mici/settings/device/paired_{provider}.png", 64, 64)
-                           for provider in ("github", "google", "apple")}
-    super().__init__("pair to connect", "connect.comma.ai", self._comma_icon)
-
-  def _update_state(self):
-    super()._update_state()
-
-    self._show_commacare = (ui_state.prime_state.is_paired() and ui_state.prime_state.is_prime()
-                            and ui_state.prime_state.has_commacare())
-    if ui_state.prime_state.is_paired():
-      self.set_icon(self._provider_icons.get(ui_state.prime_state.get_pairing_provider(), self._comma_icon))
-      self.set_text("paired")
-      if ui_state.prime_state.is_prime():
-        self.set_value("prime" if ui_state.prime_state.is_full_prime() else "prime lite")
-      else:
-        self.set_value("claim prime trial" if ui_state.prime_state.can_claim_prime_trial() else "upgrade to prime")
-    else:
-      self.set_icon(self._comma_icon)
-      self.set_text("pair to connect")
-      self.set_value("connect.comma.ai")
-
-  def _draw_subtitle(self, rect: rl.Rectangle):
-    if self._show_commacare:
-      y = rect.y + rect.height - self._commacare_badge.height
-      rl.draw_texture_v(self._commacare_badge, rl.Vector2(rect.x, y), rl.WHITE)
-      offset = self._commacare_badge.width + 14
-      rect = rl.Rectangle(rect.x + offset, rect.y, rect.width - offset, rect.height)
-    super()._draw_subtitle(rect)
-
-  def _handle_mouse_release(self, mouse_pos: MousePos):
-    super()._handle_mouse_release(mouse_pos)
-
-    dlg: BigDialog | PrimeScroller
-    if not system_time_valid():
-      dlg = BigDialog("", tr("Please connect to Wi-Fi to complete initial pairing."))
-    elif UNREGISTERED_DONGLE_ID == (ui_state.params.get("DongleId") or UNREGISTERED_DONGLE_ID):
-      dlg = BigDialog("", tr("Device must be registered with the comma.ai backend to pair."))
-    else:
-      dlg = PrimeScroller()
-    gui_app.push_widget(dlg)
-
-
 class DeviceLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
 
     self._fcc_dialog: MiciFccModal | None = None
-    self._pairing_button = PairBigButton()
-    self._pending_pairing_grow_animation = False
 
     def power_off_callback():
       ui_state.params.put_bool("DoShutdown", True, block=True)
@@ -179,17 +125,6 @@ class DeviceLayoutMici(NavScroller):
     self._power_off_btn.set_visible(lambda: not ui_state.ignition)
 
     self._metric_toggle = BigToggle("use metric units", initial_state=ui_state.params.get_bool("IsMetric"), toggle_callback=self._on_metric_toggle)
-    record_front = BigParamControl("record & upload cabin camera", "RecordFront",
-                                   description_icon=gui_app.texture("icons_mici/settings/device/cameras.png", 64, 64),
-                                   toggle_callback=restart_needed_callback, description="Upload cabin camera data to help improve driver monitoring.")
-    record_front.set_enabled(False if ui_state.params.get_bool("RecordFrontLock") else (lambda: not ui_state.engaged))
-    record_mic = BigParamControl("record & upload mic audio", "RecordAudio", description_icon=gui_app.texture("icons_mici/microphone.png", 64, 64),
-                                 toggle_callback=restart_needed_callback,
-                                 description="Record microphone audio while driving.\n" +
-                                             "Audio is included in dashcam videos in comma connect.")
-    record_mic.set_enabled(lambda: not ui_state.engaged)
-    self._param_toggles = (("RecordFront", record_front), ("RecordAudio", record_mic))
-
     regulatory_btn = BigButton("regulatory info", "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
     regulatory_btn.set_click_callback(self._on_regulatory)
 
@@ -208,10 +143,7 @@ class DeviceLayoutMici(NavScroller):
 
     self._scroller.add_widgets([
       DeviceInfoLayoutMici(),
-      self._pairing_button,
       self._metric_toggle,
-      record_front,
-      record_mic,
       review_training_guide_btn,
       cabin_cam_btn,
       terms_btn,
@@ -230,35 +162,10 @@ class DeviceLayoutMici(NavScroller):
   def _update_toggles(self):
     # mirror external param changes
     self._metric_toggle.set_checked(ui_state.params.get_bool("IsMetric"))
-    for key, item in self._param_toggles:
-      item.set_checked(ui_state.params.get_bool(key))
-
-  def _update_state(self):
-    super()._update_state()
-    if self._pending_pairing_grow_animation:
-      btn_right = self._pairing_button.rect.x + self._pairing_button.rect.width
-      visible_right = self._rect.x + self._rect.width
-      if btn_right < visible_right + 50:
-        self._pending_pairing_grow_animation = False
-        self._pairing_button.trigger_grow_animation()
 
   def show_event(self):
     super().show_event()
     self._update_toggles()
-    ui_state.prime_state.start_onroad_fetch_window()
-    if not ui_state.prime_state.is_paired():
-      self.set_shown_callback(self._pairing_button.trigger_grow_animation)
-
-  def hide_event(self):
-    super().hide_event()
-    self.set_shown_callback(None)
-    self._pending_pairing_grow_animation = False
-
-  def scroll_to_pairing(self):
-    self._scroller._layout()
-    offset = (self._pairing_button.rect.x + self._pairing_button.rect.width / 2) - (self._rect.x + self._rect.width / 2)
-    self._scroller.scroll_to(offset, smooth=True, block_interrupt=True, block_widget_interaction=True)
-    self._pending_pairing_grow_animation = True
 
   def _on_regulatory(self):
     if not self._fcc_dialog:

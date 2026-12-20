@@ -5,6 +5,7 @@ import numpy as np
 import requests
 
 import openpilot.cereal.messaging as messaging
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.api import API_HOST, Api
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
@@ -93,6 +94,7 @@ class RouteEngine:
       self.reroute_counter = 0
 
   def calculate_route(self, destination):
+    require_cloud_service()
     assert self.last_position is not None
     cloudlog.warning(f"Calculating route {self.last_position} -> {destination}")
     self.nav_destination = destination
@@ -211,6 +213,7 @@ class RouteEngine:
 
 
 def main():
+  require_cloud_service()
   pm = messaging.PubMaster(['navInstruction', 'navRoute'])
   sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal'])
 

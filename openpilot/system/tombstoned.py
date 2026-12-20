@@ -9,6 +9,7 @@ import time
 import glob
 from typing import NoReturn
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.hardware import PC
 from openpilot.common.hardware.hw import Paths
 from openpilot.common.swaglog import cloudlog
@@ -130,6 +131,7 @@ def report_tombstone_apport(fn):
 
 
 def main() -> NoReturn:
+  require_cloud_service()
   build_metadata = get_build_metadata()
   comma_remote = build_metadata.openpilot.comma_remote and "commaai" in build_metadata.openpilot.git_origin
   should_report = comma_remote and is_registered_device() and not PC

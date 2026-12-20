@@ -4,6 +4,7 @@ import threading
 import time
 import requests
 
+from openpilot.common.privacy import require_cloud_service
 from openpilot.common.api import api_get
 from openpilot.common.hardware import PC
 from openpilot.common.hardware.hw import Paths
@@ -26,7 +27,7 @@ class Notifications:
     self._params = Params()
     self._session = requests.Session()
     self._lock = threading.Lock()
-    self._notifications: list[dict] = self._params.get("Notifications") or []
+    self._notifications: list[dict] = []
 
     self._thread = None
 
@@ -86,6 +87,7 @@ class Notifications:
         time.sleep(self.SLEEP_INTERVAL)
 
   def start(self) -> None:
+    require_cloud_service()
     if self._thread and self._thread.is_alive():
       return
     self._thread = threading.Thread(target=self._worker_thread, daemon=True)
