@@ -1,6 +1,6 @@
 /* ============================================================
    zhpilot — driving-systems console interactions
-   custom canvas hero (lane / CAN) + neural 3D scene + telemetry
+   custom canvas hero (lane / CAN) + simulated readouts
    no external libs · offline-first · respects reduced motion
    ============================================================ */
 (function () {
@@ -12,6 +12,11 @@
     document.documentElement.style.scrollBehavior = 'auto';
   }
 
+  var overview = document.getElementById('hero');
+  var inHero = true;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function(entries) { inHero = entries[0].isIntersecting; }).observe(overview);
+  }
   function fitCanvas(cv) {
     var r = cv.getBoundingClientRect();
     cv.width = Math.max(1, Math.round(r.width * DPR));
@@ -34,7 +39,7 @@
       }
     }
     seed();
-    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; }
+    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; draw(); }
     window.addEventListener('resize', resize);
 
     function draw() {
@@ -102,27 +107,26 @@
       }
     }
 
-    function loop() { t += 0.016; draw(); requestAnimationFrame(loop); }
+    function loop() { if (inHero) { t += 0.016; draw(); } requestAnimationFrame(loop); }
     if (reduced) { draw(); } else { loop(); }
 
     // fade the fixed canvas once scrolled past the hero
     function fade() {
       var y = window.scrollY || 0;
-      cv.style.opacity = Math.max(0, 1 - y / (window.innerHeight * 0.85));
+      cv.style.opacity = 0.45 * Math.max(0, 1 - y / (window.innerHeight * 0.85));
     }
     window.addEventListener('scroll', fade, { passive: true }); fade();
   })();
 
-  /* ---------------- FLAGSHIP: rotating neural 3D scene ---------------- */
   (function scene3d() {
     var cv = document.getElementById('horizon-canvas');
     if (!cv) return;
     var g = fitCanvas(cv), ctx = g.ctx, W = g.w, H = g.h, ang = 0;
-    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; }
+    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; draw(); }
     window.addEventListener('resize', resize);
 
     // build a small driving scene: ground grid, ego box, lead objects, scatter
-    var edges = [], points = [];
+    var edges = [];
     function box(x, y, z, w, h, d, arr) {
       var v = [[x-w,y,z-d],[x+w,y,z-d],[x+w,y,z+d],[x-w,y,z+d],
                [x-w,y+h,z-d],[x+w,y+h,z-d],[x+w,y+h,z+d],[x-w,y+h,z+d]];
@@ -134,58 +138,88 @@
     for (var gz = -2; gz <= 26; gz += 2) edges.push([[-6,0,gz],[6,0,gz]]);
     // lane rails
     edges.push([[-1.8,0.02,-2],[-1.8,0.02,26]]); edges.push([[1.8,0.02,-2],[1.8,0.02,26]]);
-    // ego + lead vehicles
-    box(0, 0, 2, 0.9, 0.7, 1.8, edges);
-    box(-1.6, 0, 10, 0.9, 0.7, 1.8, edges);
-    box(1.7, 0, 16, 0.9, 0.8, 2.0, edges);
-    box(0.2, 0, 22, 0.9, 0.7, 1.8, edges);
-    // lidar scatter
-    for (var i = 0; i < 160; i++) {
-      points.push([(Math.random()*2-1)*6, Math.random()*1.6, Math.random()*26]);
+    var roadEnd = edges.length;
+    // Synthetic geometry, with heights and distances in metres.
+    for (var z = -2; z < 25; z += 3) edges.push([[0,0.05,z],[0,0.05,z+1.3]]);
+    var carsStart = edges.length;
+    function car(x,z) {
+      box(x,0,z,0.88,0.87,1.83,edges);
+      box(x,0.87,z-0.18,0.75,0.62,1.09,edges);
     }
-
+    car(0,2);
+    var others = edges.length;
+    car(-3.5,11); car(3.5,16); car(0,22);
+    var pedestrian = edges.length;
+    [[-0.25,0], [0.25,0], [-0.35,1.0],[0.35,1.0]].forEach(function(pt,i) {
+      edges.push([[4.9+pt[0],pt[1],8],[4.9,i<2?0.83:1.36,8]]);
+    });
+    edges.push([[4.9,0.83,8],[4.9,1.55,8]]);
+    box(4.9,1.55,8,0.1,0.2,0.1,edges);
+    var path = [];
+    for (var i=0;i<=32;i++) {
+      var dz=i*0.5, dx=0.42*Math.sin(dz*0.23);
+      path.push([dx-0.68,0.06,3.8+dz],[dx+0.68,0.06,3.8+dz]);
+    }
+    var mode = 'orbit', paused = reduced, visible = false, frame = 0;
+    var pause = document.getElementById('orbit-pause');
+    var views = Array.from(document.querySelectorAll('[data-view]'));
     function draw() {
       ctx.clearRect(0, 0, W, H);
-      var cx = W/2, cy = H*0.52, f = Math.min(W,H)*1.15, dist = 13;
-      var ca = Math.cos(ang), sa = Math.sin(ang), tilt = 0.42;
+      var cx = W/2, cy = H*0.49, f = Math.min(W,H)*1.24, dist = 29;
+      var a0 = mode === 'orbit' ? ang : 0;
+      var ca = Math.cos(a0), sa = Math.sin(a0), tilt = mode === 'bird' ? 1.57 : mode === 'front' ? 0.32 : 0.58;
+      if (mode === 'front') { dist = 21; cy = H*0.35; }
+      if (mode === 'bird') { dist = 49; f = H*1.18; cy = H*0.46; }
       var ct = Math.cos(tilt), st = Math.sin(tilt);
       function proj(v) {
-        var x = v[0], y = v[1], z = v[2] - 8;
+        var x = v[0], y = v[1], z = v[2] - 12;
         var rx = x*ca - z*sa, rz = x*sa + z*ca;       // orbit Y
-        var ry = y*ct - rz*st, rz2 = y*st + rz*ct;    // tilt
+        var ry = y*ct + rz*st, rz2 = rz*ct - y*st;    // tilt
         var zz = rz2 + dist;
         if (zz < 0.5) return null;
         return [cx + f*rx/zz, cy - f*ry/zz, zz];
       }
+      ctx.beginPath();
+      path.filter(function(_,i) { return i%2===0; }).concat(path.filter(function(_,i) {return i%2;}).reverse()).forEach(function(v,i) {
+        var p=proj(v); if (p) ctx[i ? 'lineTo' : 'moveTo'](p[0],p[1]);
+      });
+      ctx.closePath(); ctx.fillStyle='rgba(16,185,157,.24)'; ctx.fill();
       // edges
       for (var i = 0; i < edges.length; i++) {
         var a = proj(edges[i][0]), b = proj(edges[i][1]);
         if (!a || !b) continue;
-        var depth = (a[2]+b[2])/2;
-        var op = Math.max(0.08, Math.min(0.6, 6/depth));
-        ctx.strokeStyle = 'rgba(8,145,178,' + op.toFixed(3) + ')';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = i >= pedestrian ? '#b86415' : i >= others ? '#2573ad' : i >= carsStart ? '#00766c' :
+          i >= roadEnd-2 ? '#479bb3' : '#c4dce6';
+        ctx.lineWidth = i >= carsStart ? 1.65 : i >= roadEnd-2 ? 1.35 : 0.85;
         ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
       }
-      // scatter points
-      for (var j = 0; j < points.length; j++) {
-        var p = proj(points[j]);
-        if (!p) continue;
-        var o = Math.max(0.08, Math.min(0.7, 7/p[2]));
-        ctx.fillStyle = 'rgba(8,145,178,' + o.toFixed(3) + ')';
-        ctx.fillRect(p[0], p[1], 1.6, 1.6);
-      }
     }
-    function loop(){ ang += reduced ? 0 : 0.0035; draw(); requestAnimationFrame(loop); }
-    if (reduced) { ang = 0.6; draw(); } else { loop(); }
+    function update() {
+      cancelAnimationFrame(frame);
+      pause.hidden = mode !== 'orbit';
+      pause.textContent = paused ? '播放' : '暂停';
+      pause.setAttribute('aria-label', paused ? '播放旋转' : '暂停旋转');
+      views.forEach(function(b) { b.setAttribute('aria-pressed', String(b.dataset.view === mode)); });
+      draw();
+      if (visible && !paused && mode === 'orbit') frame = requestAnimationFrame(rotate);
+    }
+    function rotate() { ang += 0.0035; draw(); frame = requestAnimationFrame(rotate); }
+    views.forEach(function(b) { b.onclick = function() { mode = b.dataset.view; update(); }; });
+    pause.onclick = function() { paused = !paused; update(); };
+    ang = 0.58;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function(entries) { visible=entries[0].isIntersecting; update(); }).observe(cv);
+    } else { visible=true; }
+    if ('ResizeObserver' in window) new ResizeObserver(resize).observe(cv);
+    update();
   })();
 
-  /* ---------------- HERO HMI: live driving cockpit ---------------- */
+  /* ---------------- HERO HMI: simulated cockpit ---------------- */
   (function hmiCockpit() {
     var cv = document.getElementById('hmi-canvas');
     if (!cv) return;
     var g = fitCanvas(cv), ctx = g.ctx, W = g.w, H = g.h, t = 0;
-    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; }
+    function resize() { g = fitCanvas(cv); W = g.w; H = g.h; ctx = g.ctx; draw(); }
     window.addEventListener('resize', resize);
     var elSpeed = document.getElementById('hmi-speed'), elAngle = document.getElementById('hmi-angle'),
         elTq = document.getElementById('hmi-torque'), elAc = document.getElementById('hmi-accel'),
@@ -251,12 +285,13 @@
       var sy = (t * 40) % H;
       ctx.fillStyle = 'rgba(127,240,255,0.04)'; ctx.fillRect(0, sy, W, 2);
     }
-    function loop() { t += 0.016; draw(); requestAnimationFrame(loop); }
+    function loop() { if (inHero) { t += 0.016; draw(); } requestAnimationFrame(loop); }
     if (reduced) { draw(); } else { loop(); }
 
-    var cans = ['0x12B STEER_CMD · crc 9B ✓', '0x143 ACC_CMD · state ACTIVE ✓', '0x162 DRIVER_TORQUE · delivered 1', '0x2AB ACC_MODE 8 · set 60', '0x231 WHEEL_SPEED · 60.0 kph'];
+    var cans = ['0x12B STEER_CMD · 转向请求', '0x143 ACC_CMD · 纵向请求', '0x2AB ACC · 巡航状态'];
     var ci = 0, rt = 0;
     function readouts() {
+      if (!inHero) return;
       rt += 0.1;
       var speed = Math.round(62 + Math.sin(rt * 0.35) * 4);
       var angle = Math.sin(rt * 0.5) * 4.2;
@@ -271,62 +306,6 @@
       if (elAcBar) elAcBar.style.width = Math.max(4, Math.min(100, 50 + ac * 30)) + '%';
     }
     if (reduced) { readouts(); } else { setInterval(readouts, 100); setInterval(function () { ci = (ci + 1) % cans.length; if (elCan) elCan.textContent = cans[ci]; }, 1800); }
-  })();
-
-  /* ---------------- CAN ticker ---------------- */
-  (function ticker() {
-    var track = document.getElementById('can-track');
-    if (!track) return;
-    var frames = [
-      '<b>0x12B</b> STEER_CMD torque=+042 crc=9B <span class="ok">✓</span>',
-      '<b>0x143</b> ACC_CMD accel=+0.8 state=ACTIVE <span class="ok">✓</span>',
-      '<b>0x0A1</b> STALK ap_enable=1 counter=7',
-      '<b>0x162</b> DRIVER_TORQUE=+003 delivered=1',
-      '<b>0x2AB</b> ACC_MODE=8 set=60kph',
-      '<b>0x231</b> WHEEL_SPEED fl=60.0 fr=60.0',
-      '<b>0x2B8</b> TARGET d=42.5 vrel=-1.2',
-      '<b>0x147</b> EPS_TORQUE delivered=1 <span class="ok">✓</span>',
-      '<b>gwm.h</b> safety profile=181 limits OK',
-      '<b>0x23D</b> LATERAL_STATE lkas=5'
-    ];
-    var html = frames.map(function (f) { return '<span>' + f + '</span>'; }).join('');
-    track.innerHTML = html + html; // duplicate for seamless -50% loop
-  })();
-
-  /* ---------------- live torque readout ---------------- */
-  (function liveTorque() {
-    var el = document.getElementById('tm-torque');
-    if (!el || reduced) { if (el) el.textContent = '+042'; return; }
-    var t = 0;
-    setInterval(function () {
-      t += 0.05;
-      var v = Math.round(Math.sin(t) * 60 + Math.sin(t * 2.7) * 14);
-      el.textContent = (v >= 0 ? '+' : '-') + ('00' + Math.abs(v)).slice(-3);
-    }, 120);
-  })();
-
-  /* ---------------- animated counters ---------------- */
-  (function counters() {
-    var els = Array.prototype.slice.call(document.querySelectorAll('.count'));
-    function run(el) {
-      var target = parseInt(el.dataset.count, 10) || 0;
-      if (reduced || document.body.classList.contains('preview')) { el.textContent = target; return; }
-      var start = null, dur = 1300;
-      function step(ts) {
-        if (!start) start = ts;
-        var p = Math.min(1, (ts - start) / dur);
-        var eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = Math.round(target * eased);
-        if (p < 1) requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
-    }
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (es) {
-        es.forEach(function (e) { if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } });
-      }, { threshold: 0.4 });
-      els.forEach(function (el) { io.observe(el); });
-    } else { els.forEach(run); }
   })();
 
   /* ---------------- reveal on scroll ---------------- */
@@ -375,36 +354,8 @@
         var open = nav.classList.toggle('open');
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
-      links.forEach(function (a) { a.addEventListener('click', function () { nav.classList.remove('open'); }); });
+      links.forEach(function (a) { a.addEventListener('click', function () { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }); });
     }
   })();
 
-  /* ---------------- quick-start tabs + copy ---------------- */
-  (function tabs() {
-    var btns = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
-    var panels = Array.prototype.slice.call(document.querySelectorAll('.tab-panel'));
-    var copyBtn = document.getElementById('copy-btn');
-    btns.forEach(function (b) {
-      b.addEventListener('click', function () {
-        btns.forEach(function (x) { x.classList.remove('is-active'); });
-        b.classList.add('is-active');
-        panels.forEach(function (p) { p.classList.toggle('is-active', p.id === 'tab-' + b.dataset.tab); });
-      });
-    });
-    if (copyBtn) {
-      copyBtn.addEventListener('click', function () {
-        var p = document.querySelector('.tab-panel.is-active');
-        var code = p && p.querySelector('code');
-        if (!code) return;
-        var text = code.innerText.replace(/^\$ /gm, '');
-        var done = function () { copyBtn.textContent = '已复制 ✓'; setTimeout(function () { copyBtn.textContent = '复制命令'; }, 1600); };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done).catch(function () {});
-        } else {
-          var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
-          ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta);
-        }
-      });
-    }
-  })();
 })();
