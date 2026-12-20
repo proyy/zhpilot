@@ -3,6 +3,8 @@ import raylib_nb as rl
 from enum import IntEnum
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.widgets.offroad_alerts import UpdateAlert, OffroadAlert
+from openpilot.selfdrive.ui.onroad.reality_car import draw_car
+from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, TextAlignment
 from openpilot.system.ui.lib.multilang import tr, trn
@@ -75,11 +77,16 @@ class HomeLayout(Widget):
       self._refresh()
       self.last_refresh = current_time
 
+    if ui_state.reality_view:
+      rl.draw_rectangle_rec(rect, rl.Color(16, 23, 32, 255))
+      if self.current_state == HomeLayoutState.HOME:
+        self._render_standby(rect)
     self._render_header()
 
     # Render content based on current state
     if self.current_state == HomeLayoutState.HOME:
-      self._render_home_content()
+      if not ui_state.reality_view:
+        self._render_home_content()
     elif self.current_state == HomeLayoutState.UPDATE:
       self._render_update_view()
     elif self.current_state == HomeLayoutState.ALERTS:
@@ -159,6 +166,28 @@ class HomeLayout(Widget):
     gui_label(rl.Rectangle(rect.x, center - 90, rect.width, 80), "ZHPilot", 72, rl.WHITE, alignment=TextAlignment.CENTER)
     gui_label(rl.Rectangle(rect.x, center + 20, rect.width, 60), tr("Data sharing off"), 42,
               rl.Color(135, 220, 185, 255), alignment=TextAlignment.CENTER)
+
+  def _render_standby(self, rect):
+    x, y, w, h = rect.x, rect.y, rect.width, rect.height
+    cx, floor = x + w * 0.65, y + h * 0.72
+    # Static studio, independent of sensor or ignition state.
+    blue = rl.Color(104, 178, 255, 255)
+    muted = rl.Color(176, 197, 218, 255)
+    rl.begin_scissor_mode(int(x), int(y), int(w), int(h))
+    rl.draw_circle_gradient(rl.Vector2(cx, floor), 950, rl.Color(62, 118, 183, 175), rl.Color(25, 48, 78, 0))
+    rl.draw_rectangle_gradient_v(int(x), int(floor), int(w), int(y + h - floor + 1),
+                                 rl.Color(48, 69, 95, 170), rl.Color(11, 17, 25, 255))
+    for side in (-1, 1):
+      rl.draw_line_ex(rl.Vector2(cx + side * 270, floor), rl.Vector2(cx + side * 660, y + h), 5, rl.Color(162, 197, 238, 48))
+    draw_car(cx, floor + 86, 605)
+    rl.end_scissor_mode()
+    left = x + 100
+    gui_label(rl.Rectangle(left, y + 257, 680, 72), "ZHPilot", 58, blue, FontWeight.SEMI_BOLD)
+    gui_label(rl.Rectangle(left - 6, y + 337, 720, 188), time.strftime("%H:%M"), 156, rl.WHITE, FontWeight.SEMI_BOLD)
+    gui_label(rl.Rectangle(left, y + 533, 640, 76), time.strftime("%Y  /  %m  /  %d"), 42, muted)
+    rl.draw_rectangle(int(left), int(y + 670), 70, 6, blue)
+    gui_label(rl.Rectangle(left, y + 709, 640, 66), f'Reality View  ·  {tr("Standby")}', 43, rl.WHITE, FontWeight.MEDIUM)
+    gui_label(rl.Rectangle(left, y + 786, 640, 64), tr("Data sharing off"), 34, muted)
 
   def _render_update_view(self):
     self.update_alert.render(self.content_rect)

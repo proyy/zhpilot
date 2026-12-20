@@ -7,6 +7,7 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, F
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.widgets.label import gui_label
 
 SIDEBAR_WIDTH = 300
 METRIC_HEIGHT = 126
@@ -91,8 +92,11 @@ class Sidebar(Widget):
     self._open_settings_callback = open_settings
 
   def _render(self, rect: rl.Rectangle):
-    # Background
-    rl.draw_rectangle_rec(rect, rl.BLACK)
+    if ui_state.reality_view:
+      rl.draw_rectangle_rec(rect, rl.Color(11, 17, 25, 255))
+      rl.draw_rectangle_rounded(SETTINGS_BTN, 0.5, 12, rl.Color(33, 52, 78, 255))
+    else:
+      rl.draw_rectangle_rec(rect, rl.BLACK)
 
     self._draw_buttons(rect)
     self._draw_network_indicator(rect)
@@ -193,6 +197,23 @@ class Sidebar(Widget):
 
   def _draw_metric(self, rect: rl.Rectangle, metric: MetricData, y: float):
     metric_rect = rl.Rectangle(rect.x + METRIC_MARGIN, y, METRIC_WIDTH, METRIC_HEIGHT)
+    if ui_state.reality_view:
+      rl.draw_rectangle_rounded(metric_rect, 0.32, 10, rl.Color(23, 33, 47, 255))
+      available = (metric is self._connect_status or
+                   (ui_state.sm.alive["deviceState"] and ui_state.sm.valid["deviceState"] and
+                    (metric is not self._panda_status or ui_state.sm.alive["pandaStates"])))
+      color = rl.Color(91, 225, 180, 255) if metric.color == Colors.GOOD else metric.color
+      label, value = tr(metric.label), tr(metric.value)
+      if metric is self._panda_status:
+        label = "Panda"
+        value = tr("ONLINE") if ui_state.panda_type != log.PandaState.PandaType.unknown else "--"
+      if not available:
+        value, color = "--", rl.Color(255, 187, 77, 255)
+      xx = metric_rect.x + 22
+      rl.draw_circle(int(xx + 7), int(y + 36), 7, color)
+      gui_label(rl.Rectangle(xx + 25, y + 10, 177, 52), label, 30, rl.Color(177, 197, 218, 255))
+      gui_label(rl.Rectangle(xx, y + 56, 202, 54), value, 38, rl.WHITE, FontWeight.SEMI_BOLD)
+      return
     # Draw colored left edge (clipped rounded rectangle)
     edge_rect = rl.Rectangle(metric_rect.x + 4, metric_rect.y + 4, 100, 118)
     rl.begin_scissor_mode(int(metric_rect.x + 4), int(metric_rect.y), 18, int(metric_rect.height))

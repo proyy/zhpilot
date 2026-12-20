@@ -45,6 +45,7 @@ class CameraView(Widget):
 
     self._new_frame = True
     self.last_connection_attempt: float = 0.0
+    self.frame_received_at = 0.0
 
     self.frame: VisionBuf | None = None
     self._placeholder_color: rl.Color | None = None
@@ -111,26 +112,32 @@ class CameraView(Widget):
     ])
 
   def _render(self, rect: rl.Rectangle):
+    if self._acquire_frame():
+      self._draw_frame(rect)
+    else:
+      self._draw_placeholder(rect)
+
+  def _acquire_frame(self) -> bool:
     if self._switching:
       self._handle_switch()
 
     if self.client is None or not self._ensure_connection():
-      self._draw_placeholder(rect)
-      return
+      return False
 
     # Try to get a new buffer without blocking
     buffer = self.client.recv(timeout_ms=0)
     if buffer:
       self._new_frame = True
       self.frame = buffer
+      self.frame_received_at = rl.get_time()
     elif not self.client.is_connected():
       # ensure we clear the displayed frame when the connection is lost
       self.frame = None
 
-    if not self.frame:
-      self._draw_placeholder(rect)
-      return
+    return self.frame is not None
 
+  def _draw_frame(self, rect: rl.Rectangle):
+    assert self.frame is not None
     transform = self._calc_frame_matrix(rect)
     src_rect = rl.Rectangle(0, 0, float(self.frame.width), float(self.frame.height))
     # Flip cabin camera horizontally
@@ -201,6 +208,7 @@ class CameraView(Widget):
     target_frame = self._target_client.recv(timeout_ms=0)
     if target_frame:
       self.frame = target_frame  # Update current frame to target frame
+      self.frame_received_at = rl.get_time()
       self._complete_switch()
 
   def _complete_switch(self) -> None:

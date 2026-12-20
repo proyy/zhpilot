@@ -4,8 +4,10 @@ from enum import IntEnum
 from collections.abc import Callable
 from openpilot.selfdrive.ui.layouts.settings.developer import DeveloperLayout
 from openpilot.selfdrive.ui.layouts.settings.device import DeviceLayout
+from openpilot.selfdrive.ui.layouts.settings.display import DisplayLayout, ACCENT, INK, SECONDARY
 from openpilot.selfdrive.ui.layouts.settings.software import SoftwareLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
+from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -35,6 +37,7 @@ class PanelType(IntEnum):
   TOGGLES = 2
   SOFTWARE = 3
   DEVELOPER = 4
+  DISPLAY = 5
 
 
 @dataclass
@@ -57,6 +60,7 @@ class SettingsLayout(Widget):
       PanelType.DEVICE: PanelInfo(tr_noop("Device"), DeviceLayout()),
       PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUI(wifi_manager)),
       PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayout()),
+      PanelType.DISPLAY: PanelInfo(tr_noop("Display"), DisplayLayout()),
       PanelType.SOFTWARE: PanelInfo(tr_noop("Software"), SoftwareLayout()),
       PanelType.DEVELOPER: PanelInfo(tr_noop("Developer"), DeveloperLayout()),
     }
@@ -80,7 +84,8 @@ class SettingsLayout(Widget):
     self._draw_current_panel(panel_rect)
 
   def _draw_sidebar(self, rect: rl.Rectangle):
-    rl.draw_rectangle_rec(rect, SIDEBAR_COLOR)
+    reality = ui_state.reality_view
+    rl.draw_rectangle_rec(rect, INK if reality else SIDEBAR_COLOR)
 
     # Close button
     close_btn_rect = rl.Rectangle(
@@ -89,7 +94,7 @@ class SettingsLayout(Widget):
 
     pressed = (rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT) and
                rl.check_collision_point_rec(rl.get_mouse_position(), close_btn_rect))
-    close_color = CLOSE_BTN_PRESSED if pressed else CLOSE_BTN_COLOR
+    close_color = (ACCENT if pressed else rl.Color(35, 47, 64, 255)) if reality else (CLOSE_BTN_PRESSED if pressed else CLOSE_BTN_COLOR)
     rl.draw_rectangle_rounded(close_btn_rect, 1.0, 20, close_color)
 
     icon_color = rl.Color(255, 255, 255, 255) if not pressed else rl.Color(220, 220, 220, 255)
@@ -114,18 +119,23 @@ class SettingsLayout(Widget):
     # Navigation buttons
     y = rect.y + 300
     for panel_type, panel_info in self._panels.items():
-      button_rect = rl.Rectangle(rect.x + 50, y, rect.width - 150, NAV_BTN_HEIGHT)
+      button_rect = rl.Rectangle(rect.x + 32, y, rect.width - 64, NAV_BTN_HEIGHT)
 
       # Button styling
       is_selected = panel_type == self._current_panel
-      text_color = TEXT_SELECTED if is_selected else TEXT_NORMAL
+      text_color = TEXT_SELECTED if is_selected else (SECONDARY if reality else TEXT_NORMAL)
+      if reality and is_selected:
+        rl.draw_rectangle_rounded(rl.Rectangle(button_rect.x, y + 5, button_rect.width, NAV_BTN_HEIGHT - 10), 0.4, 12, ACCENT)
       # Draw button text (right-aligned)
       panel_name = tr(panel_info.name)
-      text_size = measure_text_cached(self._font_medium, panel_name, 65)
+      size = 51 if reality else 65
+      width = button_rect.width - 62
+      size = min(size, int(size * width / max(1, measure_text_cached(self._font_medium, panel_name, size).x)))
+      text_size = measure_text_cached(self._font_medium, panel_name, size)
       text_pos = rl.Vector2(
-        button_rect.x + button_rect.width - text_size.x, button_rect.y + (button_rect.height - text_size.y) / 2
+        button_rect.x + button_rect.width - (31 if reality else 50) - text_size.x, button_rect.y + (button_rect.height - text_size.y) / 2
       )
-      rl.draw_text_ex(self._font_medium, panel_name, text_pos, 65, 0, text_color)
+      rl.draw_text_ex(self._font_medium, panel_name, text_pos, size, 0, text_color)
 
       # Store button rect for click detection
       panel_info.button_rect = button_rect
@@ -133,8 +143,11 @@ class SettingsLayout(Widget):
       y += NAV_BTN_HEIGHT
 
   def _draw_current_panel(self, rect: rl.Rectangle):
+    if ui_state.reality_view:
+      rl.draw_rectangle_rec(rect, INK)
     rl.draw_rectangle_rounded(
-      rl.Rectangle(rect.x + 10, rect.y + 10, rect.width - 20, rect.height - 20), 0.04, 30, PANEL_COLOR
+      rl.Rectangle(rect.x + 10, rect.y + 10, rect.width - 20, rect.height - 20), 0.04, 30,
+      rl.Color(25, 35, 49, 255) if ui_state.reality_view else PANEL_COLOR
     )
     content_rect = rl.Rectangle(rect.x + PANEL_MARGIN, rect.y + 25, rect.width - (PANEL_MARGIN * 2), rect.height - 50)
     # rl.draw_rectangle_rounded(content_rect, 0.03, 30, PANEL_COLOR)

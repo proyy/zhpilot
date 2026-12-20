@@ -4,11 +4,12 @@ from openpilot.cereal import log
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
-from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer
+from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer, get_alert
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
+from openpilot.selfdrive.ui.onroad.reality_view import RealityView
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
@@ -39,9 +40,12 @@ class AugmentedRoadView(CameraView):
     self.view_from_calib = view_frame_from_device_frame.copy()
     self.view_from_wide_calib = view_frame_from_device_frame.copy()
 
-    self._matrix_cache_key = (0, 0.0, 0.0, stream_type)
+    self._matrix_cache_key: tuple | None = None
+    self._calibration_frame = -1
     self._cached_matrix: np.ndarray | None = None
     self._content_rect = rl.Rectangle()
+    self.camera_transform = np.eye(3)
+    self.reality = RealityView()
 
     self.model_renderer = ModelRenderer()
     self._hud_renderer = HudRenderer()
@@ -57,6 +61,13 @@ class AugmentedRoadView(CameraView):
 
     # Update calibration before rendering
     self._update_calibration()
+
+    if ui_state.reality_view:
+      self.reality.render(rect, self)
+      # Always draw the original attention indicator and takeover alerts above the scene.
+      self.driver_state_renderer.render(rect)
+      self.alert_renderer.render(rect)
+      return
 
     # Create inner content area with border padding
     self._content_rect = rl.Rectangle(
@@ -93,7 +104,11 @@ class AugmentedRoadView(CameraView):
     # Draw colored border based on driving state
     self._draw_border(rect)
 
-  def _handle_mouse_press(self, _):
+  def _handle_mouse_press(self, pos):
+    if ui_state.reality_view:
+      alert = get_alert(ui_state.sm)
+      if (alert and alert.status == log.SelfdriveState.AlertStatus.critical) or self.reality.select(pos):
+        return
     if self._click_callback is not None:
       self._click_callback()
 
@@ -124,19 +139,25 @@ class AugmentedRoadView(CameraView):
 
     if self.stream_type != target:
       self.switch_stream(target)
+    elif self._switching:
+      # The speed may cross back before a newly connected camera produces its first frame.
+      self._target_client = None
+      self._target_stream_type = None
+      self._switching = False
 
   def _update_calibration(self):
-    # Update device camera if not already set
+    # Re-evaluate the camera after a disconnect or a switch between device types.
     sm = ui_state.sm
-    if not self.device_camera and sm.seen['narrowRoadCameraState'] and sm.seen['deviceState']:
-      self.device_camera = DEVICE_CAMERAS[(str(sm['deviceState'].deviceType), str(sm['narrowRoadCameraState'].sensor))]
+    if sm.seen['narrowRoadCameraState'] and sm.seen['deviceState']:
+      self.device_camera = DEVICE_CAMERAS.get((str(sm['deviceState'].deviceType), str(sm['narrowRoadCameraState'].sensor)))
 
-    # Check if camera calibration data is available and valid
-    if not (sm.updated["extrinsicsCalibration"] and sm.valid['extrinsicsCalibration']):
+    # Calibration can arrive while a settings page covers this widget.
+    if not sm.valid['extrinsicsCalibration'] or self._calibration_frame == sm.recv_frame['extrinsicsCalibration']:
       return
+    self._calibration_frame = sm.recv_frame['extrinsicsCalibration']
 
     calib = sm['extrinsicsCalibration']
-    if len(calib.rpyCalib) != 3 or calib.calStatus != CALIBRATED:
+    if len(calib.rpyCalib) != 3 or calib.calStatus != CALIBRATED or not np.isfinite(calib.rpyCalib).all():
       return
 
     # Update view_from_calib matrix
@@ -144,7 +165,7 @@ class AugmentedRoadView(CameraView):
     self.view_from_calib = view_frame_from_device_frame @ device_from_calib
 
     # Update wide calibration if available
-    if hasattr(calib, 'wideFromDeviceEuler') and len(calib.wideFromDeviceEuler) == 3:
+    if len(calib.wideFromDeviceEuler) == 3 and np.isfinite(calib.wideFromDeviceEuler).all():
       wide_from_device = rot_from_euler(calib.wideFromDeviceEuler)
       self.view_from_wide_calib = view_frame_from_device_frame @ wide_from_device @ device_from_calib
 
@@ -152,8 +173,7 @@ class AugmentedRoadView(CameraView):
     # Check if we can use cached matrix
     cache_key = (
       ui_state.sm.recv_frame['extrinsicsCalibration'],
-      self._content_rect.width,
-      self._content_rect.height,
+      rect.x, rect.y, rect.width, rect.height, self.device_camera,
       self.stream_type
     )
     if cache_key == self._matrix_cache_key and self._cached_matrix is not None:
@@ -171,8 +191,8 @@ class AugmentedRoadView(CameraView):
     kep = calib_transform @ INF_POINT
 
     # Calculate center points and dimensions
-    x, y = self._content_rect.x, self._content_rect.y
-    w, h = self._content_rect.width, self._content_rect.height
+    x, y = rect.x, rect.y
+    w, h = rect.width, rect.height
     cx, cy = intrinsic[0, 2], intrinsic[1, 2]
 
     # Ensure zoom views the whole area
@@ -206,7 +226,8 @@ class AugmentedRoadView(CameraView):
       [0.0, zoom, (h / 2 + y - y_offset) - (cy * zoom)],
       [0.0, 0.0, 1.0]
     ])
-    self.model_renderer.set_transform(video_transform @ calib_transform)
+    self.camera_transform = video_transform @ calib_transform
+    self.model_renderer.set_transform(self.camera_transform)
 
     return self._cached_matrix
 

@@ -7,6 +7,7 @@ from openpilot.selfdrive.ui.layouts.sidebar import Sidebar, SIDEBAR_WIDTH
 from openpilot.selfdrive.ui.layouts.home import HomeLayout
 from openpilot.selfdrive.ui.layouts.settings.settings import SettingsLayout, PanelType
 from openpilot.selfdrive.ui.onroad.augmented_road_view import AugmentedRoadView
+from openpilot.selfdrive.ui.onroad.alert_renderer import AlertSize, AlertStatus, get_alert
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.selfdrive.ui.layouts.onboarding import OnboardingWindow
 from openpilot.selfdrive.ui.body.layouts.onroad import BodyLayout
@@ -53,6 +54,11 @@ class MainLayout(Widget):
 
   def _render(self, _):
     self._handle_onroad_transition()
+    if ui_state.reality_view and ui_state.started and not ui_state.is_body:
+      alert = get_alert(ui_state.sm)
+      if alert and (alert.size == AlertSize.full or alert.status == AlertStatus.critical):
+        self._set_current_layout(MainState.ONROAD)
+        self._sidebar.set_visible(False)
     self._render_main_content()
 
   def _setup_callbacks(self):

@@ -65,6 +65,7 @@ msgid "Advanced"
 msgstr "Advanced"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Aggressive"
 msgstr "Aggressive"
 
@@ -497,6 +498,7 @@ msgid "Regulatory"
 msgstr "Regulatory"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Relaxed"
 msgstr "Relaxed"
 
@@ -565,6 +567,7 @@ msgid "Software"
 msgstr "Software"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Standard"
 msgstr "Standard"
 
@@ -798,3 +801,119 @@ msgstr[1] "{} minutes ago"
 msgid "✓ SUBSCRIBED"
 msgstr "✓ SUBSCRIBED"
 
+#: openpilot/selfdrive/ui/layouts/settings/settings.py
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Display"
+msgstr "Display"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Driving view"
+msgstr "Driving view"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Classic"
+msgstr "Classic"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Full-screen front camera"
+msgstr "Full-screen front camera"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Front camera and 3D road view"
+msgstr "Front camera and 3D road view"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "The 3D view estimates the road ahead. No 360° camera view is available."
+msgstr "The 3D view estimates the road ahead. No 360° camera view is available."
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Changing the view does not change driving assistance."
+msgstr "Changing the view does not change driving assistance."
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front camera"
+msgstr "Front camera"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Chase"
+msgstr "Chase"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Split"
+msgstr "Split"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front"
+msgstr "Front"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Perception view"
+msgstr "Perception view"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front camera unavailable"
+msgstr "Front camera unavailable"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Waiting for perception"
+msgstr "Waiting for perception"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Reverse · front only"
+msgstr "Reverse · front only"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Assist active"
+msgstr "Assist active"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Override"
+msgstr "Override"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Manual"
+msgstr "Manual"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Unavailable"
+msgstr "Unavailable"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "SET"
+msgstr "SET"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Lead"
+msgstr "Lead"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Steering"
+msgstr "Steering"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Speed"
+msgstr "Speed"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Check left"
+msgstr "Check left"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Check right"
+msgstr "Check right"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Wide camera"
+msgstr "Wide camera"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Camera only"
+msgstr "Camera only"
+
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Standby"
+msgstr "Standby"
+
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Data sharing off"
+msgstr "Data sharing off"

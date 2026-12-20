@@ -65,6 +65,7 @@ msgid "Advanced"
 msgstr "進階"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Aggressive"
 msgstr "積極"
 
@@ -505,6 +506,7 @@ msgid "Regulatory"
 msgstr "法規"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Relaxed"
 msgstr "從容"
 
@@ -573,6 +575,7 @@ msgid "Software"
 msgstr "軟體"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
+#: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Standard"
 msgstr "標準"
 
@@ -893,3 +896,116 @@ msgstr "請熄火後更新"
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Install {} and restart ZHPilot?"
 msgstr "安裝 {} 並重新啟動 ZHPilot？"
+
+#: openpilot/selfdrive/ui/layouts/settings/settings.py
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Display"
+msgstr "顯示"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Driving view"
+msgstr "行車視圖"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Classic"
+msgstr "經典前視"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Full-screen front camera"
+msgstr "全螢幕顯示前方攝影機畫面"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Front camera and 3D road view"
+msgstr "前方攝影機與 3D 道路示意"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "The 3D view estimates the road ahead. No 360° camera view is available."
+msgstr "3D 視圖根據感知結果繪製前方道路，不提供 360° 環景。"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Changing the view does not change driving assistance."
+msgstr "切換視圖不會改變駕駛輔助功能。"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front camera"
+msgstr "前方實拍"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Chase"
+msgstr "跟車視角"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Split"
+msgstr "分割畫面"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front"
+msgstr "前視"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Perception view"
+msgstr "感知示意"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Front camera unavailable"
+msgstr "前視畫面無法使用"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Waiting for perception"
+msgstr "等待感知資料"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Reverse · front only"
+msgstr "倒車中 · 僅前視"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Assist active"
+msgstr "輔助駕駛中"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Override"
+msgstr "人工介入"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Manual"
+msgstr "手動駕駛"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Unavailable"
+msgstr "無法使用"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "SET"
+msgstr "設定"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Lead"
+msgstr "前車"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Steering"
+msgstr "轉向"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Speed"
+msgstr "縱向"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Check left"
+msgstr "注意左側"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Check right"
+msgstr "注意右側"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Wide camera"
+msgstr "廣角實拍"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Camera only"
+msgstr "僅前視"
+
+#: openpilot/selfdrive/ui/layouts/home.py
+msgid "Standby"
+msgstr "待機"

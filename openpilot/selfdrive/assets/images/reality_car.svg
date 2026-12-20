@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="1400" viewBox="-100 -15 1200 1400">
+  <!-- Original ZHPilot SUV. Rasterize at native dimensions with resvg.
+       First 970 rows: car. Below: overlays for brake lights and turn signals. -->
+  <defs>
+    <linearGradient id="paint">
+      <stop stop-color="#687786"/>
+      <stop offset=".025" stop-color="#acb9c7"/>
+      <stop offset=".065" stop-color="#e1e9ef"/>
+      <stop offset=".14" stop-color="#fff"/>
+      <stop offset=".32" stop-color="#fafbff"/>
+      <stop offset=".69" stop-color="#e0e6ed"/>
+      <stop offset=".87" stop-color="#f9fafc"/>
+      <stop offset=".95" stop-color="#c7d2de"/>
+      <stop offset=".98" stop-color="#8a99a9"/>
+      <stop offset="1" stop-color="#455260"/>
+    </linearGradient>
+    <linearGradient id="tail" x2="0" y2="1">
+      <stop stop-color="#67788b"/>
+      <stop offset=".23" stop-color="#afbdcb"/>
+      <stop offset=".5" stop-color="#e0e6ed"/>
+      <stop offset=".73" stop-color="#f5f9fd"/>
+      <stop offset=".78" stop-color="#fff"/>
+      <stop offset=".82" stop-color="#d2dce5"/>
+      <stop offset="1" stop-color="#6c7b89"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".4" x2=".56" y2="1">
+      <stop stop-color="#050a11"/>
+      <stop offset=".22" stop-color="#182639"/>
+      <stop offset=".64" stop-color="#304356"/>
+      <stop offset=".98" stop-color="#0d141d"/>
+    </linearGradient>
+    <linearGradient id="sky" x1=".15" x2=".86" y2="1">
+      <stop stop-color="#a7becf"/>
+      <stop offset=".45" stop-color="#51677e"/>
+      <stop offset=".8" stop-color="#1e3041"/>
+      <stop offset="1" stop-color="#111923"/>
+    </linearGradient>
+    <linearGradient id="trim" x2="0" y2="1">
+      <stop stop-color="#818c96"/>
+      <stop offset=".06" stop-color="#e1e9f2"/>
+      <stop offset=".09" stop-color="#f9ffff"/>
+      <stop offset=".15" stop-color="#384552"/>
+      <stop offset=".26" stop-color="#171d25"/>
+      <stop offset=".62" stop-color="#36434f"/>
+      <stop offset=".86" stop-color="#121d27"/>
+      <stop offset="1" stop-color="#02060b"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="#f5ffff"/>
+      <stop offset=".15" stop-color="#788da1"/>
+      <stop offset=".33" stop-color="#273443"/>
+      <stop offset=".72" stop-color="#9cb0bf"/>
+      <stop offset=".9" stop-color="#fcfcff"/>
+      <stop offset="1" stop-color="#4d5a63"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#180d1a"/>
+      <stop offset=".14" stop-color="#551225"/>
+      <stop offset=".33" stop-color="#e40028"/>
+      <stop offset=".46" stop-color="#5c0016"/>
+      <stop offset="1" stop-color="#110d16"/>
+    </linearGradient>
+    <linearGradient id="tread">
+      <stop stop-color="#060c14"/>
+      <stop offset=".09" stop-color="#25303d"/>
+      <stop offset=".15" stop-color="#0a121b"/>
+      <stop offset=".77" stop-color="#080f16"/>
+      <stop offset="1" stop-color="#030509"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#010308" stop-opacity=".96"/>
+      <stop offset=".68" stop-color="#010309" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#01030a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ff1019" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#ff0b10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amber">
+      <stop stop-color="#ff9705"/>
+      <stop offset="1" stop-color="#ff7900" stop-opacity="0"/>
+    </radialGradient>
+    <g id="runningLight">
+      <path fill="url(#light)" d="M49 462 Q83 449 180 456 L308 467 L330 486 L298 525 Q230 530 98 526 Q46 527 49 462Z"/>
+      <path fill="#ff163b" d="M51 470 Q84 457 181 465 L310 475 L306 486 L119 479 L99 500 L83 500Z"/>
+      <path fill="none" stroke="#ff994f" stroke-width="3" d="M56 471 Q85 460 180 468 L289 475"/>
+      <path fill="none" stroke="#fd1b38" stroke-width="8" d="M60 489 L76 510 L274 513 L299 487"/>
+      <path fill="#170e19" d="M115 487 L283 493 L270 507 L102 504Z"/>
+      <path stroke="#b6414f" stroke-width="10" stroke-dasharray="3 6" d="M117 495 L272 499"/>
+      <path stroke="#0b0c13" stroke-width="3" d="M165 455 L167 528"/>
+    </g>
+    <g id="wheel">
+      <ellipse cx="139" cy="870" rx="215" ry="63" fill="url(#shadow)"/>
+      <path fill="url(#tread)" d="M58 641 L227 658 L214 850 Q212 875 194 877 Q120 884 79 876 Q64 871 61 842Z"/>
+      <path stroke="#222b36" stroke-width="4" d="M76 794 L81 871 M95 791 L98 877 M167 820 L166 878 M195 820 L193 874"/>
+    </g>
+    <g id="mirror">
+      <path fill="#141a24" d="M136 222 L69 206 L11 203 Q2 202 0 181 Q-3 149 15 145 Q65 137 79 153 L155 190Z"/>
+      <path fill="url(#sky)" d="M11 153 Q48 143 65 152 Q76 155 75 190 L68 198 L13 195 Q6 194 7 167Z"/>
+      <path fill="#ecf4fa" d="M0 170 Q0 145 9 143 Q45 131 72 144 L87 156 Q49 139 4 151Z"/>
+    </g>
+    <g id="rail">
+      <path fill="url(#trim)" stroke="#637387" stroke-width="2" d="M133 216 L189 20 L210 16 L164 217Z"/>
+      <path fill="#bfcbd7" d="M143 207 L189 24 L199 21 L155 209Z"/>
+      <path fill="#fff" d="M141 210 L189 22 L192 22 L147 210Z"/>
+    </g>
+    <g id="bumper">
+      <path fill="#101821" d="M52 696 L175 720 L227 785 L87 773 Q55 768 52 696Z"/>
+      <path fill="#c90027" d="M68 716 L168 732 L182 747 L76 735Z"/>
+      <path stroke="#ff5455" stroke-width="3" d="M72 722 L166 736"/>
+      <path fill="#06090e" stroke="#52606e" stroke-width="3" d="M97 775 L197 786 L220 812 L121 801Z"/>
+      <path stroke="#58606d" stroke-width="2" d="M125 785 L192 793 M130 792 L198 800"/>
+      <circle cx="131" cy="675" r="6" fill="none" stroke="#8596a7" stroke-width="2"/>
+    </g>
+    <g id="indicator">
+      <ellipse cx="185" cy="497" rx="181" ry="62" fill="url(#amber)"/>
+      <path fill="#ff9e00" d="M67 483 L288 490 L272 510 L87 507Z"/>
+      <path fill="#fff59c" d="M76 489 L281 494 L272 505 L87 501Z"/>
+    </g>
+    <g id="brakeSide">
+      <ellipse cx="171" cy="483" rx="244" ry="79" fill="url(#glow)"/>
+      <path fill="none" stroke="#ff0808" stroke-width="19" d="M54 475 Q104 464 179 471 L310 480"/>
+      <path fill="none" stroke="#ffcfbf" stroke-width="9" d="M54 475 Q104 464 179 471 L310 480"/>
+      <path fill="none" stroke="#ff695a" stroke-width="10" d="M60 489 L76 510 L274 513 L299 487"/>
+    </g>
+    <g id="brake">
+      <ellipse cx="500" cy="254" rx="225" ry="48" fill="url(#glow)"/>
+      <path stroke="#ff1514" stroke-width="17" d="M347 254 H653"/>
+      <path stroke="#ffcec6" stroke-width="8" d="M347 254 H653"/>
+    </g>
+  </defs>
+  <!-- Ground contact, wheels and mirrors. -->
+  <ellipse cx="500" cy="770" rx="599" ry="180" fill="url(#shadow)"/>
+  <ellipse cx="500" cy="664" rx="578" ry="277" fill="url(#shadow)"/>
+  <path fill="#060911" d="M60 651 L940 651 L876 825 L718 857 H282 L124 825Z"/>
+  <use xlink:href="#wheel"/>
+  <use xlink:href="#wheel" transform="translate(1000) scale(-1 1)"/>
+  <use xlink:href="#mirror"/>
+  <use xlink:href="#mirror" transform="translate(1000) scale(-1 1)"/>
+
+  <!-- Upper body and glass roof. -->
+  <path fill="url(#paint)" stroke="#475768" stroke-width="2" d="M53 449 L85 233 L143 65 Q152 17 194 12 Q500 -12 806 12 Q848 17 857 65 L915 233 L947 449Z"/>
+  <path fill="#121b29" d="M70 359 L91 216 L155 61 L183 50 L120 343Z M930 359 L909 216 L845 61 L817 50 L880 343Z"/>
+  <path fill="url(#paint)" d="M84 354 L164 57 Q171 24 206 21 Q500 0 794 21 Q829 24 836 57 L916 354Z"/>
+  <path fill="#071120" stroke="#fff" stroke-width="4" d="M177 167 L206 48 Q216 28 251 28 Q500 14 749 28 Q784 28 794 48 L823 167 Q500 154 177 167Z"/>
+  <path fill="url(#sky)" d="M187 158 L214 51 Q220 35 252 36 Q500 23 748 36 Q780 35 786 51 L813 158 Q500 145 187 158Z"/>
+  <path fill="#ddf4ff" opacity=".12" d="M215 48 Q226 33 398 31 L302 154 L188 158Z"/>
+  <path fill="#0b1626" d="M199 96 Q500 84 801 96 L802 104 Q500 93 198 104Z"/>
+  <use xlink:href="#rail"/>
+  <use xlink:href="#rail" transform="translate(1000) scale(-1 1)"/>
+  <path fill="#aab5c2" d="M474 199 L492 161 Q500 145 508 161 L526 199Z"/>
+  <path fill="#fff" d="M476 196 L494 160 Q500 149 500 168 V196Z"/>
+
+  <!-- Tinted rear glass and spoiler. -->
+  <path fill="#09101b" stroke="#3e4c5b" stroke-width="4" d="M65 411 L101 215 Q500 182 899 215 L935 411 L866 500 L134 500Z"/>
+  <path fill="url(#glass)" d="M113 371 L146 247 Q500 228 854 247 L887 371 Q887 414 837 426 Q500 449 163 426 Q113 414 113 371Z"/>
+  <path fill="#bfd4e8" opacity=".08" d="M140 271 L436 255 L266 432 L164 426 Q113 414 113 371Z M727 251 L837 255 L737 432 L612 437Z"/>
+  <path fill="none" stroke="#121c29" stroke-width="2" opacity=".45" d="M149 297 H851 M144 316 H856 M139 335 H861 M134 354 H866 M129 373 H871 M139 392 H861 M149 411 H851"/>
+  <path fill="#080f18" stroke="#65717b" stroke-width="2" d="M469 416 L794 409 L794 416 L578 431 H476Z"/>
+  <path fill="#101924" d="M125 231 Q500 211 875 231 L845 260 Q500 278 155 260Z"/>
+  <path fill="url(#paint)" d="M94 236 L129 204 Q500 181 871 204 L906 236 L850 251 Q500 240 150 251Z"/>
+  <path fill="none" stroke="#fff" stroke-width="5" d="M117 232 Q500 211 883 232"/>
+  <path fill="#850f25" stroke="#260f1b" stroke-width="3" d="M336 249 H664 L654 260 H346Z"/>
+
+  <!-- Rear quarters, hatch and edge-to-edge tail lights. -->
+  <path fill="url(#paint)" d="M37 673 L38 473 Q49 431 68 390 L90 292 L93 371 L142 441 H858 L907 371 L910 292 L932 390 Q951 431 962 473 L963 673 L878 744 H122Z"/>
+  <path fill="#fcfeff" d="M46 461 L91 394 L141 447 Q79 444 46 461Z M954 461 L909 394 L859 447 Q921 444 954 461Z"/>
+  <path fill="url(#tail)" d="M169 487 L831 487 L850 614 L814 674 Q500 699 186 674 L150 614Z"/>
+  <path fill="#090f17" d="M47 458 Q130 436 218 447 Q500 460 782 447 Q870 436 953 458 L944 524 Q899 540 776 535 L698 510 Q500 516 302 510 L224 535 Q101 540 56 524Z"/>
+  <path fill="#ff1536" d="M275 470 Q500 479 725 470 L724 483 Q500 492 276 483Z"/>
+  <path fill="none" stroke="#ffb2a5" stroke-width="2" d="M280 473 Q500 482 720 473"/>
+  <use xlink:href="#runningLight"/>
+  <use xlink:href="#runningLight" transform="translate(1000) scale(-1 1)"/>
+  <path stroke="#586779" fill="none" stroke-width="3" d="M167 533 L150 614 L186 674 Q500 699 814 674 L850 614 L833 533"/>
+  <path fill="url(#chrome)" stroke="#394a5e" stroke-width="2" d="M460 503 H541 L491 535 H539 L531 544 H460 L510 512 H451Z"/>
+  <path fill="#8c9ba9" d="M243 550 L757 550 L674 647 H326Z"/>
+  <path fill="#566677" d="M273 557 H727 L659 641 H341Z"/>
+  <g transform="translate(70 83) scale(.86)">
+    <rect x="347" y="561" width="306" height="86" rx="8" fill="#16212e"/>
+    <rect x="352" y="566" width="296" height="76" rx="5" fill="#f5faff"/>
+    <!-- Outlined plate lettering, independent of installed fonts. -->
+    <path stroke="#18293a" fill="none" stroke-width="7" d="M377 584 H404 L377 624 H405 M418 580 V628 M442 580 V628 M418 603 H442 M461 628 V584 H479 Q490 584 490 595 Q490 605 479 605 H461 M506 580 V628 M523 580 V624 H549 M574 584 Q561 584 561 595 V613 Q561 624 574 624 Q587 624 587 613 V595 Q587 584 574 584 M597 584 H627 M612 584 V628"/>
+  </g>
+  <path fill="none" stroke="#f9fdff" stroke-width="5" d="M55 631 L166 639 M945 631 L834 639"/>
+
+  <!-- Bumper, reflectors and skid plate. -->
+  <path fill="url(#trim)" d="M38 655 Q500 741 962 655 L953 755 Q944 802 887 813 Q500 867 113 813 Q56 802 47 755Z"/>
+  <path fill="url(#paint)" d="M36 631 L162 649 L186 677 Q500 702 814 677 L838 649 L964 631 L968 689 L949 744 L921 715 L817 715 L756 761 H244 L183 715 H79 L51 744 L32 689Z"/>
+  <path fill="#566777" d="M202 702 Q500 728 798 702 L756 761 H244Z"/>
+  <path fill="#16202d" d="M225 714 Q500 738 775 714 L749 749 Q500 774 251 749Z"/>
+  <path fill="url(#chrome)" d="M213 773 Q500 790 787 773 L753 824 Q500 849 247 824Z"/>
+  <path fill="#15202e" d="M264 789 Q500 803 736 789 L718 809 Q500 826 282 809Z"/>
+  <use xlink:href="#bumper"/>
+  <use xlink:href="#bumper" transform="translate(1000) scale(-1 1)"/>
+
+  <!-- Texture atlas. Offsets in viewBox units relative to body. -->
+  <use xlink:href="#brake" transform="translate(0 756)"/>
+  <g transform="translate(0 667)">
+    <use xlink:href="#brakeSide"/>
+    <use xlink:href="#brakeSide" transform="translate(1000) scale(-1 1)"/>
+  </g>
+  <g transform="translate(0 808)">
+    <use xlink:href="#indicator"/>
+    <use xlink:href="#indicator" transform="translate(1000) scale(-1 1)"/>
+  </g>
+</svg>
