@@ -392,7 +392,7 @@ class Panda:
     # wait up to 15 seconds
     for _ in range(15*10):
       try:
-        self.connect(claim=False, wait=True)
+        self.connect(claim=False, wait=False)
         success = True
         break
       except Exception:
@@ -411,7 +411,8 @@ class Panda:
     assert mcu_type is not None, "must set valid mcu_type to flash"
 
     # confirm flasher is present
-    assert Panda.flasher_present(handle)
+    if not Panda.flasher_present(handle):
+      raise RuntimeError("Panda bootstub did not confirm flasher mode")
 
     # determine sectors to erase
     apps_sectors_cumsum = accumulate(mcu_type.config.sector_sizes[1:])
@@ -436,7 +437,9 @@ class Panda:
     STEP = 0x200
     logger.info("flash: flashing")
     for i in range(0, len(code), STEP):
-      handle.bulkWrite(2, code[i:i + STEP])
+      block = code[i:i + STEP]
+      if handle.bulkWrite(2, block) != len(block):
+        raise IOError("Short Panda firmware write")
 
     # reset
     logger.info("flash: resetting")

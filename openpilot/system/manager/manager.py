@@ -176,12 +176,13 @@ def manager_thread(updater: ManualUpdater) -> bool:
         params.put("LastManagerExitReason", f"{param} {datetime.datetime.now()}", block=True)
         cloudlog.warning(f"Shutting down manager - {param} set")
 
-    if shutdown:
+    flashing = params.get_bool("PandaFirmwareBusy")
+    if shutdown and not flashing:
       return False
 
     panda_ok = not sm.seen["pandaStates"] or (sm.alive["pandaStates"] and sm.valid["pandaStates"])
     parked = not started and not ignition and panda_ok and sm.alive["deviceState"] and sm.valid["deviceState"]
-    if updater.tick(parked):
+    if updater.tick(parked and not flashing):
       return True
 
 

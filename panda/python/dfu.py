@@ -1,3 +1,4 @@
+import contextlib
 import os
 import usb1
 import struct
@@ -10,14 +11,19 @@ from .constants import FW_PATH, McuType
 
 
 class PandaDFU:
-  def __init__(self, dfu_serial: str | None, *, spi_only: bool = False):
-    # try USB, then SPI
+  def __init__(self, dfu_serial: str | None, *, spi_only: bool = False, usb_only: bool = False):
+    if usb_only and (spi_only or not dfu_serial):
+      raise ValueError("USB recovery requires one explicit DFU serial")
     handle: BaseSTBootloaderHandle | None
     self._context, handle = (None, None) if spi_only else PandaDFU.usb_connect(dfu_serial)
-    if handle is None:
+    if handle is None and not usb_only:
+      if self._context is not None:
+        self._context.close()
       self._context, handle = PandaDFU.spi_connect(dfu_serial)
 
     if handle is None:
+      if self._context is not None:
+        self._context.close()
       raise Exception(f"failed to open DFU device {dfu_serial}")
 
     self._handle: BaseSTBootloaderHandle = handle
@@ -44,12 +50,18 @@ class PandaDFU:
     for device in context.getDeviceList(skip_on_error=True):
       if device.getVendorID() == 0x0483 and device.getProductID() == 0xdf11:
         try:
-          this_dfu_serial = device.open().getASCIIStringDescriptor(3)
+          with contextlib.closing(device.open()) as desc:
+            this_dfu_serial = desc.getASCIIStringDescriptor(3)
         except Exception:
           continue
 
         if this_dfu_serial == dfu_serial or dfu_serial is None:
-          handle = STBootloaderUSBHandle(device, device.open())
+          with contextlib.ExitStack() as cleanup:
+            cleanup.callback(context.close)
+            raw = device.open()
+            cleanup.callback(raw.close)
+            handle = STBootloaderUSBHandle(device, raw)
+            cleanup.pop_all()
           break
 
     return context, handle
@@ -78,7 +90,8 @@ class PandaDFU:
         for device in context.getDeviceList(skip_on_error=True):
           if device.getVendorID() == 0x0483 and device.getProductID() == 0xdf11:
             try:
-              dfu_serials.append(device.open().getASCIIStringDescriptor(3))
+              with contextlib.closing(device.open()) as desc:
+                dfu_serials.append(desc.getASCIIStringDescriptor(3))
             except Exception:
               pass
     except Exception:
@@ -103,7 +116,8 @@ class PandaDFU:
     try:
       uid_base = struct.unpack("H" * 6, bytes.fromhex(st))
       if mcu_type == McuType.H7:
-        return binascii.hexlify(struct.pack("!HHH", uid_base[1] + uid_base[5], uid_base[0] + uid_base[4], uid_base[3])).upper().decode("utf-8")
+        return binascii.hexlify(struct.pack("!HHH", (uid_base[1] + uid_base[5]) & 0xffff,
+                                            (uid_base[0] + uid_base[4]) & 0xffff, uid_base[3])).upper().decode("utf-8")
     except struct.error:
       return None
 

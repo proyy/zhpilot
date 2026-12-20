@@ -17,6 +17,8 @@ def validate_app(app: bytes, version: bytes) -> None:
   size = int.from_bytes(app[:4], "little")
   if not (20 < size == len(app) - 128 and len(app) < sum(H7.sector_sizes[1:]) and app[size-8:size-4] == b"VERS"):
     raise ValueError("Invalid H7 application length or trailer")
+  if int.from_bytes(app[size-4:size], "little") < 2:
+    raise ValueError("Unsupported H7 image format")
   if zlib.crc32(app[:size-12]) != int.from_bytes(app[size-12:size-8], "little"):
     raise ValueError("Corrupt H7 application")
   if version + b"\0" not in app[:size-12]:

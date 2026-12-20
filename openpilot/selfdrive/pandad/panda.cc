@@ -14,19 +14,19 @@ const bool PANDAD_MAXOUT = getenv("PANDAD_MAXOUT") != nullptr;
 
 Panda::Panda(std::string serial) {
   handle = std::make_unique<PandaHandle>(serial);
-#ifdef PANDAD_USB
-  LOGW("connected to %s over USB", serial.c_str());
   hw_type = get_hw_type();
-  // Never configure an unverified board, even when launched without the wrapper.
-  if (hw_type != cereal::PandaState::PandaType::RED_PANDA || !up_to_date()) {
-    throw std::runtime_error("USB Panda hardware or firmware mismatch");
+  using Type = cereal::PandaState::PandaType;
+#ifdef PANDAD_USB
+  const bool supported = hw_type == Type::RED_PANDA;
+#else
+  const bool supported = hw_type == Type::TRES || hw_type == Type::CUATRO;
+#endif
+  // Re-check on the native handle before configuring CAN. Discovery and
+  // flashing use a separate handle that has already been closed.
+  if (!supported || !up_to_date()) {
+    throw std::runtime_error("Panda hardware or firmware mismatch");
   }
   set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
-#else
-  LOGW("connected to %s over SPI", serial.c_str());
-
-  hw_type = get_hw_type();
-#endif
   can_reset_communications();
 }
 
@@ -124,7 +124,7 @@ bool Panda::up_to_date() {
 #ifdef PANDAD_USB
     const std::string paths[] = {util::getenv("PANDA_FW_PATH", "../../../panda/board/obj/panda_h7.bin.signed")};
 #else
-    const std::string paths[] = {"../../../panda/board/obj/panda.bin.signed", "../../../panda/board/obj/panda_h7.bin.signed"};
+    const std::string paths[] = {"../../../panda/board/obj/panda_h7.bin.signed"};
 #endif
     for (const auto &path : paths) {
       auto content = util::read_file(path);

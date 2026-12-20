@@ -1,4 +1,5 @@
 import struct
+import time
 
 from .base import BaseHandle, BaseSTBootloaderHandle, TIMEOUT
 from .constants import McuType
@@ -42,17 +43,29 @@ class STBootloaderUSBHandle(BaseSTBootloaderHandle):
         sector_count = sum([int(s.split('*')[0]) for s in desc.split('/')[-1].split(',')])
         break
     mcu_by_sector_count = {m.config.sector_count: m for m in McuType}
-    assert sector_count in mcu_by_sector_count, f"Unkown MCU: {sector_count=}"
+    if sector_count not in mcu_by_sector_count:
+      raise RuntimeError(f"Unknown DFU MCU: {sector_count=}")
     self._mcu_type = mcu_by_sector_count[sector_count]
 
+  def _write(self, request: int, block: int, data: bytes) -> None:
+    if self._libusb_handle.controlWrite(0x21, request, block, 0, data, timeout=5000) != len(data):
+      raise IOError("Short USB DFU write")
+
   def _status(self) -> None:
-    while 1:
-      dat = self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6)
-      if dat[1] == 0:
-        break
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+      dat = self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6, timeout=2000)
+      if len(dat) != 6 or dat[0] or dat[4] == 0xa:
+        raise RuntimeError(f"USB DFU error: {dat!r}")
+      if dat[4] in (2, 5):
+        return
+      if dat[4] not in (3, 4, 6, 7):
+        raise RuntimeError(f"Unexpected USB DFU state: {dat[4]}")
+      time.sleep(min(0.5, max(0.001, int.from_bytes(dat[1:4], "little") / 1000)))
+    raise TimeoutError("USB DFU operation timed out")
 
   def _erase_page_address(self, address: int) -> None:
-    self._libusb_handle.controlWrite(0x21, self.DFU_DNLOAD, 0, 0, b"\x41" + struct.pack("I", address))
+    self._write(self.DFU_DNLOAD, 0, b"\x41" + struct.pack("I", address))
     self._status()
 
   def get_mcu_type(self):
@@ -63,20 +76,21 @@ class STBootloaderUSBHandle(BaseSTBootloaderHandle):
 
   def clear_status(self):
     # Clear status
-    stat = self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6)
+    stat = self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6, timeout=2000)
+    if len(stat) != 6:
+      raise RuntimeError("Short USB DFU status")
     if stat[4] == 0xa:
-      self._libusb_handle.controlRead(0x21, self.DFU_CLRSTATUS, 0, 0, 0)
+      self._write(self.DFU_CLRSTATUS, 0, b"")
     elif stat[4] == 0x9:
-      self._libusb_handle.controlWrite(0x21, self.DFU_ABORT, 0, 0, b"")
-      self._status()
-    stat = str(self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6))
+      self._write(self.DFU_ABORT, 0, b"")
+    self._status()
 
   def close(self):
     self._libusb_handle.close()
 
   def program(self, address, dat):
     # Set Address Pointer
-    self._libusb_handle.controlWrite(0x21, self.DFU_DNLOAD, 0, 0, b"\x21" + struct.pack("I", address))
+    self._write(self.DFU_DNLOAD, 0, b"\x21" + struct.pack("I", address))
     self._status()
 
     # Program
@@ -85,14 +99,14 @@ class STBootloaderUSBHandle(BaseSTBootloaderHandle):
     for i in range(len(dat) // bs):
       ldat = dat[i * bs:(i + 1) * bs]
       print("programming %d with length %d" % (i, len(ldat)))
-      self._libusb_handle.controlWrite(0x21, self.DFU_DNLOAD, 2 + i, 0, ldat)
+      self._write(self.DFU_DNLOAD, 2 + i, ldat)
       self._status()
 
   def jump(self, address):
-    self._libusb_handle.controlWrite(0x21, self.DFU_DNLOAD, 0, 0, b"\x21" + struct.pack("I", address))
+    self._write(self.DFU_DNLOAD, 0, b"\x21" + struct.pack("I", address))
     self._status()
     try:
-      self._libusb_handle.controlWrite(0x21, self.DFU_DNLOAD, 2, 0, b"")
-      _ = str(self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6))
+      self._write(self.DFU_DNLOAD, 2, b"")
+      _ = str(self._libusb_handle.controlRead(0x21, self.DFU_GETSTATUS, 0, 0, 6, timeout=2000))
     except Exception:
       pass

@@ -1,97 +1,246 @@
 #!/usr/bin/env python3
-# Internal SPI recovery on comma hardware; read-only discovery and verification on USB hosts.
+"""Verify the selected board before handing it to native pandad."""
+import contextlib
 import os
+import re
 import signal
 import struct
 import subprocess
 import time
 from pathlib import Path
 
-from panda import FW_PATH, McuType, Panda, PandaDFU
+from panda import FW_PATH, McuType, Panda, PandaDFU, PandaProtocolMismatch
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.pandad.firmware import validate_app, verify_firmware
 
+# release-tizi-staging (33a253cf6) predates the packed flags in openpilot 1.0.
+LEGACY_HEALTH = 0xbe6ad9d2
+PACKETS = struct.pack("<II", Panda.HEALTH_PACKET_VERSION, Panda.CAN_PACKET_VERSION)
 
-def usb_panda_ready(requested: str | None, firmware: Path) -> str:
-  """Verify the exact board without issuing any writes, resets or flash commands."""
+
+@contextlib.contextmanager
+def firmware_change():
+  params = Params()
+  params.put_bool("PandaFirmwareBusy", True, block=True)
+  try:
+    if not params.get_bool("IsOffroad") or params.get("UpdaterState") in ("preparing", "restarting"):
+      raise RuntimeError("Panda update deferred until parked and software update complete")
+    yield
+  finally:
+    params.put_bool("PandaFirmwareBusy", False, block=True)
+
+
+def read(handle, request, size):
+  data = handle.controlRead(Panda.REQUEST_IN, request, 0, 0, size)
+  if len(data) != size:
+    raise RuntimeError(f"Short Panda response to {request:#x}")
+  return bytes(data)
+
+
+def check_parked(handle, versions):
+  health_version, _ = struct.unpack("<II", versions)
+  if health_version == Panda.HEALTH_PACKET_VERSION:
+    flags = Panda.HEALTH_STRUCT.unpack(read(handle, 0xd2, Panda.HEALTH_STRUCT.size))[8]
+    busy = flags & (Panda.HEALTH_FLAG_IGNITION_LINE | Panda.HEALTH_FLAG_IGNITION_CAN | Panda.HEALTH_FLAG_CONTROLS_ALLOWED)
+  elif health_version == LEGACY_HEALTH:
+    # Eight uint32 fields, ignition line/CAN, controls, ... lateral and longitudinal.
+    health = read(handle, 0xd2, 61)
+    busy = any(health[32:35]) or any(health[59:61])
+  else:
+    raise RuntimeError("Unknown Panda health format, cannot verify ignition state")
+  if busy:
+    raise RuntimeError("Panda firmware update waiting for ignition and controls to turn off")
+
+
+def check_app(handle, expected):
+  versions = read(handle, 0xdd, 8)
+  if read(handle, 0xd3, 64) + read(handle, 0xd4, 64) == expected:
+    if versions != PACKETS:
+      raise RuntimeError("Panda packet versions disagree with the matching application")
+    return True
+  check_parked(handle, versions)
+  return False
+
+
+def check_identity(handle, serial, internal):
+  hw = read(handle, 0xc1, 1)
+  if hw not in (Panda.INTERNAL_DEVICES if internal else (Panda.HW_TYPE_RED_PANDA,)):
+    raise RuntimeError("Unexpected Panda hardware on selected transport")
+  if read(handle, 0xc3, 12).hex() != serial.lower():
+    raise RuntimeError("Panda UID changed during firmware update")
+
+
+def enter_loader(handle, *, dfu):
+  # A reset may disconnect before the control transfer completes. The next
+  # observation must identify the expected device in its new mode.
+  with contextlib.suppress(Exception):
+    handle.controlWrite(Panda.REQUEST_IN, 0xd1, 0 if dfu else 1, 0, b"", timeout=2000, expect_disconnect=True)
+
+
+class UsbUpdater:
+  """Pin a single Red Panda across app, bootstub, DFU and re-enumeration."""
+  def __init__(self, serial):
+    self.serial = serial
+    self.requested = False
+    self.written = False
+    self.dfu_serial = None
+    self.dfu_deadline = 0.
+    self.recovered = False
+    self.write_failed = False
+
+  def update(self, handle, serial, bootstub, firmware):
+    if not PC:
+      raise RuntimeError("USB updates are disabled on internal SPI hardware")
+    check_identity(handle, serial, False)
+    self.serial = serial
+    with firmware_change():
+      _, app = verify_firmware()
+      if firmware.read_bytes() != app:
+        raise RuntimeError("Only the H7 image in this build's manifest may be flashed")
+      if self.write_failed:
+        raise RuntimeError("Interrupted USB write, refusing another erase")
+      if not bootstub:
+        if self.requested or self.written:
+          raise RuntimeError("USB Panda still mismatched after update, not repeating reset")
+        check_parked(handle, read(handle, 0xdd, 8))
+        self.requested = True
+        cloudlog.warning("USB Panda: entering bootstub for firmware update")
+        enter_loader(handle, dfu=False)
+      elif not self.written:
+        cloudlog.warning("USB Panda: writing verified H7 application")
+        self.write_failed = True
+        Panda.flash_static(handle, app, McuType.H7)
+        self.write_failed = False
+        self.written = True
+      elif not self.recovered and not self.dfu_serial:
+        # Only a known board that returned to its bootstub after an app write
+        # may receive the matching bootstub. Never adopt a generic STM32 DFU.
+        if not Panda.flasher_present(handle):
+          raise RuntimeError("Missing Panda flasher response")
+        target = PandaDFU.st_serial_to_dfu_serial(serial)
+        if not target or target in PandaDFU.usb_list():
+          raise RuntimeError("Ambiguous USB DFU identity")
+        self.dfu_serial = target
+        self.dfu_deadline = time.monotonic() + 15
+        enter_loader(handle, dfu=True)
+      else:
+        raise RuntimeError("USB Panda still in bootstub, not repeating erase")
+
+  def recover(self):
+    target = self.dfu_serial
+    if time.monotonic() >= self.dfu_deadline:
+      raise TimeoutError("USB DFU transition expired, refusing a late device")
+    if not PC or not target or self.recovered or PandaDFU.usb_list().count(target) != 1:
+      raise RuntimeError("Waiting for the selected USB Panda in DFU")
+    with firmware_change():
+      boot, _ = verify_firmware()
+      with PandaDFU(target, usb_only=True) as dfu:
+        if dfu.get_mcu_type() != McuType.H7:
+          raise RuntimeError("Unexpected MCU in USB DFU")
+        self.recovered = True
+        self.dfu_serial = None
+        cloudlog.warning("USB Panda: restoring matching H7 bootstub")
+        dfu.program_bootstub(boot)
+        dfu.reset()
+        self.written = False
+
+
+def usb_panda_ready(requested: str | None, firmware: Path, updater: UsbUpdater | None = None) -> str:
+  """Without an updater, this is a read-only probe."""
+  if updater and updater.serial:
+    requested = updater.serial
   serials = Panda.usb_list()
   matches = [s for s in serials if not requested or s.lower() == requested.lower()]
+  if not matches and updater and updater.dfu_serial:
+    updater.recover()
+    raise RuntimeError("Waiting for USB bootstub after recovery")
   if not matches:
     raise RuntimeError("waiting for USB Panda, check cable and USB permissions")
   if len(matches) != 1:
     raise RuntimeError("multiple USB Pandas found, specify PANDA_SERIAL")
   serial = matches[0]
-
-  # Panda() resets CAN and changes heartbeat settings during construction.
-  # Claim the raw USB interface instead. Never fall back to an SPI device.
-  context, handle, _, bootstub = Panda.usb_connect(serial)
+  if not re.fullmatch("[a-fA-F0-9]{24}", serial):
+    raise RuntimeError("Invalid USB Panda serial")
+  context, handle, connected, bootstub = Panda.usb_connect(serial)
   if handle is None:
     raise RuntimeError("unable to claim USB Panda interface")
   try:
-    if bootstub:
-      raise RuntimeError("USB Panda is in bootstub, manual firmware update required")
-    if handle.controlRead(Panda.REQUEST_IN, 0xc1, 0, 0, 1) != Panda.HW_TYPE_RED_PANDA:
+    if connected != serial:
+      raise RuntimeError("Unexpected USB Panda serial")
+    if bootstub and updater is None:
+      raise RuntimeError("USB Panda is in bootstub")
+    if read(handle, 0xc1, 1) != Panda.HW_TYPE_RED_PANDA:
       raise RuntimeError("expected an external H7 Red Panda")
-    versions = handle.controlRead(Panda.REQUEST_IN, 0xdd, 0, 0, 8)
-    if versions != struct.pack("<II", Panda.HEALTH_PACKET_VERSION, Panda.CAN_PACKET_VERSION):
-      raise RuntimeError("USB Panda health/CAN packet version mismatch")
-    signature = b"".join(handle.controlRead(Panda.REQUEST_IN, part, 0, 0, 64) for part in (0xd3, 0xd4))
-    if len(signature) != 128 or signature != Panda.get_signature_from_firmware(firmware):
-      raise RuntimeError(f"USB Panda firmware mismatch, expected {firmware}")
-    return serial
+    if not bootstub:
+      if check_app(handle, Panda.get_signature_from_firmware(firmware)):
+        if updater:
+          check_identity(handle, serial, False)
+        return serial
+    if updater is not None:
+      updater.update(handle, serial, bootstub, firmware)
+      raise RuntimeError("Waiting for selected USB Panda to re-enumerate")
+    raise RuntimeError("USB Panda firmware mismatch")
   finally:
     handle.close()
     context.close()
 
 
 def panda_ready() -> bool:
-  """Is the panda up and running the firmware we ship?"""
+  """Inspect the internal SPI Panda without disabling heartbeat or changing CAN."""
   try:
-    # a healthy panda answers on SPI within ~200ms of reset
-    if not Panda.wait_for_panda(None, timeout=1, spi_only=True):
-      cloudlog.warning("no panda found")
-      return False
-    with Panda(cli=False, spi_only=True) as p:
-      if p.bootstub:
-        cloudlog.warning(f"panda stuck in bootstub, version {p.get_version()}")
-        return False
-      if not p.up_to_date():
-        cloudlog.warning(f"panda firmware out of date, version {p.get_version()}")
-        return False
-      return True
-  except Exception:
-    # e.g. SPI protocol mismatch with old firmware
-    cloudlog.exception("pandad.panda_check_failed")
+    _, handle, serial, bootstub = Panda.spi_connect(None)
+  except PandaProtocolMismatch:
     return False
+  if handle is None:
+    return False
+  with contextlib.closing(handle):
+    check_identity(handle, serial, True)
+    if bootstub:
+      return False
+    _, app = verify_firmware()
+    if not check_app(handle, app[-128:]):
+      return False
+    flags = Panda.HEALTH_STRUCT.unpack(read(handle, 0xd2, Panda.HEALTH_STRUCT.size))[8]
+    if flags & Panda.HEALTH_FLAG_HEARTBEAT_LOST:
+      Params().put_bool("PandaHeartbeatLost", True, block=True)
+    return True
 
 
 def flash_panda() -> None:
-  """Reflash bootstub + app from the ST bootloader. Works from any state the panda can be in."""
   if PC:
-    raise RuntimeError("automatic flashing is only supported for internal SPI hardware")
+    raise RuntimeError("internal recovery requires SPI hardware")
   boot, app = verify_firmware()
-  cloudlog.warning("flashing panda")
+  cloudlog.warning("Recovering internal Panda over SPI")
   HARDWARE.recover_internal_panda()
   if not Panda.wait_for_dfu(None, timeout=5, spi_only=True):
     raise RuntimeError("internal panda did not enter DFU")
   with PandaDFU(None, spi_only=True) as dfu:
+    if dfu.get_mcu_type() != McuType.H7:
+      raise RuntimeError("Unexpected internal Panda MCU")
     dfu.program_bootstub(boot)
     dfu.reset()
 
   if not Panda.wait_for_panda(None, timeout=5, spi_only=True):
     raise RuntimeError("internal panda did not boot into bootstub")
-  with Panda(cli=False, spi_only=True) as p:
-    p.flash(code=app)
-  cloudlog.warning("done flashing panda")
-
+  _, handle, serial, bootstub = Panda.spi_connect(None)
+  if handle is None:
+    raise RuntimeError("Lost SPI Panda after recovery")
+  with contextlib.closing(handle):
+    if not bootstub:
+      raise RuntimeError("Expected the internal Panda bootstub")
+    check_identity(handle, serial, True)
+    # Use the claimed SPI handle, without the library's transport fallback or
+    # an unbounded reconnect. The supervisor verifies the application below.
+    Panda.flash_static(handle, app, McuType.H7)
+  if not Panda.wait_for_panda(None, timeout=5, spi_only=True) or not panda_ready():
+    raise RuntimeError("Internal Panda failed application verification")
+  cloudlog.warning("Internal Panda firmware verified")
 
 def main() -> None:
-  # signal pandad to close the relay and exit
   def signal_handler(signum, frame):
-    cloudlog.info(f"Caught signal {signum}, exiting")
     nonlocal do_exit
     do_exit = True
     if process is not None:
@@ -102,25 +251,25 @@ def main() -> None:
   signal.signal(signal.SIGINT, signal_handler)
   signal.signal(signal.SIGTERM, signal_handler)
 
-  serial = os.environ.get("PANDA_SERIAL")
-  firmware = Path(os.environ.get("PANDA_FW_PATH") or Path(FW_PATH) / McuType.H7.config.app_fn).resolve()
+  firmware = Path(FW_PATH, McuType.H7.config.app_fn).resolve()
   env = dict(os.environ, MANAGER_DAEMON="pandad")
+  serial = os.environ.get("PANDA_SERIAL")
+  usb = None
   if PC:
-    env["PANDA_FW_PATH"] = str(firmware)
     if Path(BASEDIR, ".zhpilot-target").is_file():
-      verify_firmware()
-      if os.environ.get("PANDA_FW_PATH"):
-        validate_app(firmware.read_bytes(), Path(FW_PATH, "version").read_bytes())
-  else:
-    try:
-      for s in Panda.spi_list():
-        with Panda(s, spi_only=True) as p:
-          health = p.health()
-          if p.is_internal() and health["heartbeat_lost"]:
-            Params().put_bool("PandaHeartbeatLost", True, block=True)
-            cloudlog.event("heartbeat lost", deviceState=health)
-    except Exception:
-      cloudlog.exception("pandad.uncaught_exception")
+      _, app = verify_firmware()
+      usb = UsbUpdater(serial)
+      override = os.environ.get("PANDA_FW_PATH")
+      if override:
+        custom = Path(override).resolve()
+        data = custom.read_bytes()
+        firmware = custom
+        validate_app(data, Path(FW_PATH, "version").read_bytes())
+        if data != app:
+          # A separate toolchain's application is only a comparison target.
+          usb = None
+          cloudlog.warning("Custom PANDA_FW_PATH: verification only")
+    env["PANDA_FW_PATH"] = str(firmware)
 
   previous_error = None
   flash_attempted = False
@@ -128,19 +277,23 @@ def main() -> None:
     try:
       command = ["./pandad"]
       if PC:
-        # Pin the first verified serial across unplug/replug. Do not switch vehicles.
-        serial = usb_panda_ready(serial, firmware)
+        if usb:
+          verify_firmware()
+        serial = usb_panda_ready(serial, firmware, usb)
+        if usb:
+          usb = UsbUpdater(serial)
         command.append(serial)
       else:
         verify_firmware()
-        HARDWARE.reset_internal_panda()
         if not panda_ready():
           if flash_attempted:
-            raise RuntimeError("internal Panda still unavailable, refusing repeated DFU erase")
-          flash_attempted = True
-          flash_panda()
-          if not panda_ready():
-            raise RuntimeError("internal panda not ready after flashing")
+            raise RuntimeError("Internal Panda unavailable after recovery, refusing another erase")
+          with firmware_change():
+            HARDWARE.reset_internal_panda()
+            time.sleep(0.5)
+            if not panda_ready():
+              flash_attempted = True
+              flash_panda()
         flash_attempted = False
 
       if do_exit:
@@ -152,9 +305,7 @@ def main() -> None:
       process.wait()
       process = None
     except Exception as exc:
-      if not PC:
-        cloudlog.exception("pandad.uncaught_exception")
-      elif str(exc) != previous_error:
+      if str(exc) != previous_error:
         cloudlog.warning(f"pandad: {exc}")
         previous_error = str(exc)
     if not do_exit:

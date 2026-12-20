@@ -24,7 +24,7 @@ struct UsbContext {
 
 using UsbDevice = std::unique_ptr<libusb_device_handle, decltype(&libusb_close)>;
 
-// Only the application PID is usable. A bootstub must never be auto-flashed by a PC.
+// Only the application PID is usable. The Python supervisor owns firmware changes and bootstub recovery.
 template <typename Callback>
 void scan(libusb_context *ctx, Callback visit) {
   libusb_device **devices = nullptr;

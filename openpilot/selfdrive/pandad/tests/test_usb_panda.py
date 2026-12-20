@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
-from panda import Panda, PandaDFU
+from panda import McuType, Panda, PandaDFU
 from openpilot.selfdrive.pandad import pandad, pandad_api_impl
 from openpilot.selfdrive.pandad.firmware import H7, verify_firmware
 
@@ -24,6 +24,7 @@ class TestUsbPanda(unittest.TestCase):
     self.handle = MagicMock()
     self.responses = {0xc1: Panda.HW_TYPE_RED_PANDA, 0xdd: struct.pack("<II", Panda.HEALTH_PACKET_VERSION, Panda.CAN_PACKET_VERSION),
                       0xd3: b"1" * 64, 0xd4: b"2" * 64}
+    self.responses.update({0xc3: bytes.fromhex(SERIAL), 0xd2: bytes(Panda.HEALTH_STRUCT.size)})
     self.handle.controlRead.side_effect = lambda _, req, *args: self.responses[req]
     self.boards = self.enterContext(patch.object(Panda, "usb_list", return_value=[SERIAL]))
     self.connect = self.enterContext(patch.object(Panda, "usb_connect", return_value=(self.context, self.handle, SERIAL, False)))
@@ -43,7 +44,7 @@ class TestUsbPanda(unittest.TestCase):
     self.handle.close.assert_called_once()
     self.context.close.assert_called_once()
 
-  def test_never_recover_usb(self):
+  def test_read_only_probe_never_flashes(self):
     self.connect.return_value = (self.context, self.handle, SERIAL, True)
     with self.assertRaisesRegex(RuntimeError, "bootstub"):
       pandad.usb_panda_ready(None, FIRMWARE)
@@ -69,7 +70,8 @@ class TestUsbPanda(unittest.TestCase):
         handlers[signal.SIGTERM](signal.SIGTERM, None)
 
     with patch.dict(os.environ, PANDA_SERIAL="", PANDA_FW_PATH=str(FIRMWARE)), patch.object(pandad, "cloudlog"), \
-         patch.object(pandad, "verify_firmware"), patch.object(pandad, "validate_app"), patch.object(Path, "read_bytes"), \
+         patch.object(pandad, "verify_firmware", return_value=(b"boot", b"app")), patch.object(pandad, "validate_app"), \
+         patch.object(Path, "read_bytes", return_value=b"app"), \
          patch.object(pandad.signal, "signal", side_effect=handlers.__setitem__), patch.object(pandad.time, "sleep", side_effect=retry), \
          patch.object(pandad.subprocess, "Popen") as launch, patch.object(pandad, "flash_panda") as flash:
       pandad.main()
@@ -79,6 +81,131 @@ class TestUsbPanda(unittest.TestCase):
       self.assertEqual(args, (["./pandad", SERIAL],))
       self.assertEqual(kwargs["env"]["PANDA_FW_PATH"], str(FIRMWARE))
     flash.assert_not_called()
+
+  def start_update(self):
+    self.updater = pandad.UsbUpdater(None)
+    self.responses[0xd4] = b"0" * 64
+    self.responses[0xb0] = b"\0" * 4 + b"\xde\xad\xd0\x0d" + b"\0" * 4
+    self.params = self.enterContext(patch.object(pandad, "Params")).return_value
+    self.params.get_bool.return_value = True
+    self.params.get.return_value = "idle"
+    self.enterContext(patch.object(Path, "read_bytes", return_value=b"image"))
+    self.check = self.enterContext(patch.object(pandad, "verify_firmware", return_value=(b"boot", b"image")))
+    self.handle.bulkWrite.side_effect = lambda ep, data: len(data)
+
+  def poll(self, bootstub=False):
+    self.connect.return_value = (self.context, self.handle, SERIAL, bootstub)
+    return pandad.usb_panda_ready(None, FIRMWARE, self.updater)
+
+  def test_auto_update_and_pin_through_reset(self):
+    self.start_update()
+    with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+      self.poll()
+    self.assertEqual(self.updater.serial, SERIAL)
+    self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
+    self.boards.return_value = [OTHER]
+    with self.assertRaisesRegex(RuntimeError, "waiting"):
+      self.poll(True)
+    self.handle.bulkWrite.assert_not_called()
+    self.boards.return_value = [OTHER, SERIAL]
+    with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+      self.poll(True)
+    self.assertEqual(self.handle.bulkWrite.call_count, H7.sector_sizes[1] // 512)
+    self.assertEqual(self.handle.bulkWrite.call_args_list[0].args[1][:5], b"image")
+    writes = [c.args[1] for c in self.handle.controlWrite.call_args_list]
+    self.assertEqual(writes, [0xd1, 0xb1, 0xb2, 0xd8])
+    self.responses[0xd4] = b"2" * 64
+    self.assertEqual(self.poll(), SERIAL)
+    self.assertEqual(self.handle.controlWrite.call_count, 4)
+    self.params.put_bool.assert_called_with("PandaFirmwareBusy", False, block=True)
+
+  def test_no_write_on_ignition_controls_or_bad_health(self):
+    self.start_update()
+    for flag in (1, 2, 4):
+      health = bytearray(Panda.HEALTH_STRUCT.size)
+      struct.pack_into("<H", health, 28, flag)
+      with patch.dict(self.responses, {0xd2: health}), self.assertRaisesRegex(RuntimeError, "ignition"):
+        self.poll()
+    for key, payload in ((0xdd, bytes(8)), (0xd3, bytes(63)), (0xc1, Panda.HW_TYPE_TRES),
+                         (0xd2, b""), (0xc3, bytes.fromhex(OTHER))):
+      with patch.dict(self.responses, {key: payload}), self.assertRaises(RuntimeError):
+        self.poll()
+    self.params.get_bool.return_value = False
+    with self.assertRaises(RuntimeError):
+      self.poll(True)
+    self.params.get_bool.return_value = True
+    self.params.get.return_value = "preparing"
+    with self.assertRaises(RuntimeError):
+      self.poll()
+    self.params.get.return_value = "idle"
+    self.check.side_effect = ValueError("bad image")
+    with self.assertRaises(ValueError):
+      self.poll(True)
+    self.handle.controlWrite.assert_not_called()
+    self.handle.bulkWrite.assert_not_called()
+
+  def test_previous_zhpilot_health_and_protocol_migration(self):
+    self.start_update()
+    self.responses[0xdd] = struct.pack("<II", 0xbe6ad9d2, 0)
+    for pos in (32, 33, 34, 59, 60):
+      data = bytearray(61)
+      data[pos] = 1
+      self.responses[0xd2] = data
+      with self.assertRaisesRegex(RuntimeError, "ignition"):
+        self.poll()
+    self.handle.controlWrite.assert_not_called()
+    self.responses[0xd2] = bytes(61)
+    with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+      self.poll()
+    self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
+
+  def test_usb_bootstub_dfu_recovery_is_serial_bound_and_limited(self):
+    self.start_update()
+    dfu_id = PandaDFU.st_serial_to_dfu_serial(SERIAL)
+    with patch.object(Panda, "flash_static") as flash, patch.object(PandaDFU, "usb_list", return_value=[]) as devices, \
+         patch.object(pandad, "PandaDFU", wraps=PandaDFU) as dfu:
+      dfu.return_value = MagicMock()
+      dfu.return_value.__enter__.return_value.get_mcu_type.return_value = McuType.H7
+      for _ in range(2):
+        with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+          self.poll(True)
+      self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 0))
+      self.boards.return_value = []
+      for serials in ([], ["unrelated"], [dfu_id, dfu_id]):
+        devices.return_value = serials
+        with self.assertRaises(RuntimeError):
+          self.poll()
+      dfu.assert_not_called()
+      devices.return_value = [dfu_id]
+      with self.assertRaisesRegex(RuntimeError, "after recovery"):
+        self.poll()
+      dfu.assert_called_once_with(dfu_id, usb_only=True)
+      dfu.return_value.__enter__.return_value.program_bootstub.assert_called_once_with(b"boot")
+      self.boards.return_value = [SERIAL]
+      with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+        self.poll(True)
+      with self.assertRaisesRegex(RuntimeError, "not repeating"):
+        self.poll(True)
+      self.assertEqual(flash.call_count, 2)
+      self.assertEqual(dfu.call_count, 1)
+
+  def test_short_transfer_stops_and_does_not_repeat(self):
+    self.start_update()
+    self.handle.bulkWrite.side_effect = lambda ep, data: len(data) - 1
+    with self.assertRaisesRegex(IOError, "Short"):
+      self.poll(True)
+    with self.assertRaisesRegex(RuntimeError, "Interrupted"):
+      self.poll(True)
+    self.assertEqual(self.handle.bulkWrite.call_count, 1)
+
+  def test_dfu_cannot_cross_transports(self):
+    with patch.object(PandaDFU, "usb_connect", return_value=(MagicMock(), None)), patch.object(PandaDFU, "spi_connect") as spi:
+      with self.assertRaises(ValueError):
+        PandaDFU(None, usb_only=True)
+      with self.assertRaisesRegex(Exception, "failed to open"):
+        PandaDFU("1234567890AB", usb_only=True)
+      spi.assert_not_called()
+
 
   def test_internal_transport_isolation(self):
     with patch.object(Panda, "spi_list", return_value=[SERIAL]), patch.object(PandaDFU, "spi_list", return_value=[SERIAL]), \
@@ -132,8 +259,114 @@ class TestFirmwarePreflight(unittest.TestCase):
     with patch.object(pandad, "PC", False), patch.object(pandad, "HARDWARE"), \
          patch.object(pandad, "verify_firmware", return_value=(b"boot", b"app")), \
          patch.object(pandad, "Panda") as board, patch.object(pandad, "PandaDFU") as dfu:
-      pandad.flash_panda()
+      dfu.return_value.__enter__.return_value.get_mcu_type.return_value = McuType.H7
+      handle = MagicMock()
+      board.INTERNAL_DEVICES = Panda.INTERNAL_DEVICES
+      handle.controlRead.side_effect = [Panda.HW_TYPE_TRES, bytes.fromhex(SERIAL)]
+      board.spi_connect.return_value = (None, handle, SERIAL, True)
+      with patch.object(pandad, "panda_ready", return_value=True) as verify:
+        pandad.flash_panda()
+      verify.assert_called_once()
       dfu.assert_called_once_with(None, spi_only=True)
       dfu.return_value.__enter__.return_value.program_bootstub.assert_called_once_with(b"boot")
-      board.assert_called_once_with(cli=False, spi_only=True)
-      board.return_value.__enter__.return_value.flash.assert_called_once_with(code=b"app")
+      board.spi_connect.assert_called_once_with(None)
+      board.wait_for_dfu.assert_called_once_with(None, timeout=5, spi_only=True)
+      board.flash_static.assert_called_once_with(handle, b"app", McuType.H7)
+      handle.close.assert_called_once()
+
+
+class TestInternalPanda(unittest.TestCase):
+  def setUp(self):
+    self.enterContext(patch.object(pandad, "PC", False))
+    self.enterContext(patch.object(Panda, "usb_connect", side_effect=AssertionError("unexpected USB")))
+    self.enterContext(patch.object(Panda, "usb_list", side_effect=AssertionError("unexpected USB")))
+    self.enterContext(patch.object(PandaDFU, "usb_connect", side_effect=AssertionError("unexpected USB DFU")))
+    self.params = self.enterContext(patch.object(pandad, "Params")).return_value
+    self.params.get_bool.return_value = True
+    self.params.get.return_value = "idle"
+    self.hw = self.enterContext(patch.object(pandad, "HARDWARE"))
+    self.enterContext(patch.object(pandad, "verify_firmware", return_value=(b"boot", b"a" * 128)))
+    self.handle = MagicMock()
+    self.responses = {0xc1: Panda.HW_TYPE_TRES, 0xc3: bytes.fromhex(SERIAL), 0xdd: pandad.PACKETS, 0xd2: bytes(Panda.HEALTH_STRUCT.size),
+                      0xd3: b"a" * 64, 0xd4: b"a" * 64}
+    self.handle.controlRead.side_effect = lambda _, req, *args: self.responses[req]
+    self.connect = self.enterContext(patch.object(Panda, "spi_connect", return_value=(None, self.handle, SERIAL, False)))
+
+  def test_current_board_and_active_ignition(self):
+    self.assertTrue(pandad.panda_ready())
+    self.handle.controlWrite.assert_not_called()
+    self.responses[0xd3] = b"b" * 64
+    self.assertFalse(pandad.panda_ready())
+    health = bytearray(Panda.HEALTH_STRUCT.size)
+    struct.pack_into("<H", health, 28, Panda.HEALTH_FLAG_IGNITION_LINE)
+    self.responses[0xd2] = health
+    with self.assertRaisesRegex(RuntimeError, "ignition"):
+      pandad.panda_ready()
+    self.responses[0xc1] = Panda.HW_TYPE_RED_PANDA
+    with self.assertRaisesRegex(RuntimeError, "hardware"):
+      pandad.panda_ready()
+    self.hw.recover_internal_panda.assert_not_called()
+
+  def test_verify_after_flash_and_no_repeated_erase(self):
+    self.responses[0xd3] = b"b" * 64
+    signals = {}
+    poll_count = 0
+
+    def sleep(n):
+      nonlocal poll_count
+      if n == 1.0:
+        poll_count += 1
+        if poll_count == 3:
+          signals[signal.SIGINT](signal.SIGINT, None)
+
+    self.connect.side_effect = [(None, self.handle, SERIAL, boot) for boot in (False, False, True, False, False, False)]
+    with patch.object(pandad.signal, "signal", side_effect=signals.__setitem__), patch.object(pandad.time, "sleep", side_effect=sleep), \
+         patch.object(pandad, "PandaDFU") as dfu, patch.object(Panda, "wait_for_dfu", return_value=True), \
+         patch.object(Panda, "wait_for_panda", return_value=True), patch.object(Panda, "flash_static") as flash, \
+         patch.object(pandad.subprocess, "Popen") as launch:
+      dfu.return_value.__enter__.return_value.get_mcu_type.return_value = McuType.H7
+      pandad.main()
+      flash.assert_called_once_with(self.handle, b"a" * 128, McuType.H7)
+      dfu.assert_called_once_with(None, spi_only=True)
+      self.hw.recover_internal_panda.assert_called_once()
+      launch.assert_not_called()
+      self.params.put_bool.assert_called_with("PandaFirmwareBusy", False, block=True)
+
+  def test_healthy_board_starts_native_without_flash(self):
+    handlers = {}
+    with patch.object(pandad.signal, "signal", side_effect=handlers.__setitem__), patch.object(pandad, "flash_panda") as flash, \
+         patch.object(pandad.subprocess, "Popen") as launch:
+      launch.return_value.wait.side_effect = lambda: handlers[signal.SIGTERM](signal.SIGTERM, None)
+      pandad.main()
+      self.assertEqual(launch.call_args.args[0], ["./pandad"])
+      flash.assert_not_called()
+      self.hw.reset_internal_panda.assert_not_called()
+
+  def test_spi_dfu_timeout_never_programs(self):
+    with patch.object(Panda, "wait_for_dfu", return_value=False) as wait, patch.object(pandad, "PandaDFU") as dfu:
+      with self.assertRaisesRegex(RuntimeError, "enter DFU"):
+        pandad.flash_panda()
+      wait.assert_called_once_with(None, timeout=5, spi_only=True)
+      dfu.assert_not_called()
+
+
+class TestUsbDfu(unittest.TestCase):
+  def setUp(self):
+    from panda.python.usb import STBootloaderUSBHandle
+    self.usb = MagicMock()
+    self.usb.getStringDescriptor.return_value = "@Internal Flash /0x08000000/08*128Kg"
+    self.dfu = STBootloaderUSBHandle(MagicMock(), self.usb)
+
+  def test_error_clear_busy_to_idle_and_short_write(self):
+    self.usb.controlRead.side_effect = [bytes([1, 0, 0, 0, 10, 0]), bytes([0, 1, 0, 0, 4, 0]), bytes([0, 0, 0, 0, 2, 0])]
+    self.usb.controlWrite.return_value = 0
+    self.dfu.clear_status()
+    self.assertEqual(self.usb.controlWrite.call_args.args[1], self.dfu.DFU_CLRSTATUS)
+    self.assertRaises(IOError, self.dfu.erase_sector, 1)
+
+  def test_dfu_failure_and_timeout(self):
+    self.usb.controlRead.return_value = bytes([1, 0, 0, 0, 10, 0])
+    self.assertRaises(RuntimeError, self.dfu._status)
+    with patch("panda.python.usb.time.monotonic", side_effect=[0, 21]):
+      self.assertRaises(TimeoutError, self.dfu._status)
+    self.usb.controlWrite.assert_not_called()

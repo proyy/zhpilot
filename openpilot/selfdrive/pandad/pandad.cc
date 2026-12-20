@@ -41,11 +41,6 @@ Panda *connect(std::string serial) {
     panda->set_can_fd_auto(i, true);
   }
 
-#ifndef PANDAD_USB
-  if (!panda->up_to_date() && !getenv("BOARDD_SKIP_FW_CHECK")) {
-    throw std::runtime_error("Panda firmware out of date. Run pandad.py to update.");
-  }
-#endif
   return panda.release();
 }
 
@@ -418,17 +413,9 @@ void pandad_main_thread(std::string serial) {
 
   LOGW("connecting to panda: %s", serial.c_str());
 
-  Panda *panda = nullptr;
-  while (!do_exit) {
-    panda = connect(serial);
-    if (panda) break;
-#ifdef PANDAD_USB
-    // The supervisor must re-check the serial number and firmware on every connection.
-    return;
-#else
-    util::sleep_for(100);
-#endif
-  }
+  // Hand failed connections back to the supervisor on both transports.
+  Panda *panda = connect(serial);
+  if (!panda) return;
 
   if (!do_exit) {
     LOGW("connected to panda");
