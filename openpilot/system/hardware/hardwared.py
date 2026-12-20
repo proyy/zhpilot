@@ -251,7 +251,9 @@ def hardware_thread(end_event, hw_queue) -> None:
   fan_controller = FanController(int(1./DT_HW))
   chestnut = Chestnut()
   chestnut_status = ChestnutStatus()
-  branch = get_short_branch()
+  # Standalone host bundles have build.json and no Git checkout. The
+  # manager has already published the build channel before starting us.
+  branch = os.getenv("GIT_BRANCH") or get_short_branch()
 
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)

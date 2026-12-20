@@ -46,12 +46,23 @@ compiler = Dir('#tinygrad_repo/examples/openpilot').abspath
 # build on all cores
 taskset = 'taskset -c 0-7 ' if arch == 'comma_arm64' else ''
 
+cl_targets = []
+
+def compile_artifact(path, dependencies, action):
+  target = lenv.Command(path, dependencies, action)
+  if model_device == 'CL':
+    # These compilers run inference on the same Adreno GPU to verify the JIT.
+    # Serialize them without making native C++ builds or other platforms serial.
+    if cl_targets:
+      lenv.Requires(target, cl_targets[-1])
+    cl_targets.append(target)
+
 def compile_model(onnx_path, pkl_path):
   onnx_path, target_pkl_path = File(onnx_path).abspath, File(pkl_path).abspath
   model_flags = 'IMAGE=1 FLOAT16=1 OPENPILOT_HACKS=1 MAX_KERNEL_BUFFERS=8' if model_device == 'CL' else ''
   cmd = (f'{tg_flags} {model_flags} {mac_brew_string} {taskset}python3 "{compiler}/compile_onnx.py" '
          f'"{onnx_path}" "{target_pkl_path}" --out-of-band --benchmark-runs 1')
-  lenv.Command(
+  compile_artifact(
     target_pkl_path,
     tinygrad_files + [onnx_path, Value(cmd)],
     Action(cmd, "  [ONNX] $TARGET"),
@@ -62,13 +73,14 @@ compile_model('models/driving_supercombo.onnx', 'models/driving_tinygrad.pkl')
 
 model_w, model_h = MEDMODEL_INPUT_SIZE
 for cam_w, cam_h in camera_configs:
-  warp_pkl_path = File(f"models/driving_warp_{cam_w}x{cam_h}_tinygrad.pkl").abspath
   stride, y_height, uv_height, _ = get_nv12_info(cam_w, cam_h)
   cmd = (f'{tg_flags} {mac_brew_string} {taskset}python3 "{compiler}/compile_warp.py" '
          f'--frame {cam_w},{cam_h},{stride},{y_height},{uv_height},{stride * (y_height + uv_height)} '
-         f'--warp-to {model_w}x{model_h} --layout yuv420 --frames 2 '
-         f'--output {warp_pkl_path}')
-  lenv.Command(warp_pkl_path, tinygrad_files + warp_deps + [Value(cmd)], cmd)
+         f'--warp-to {model_w}x{model_h} --layout yuv420 --frames 2')
+  for kind in (['driving', 'driving_single'] if model_device == 'CL' else ['driving']):
+    warp_pkl_path = File(f"models/{kind}_warp_{cam_w}x{cam_h}_tinygrad.pkl").abspath
+    warp_cmd = cmd + (' --shared-frame' if kind == 'driving_single' else '') + f' --output {warp_pkl_path}'
+    compile_artifact(warp_pkl_path, tinygrad_files + warp_deps + [Value(warp_cmd)], warp_cmd)
 
 dm_w, dm_h = DM_INPUT_SIZE
 for cam_w, cam_h in camera_configs:
@@ -77,4 +89,4 @@ for cam_w, cam_h in camera_configs:
   cmd = (f'{tg_flags} {mac_brew_string} python3 "{compiler}/compile_warp.py" '
          f'--frame {cam_w},{cam_h},{stride},{y_height},{uv_height},{frame_size} --warp-to {dm_w}x{dm_h} '
          f'--layout luma --border-fill 16 --transform-device NPY --output {dm_pkl_path}')
-  lenv.Command(dm_pkl_path, tinygrad_files + warp_deps + [Value(cmd)], cmd)
+  compile_artifact(dm_pkl_path, tinygrad_files + warp_deps + [Value(cmd)], cmd)

@@ -5,6 +5,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 import numpy as np
@@ -52,6 +53,21 @@ def check_models():
       np.testing.assert_allclose(np.linalg.norm(plan), reference[i], rtol=.03, err_msg=f"1.0 reference plan {i}")
     previous = plan.copy()
   print(f"Driving {drive.model_device}, median {np.median(times[1:]):.1f} ms, max {max(times[1:]):.1f} ms (four warm samples)")
+  if drive.model_device == "CL":
+    from openpilot.common.transformations.camera import DEVICE_CAMERAS
+    from openpilot.common.transformations.model import get_warp_matrix
+    single = modeld.ModelState(1344, 760, False, single_camera=True)
+    rng = np.random.default_rng(678)
+    intrinsics = DEVICE_CAMERAS["pc", "imx678"].narrow_road.intrinsics
+    for angles in ([0., 0., 0.], [.0142, .0384, -.05]):
+      frame = rng.integers(256, size=drive.frame_copy_size, dtype=np.uint8)
+      for model in (drive, single):
+        model.frames[:] = frame
+        model.npy["tfm"][:] = [get_warp_matrix(np.array(angles), intrinsics, wide) for wide in (False, True)]
+        model.copy_inputs()
+      expected = drive.run_warp(**drive.warp_inputs).numpy().copy()
+      np.testing.assert_array_equal(single.run_warp(**single.warp_inputs).numpy(), expected)
+    print("CL single-camera projections match both original model inputs")
 
 
 def check_vision(live_camera=False):
@@ -91,6 +107,10 @@ def check_vision(live_camera=False):
   processes = []
   pairs, drivers, motions = set(), set(), set()
   first_pair = None
+  duration = float(os.getenv("ZHPILOT_CAMERA_SECONDS", "10" if live_camera else "2"))
+  if not 2 <= duration <= 3600:
+    raise ValueError("Expected a test duration between 2 and 3600 seconds")
+  captures, inference_ms, latency_ms = {}, [], []
 
   def publish_vehicle():
     cs = messaging.new_message("carState", valid=True)
@@ -108,7 +128,7 @@ def check_vision(live_camera=False):
       processes.append(subprocess.Popen([sys.executable, "-m", f"openpilot.selfdrive.{name}"], env=env))
     start = time.monotonic()
     tick = 0
-    while time.monotonic() - start < 60 and all(p.poll() is None for p in processes):
+    while time.monotonic() - start < 60 + duration and all(p.poll() is None for p in processes):
       if tick % 50 == 0:
         msg = messaging.new_message("deviceState", valid=True)
         msg.deviceState.deviceType = "pc"
@@ -122,13 +142,20 @@ def check_vision(live_camera=False):
         now = time.monotonic_ns()
         server.publish(1 + tick // 5, {k: Frame(now, now, v) for k, v in images.items()})
       sm.update(0)
+      if sm.updated[cameras[0]] and sm.valid[cameras[0]]:
+        frame = sm[cameras[0]]
+        captures[frame.frameId] = frame.timestampSof
       if sm.updated["modelV2"] and sm.valid["modelV2"]:
         m = sm["modelV2"]
         if m.frameId != m.frameIdExtra or not m.position.x or not np.isfinite([m.position.x, m.position.y, m.position.z]).all():
           raise RuntimeError("Invalid road pair or model trajectory")
         if first_pair is None:
-          first_pair = time.monotonic()
+          first_pair = sm.logMonoTime["modelV2"]
         pairs.add(m.frameId)
+        last_pair = sm.logMonoTime["modelV2"]
+        inference_ms.append(m.modelExecutionTime * 1000)
+        if m.frameId in captures:
+          latency_ms.append((last_pair - captures[m.frameId]) * 1e-6)
       if sm.updated[driver] and sm.valid[driver]:
         if wheel and sm[driver].activePolicy != "wheeltouch":
           raise RuntimeError("Unexpected monitoring policy without cabin camera")
@@ -138,11 +165,20 @@ def check_vision(live_camera=False):
         if motion.sensorsOK or motion.orientationNED.valid or not motion.angularVelocityDevice.valid:
           raise RuntimeError("Unexpected inertial data or invalid camera rotation")
         motions.add(motion.timestamp)
-      elapsed = time.monotonic() - first_pair if first_pair is not None else 0.
-      if min(len(pairs), len(drivers)) >= 6 and (not NO_IMU or len(motions) >= 3) and all(sm.seen.values()) and elapsed >= (5. if live_camera else 2.):
+      elapsed = (last_pair - first_pair) * 1e-9 if first_pair is not None else 0.
+      if min(len(pairs), len(drivers)) >= 6 and (not NO_IMU or len(motions) >= 3) and all(sm.seen.values()) and elapsed >= duration:
         print(f"VisionIPC OK, {len(cameras)} road stream(s), {len(pairs)} modelV2 frames,",
               f"{len(drivers)} {driver} updates, {len(motions)} visual motion estimates")
-        print(f"Observed modelV2 rate with driver monitoring: {(len(pairs)-1)/elapsed:.1f} Hz over {elapsed:.1f} s (20 Hz input)")
+        rate = (len(pairs) - 1) / elapsed
+        print(f"Observed modelV2 rate with driver monitoring: {rate:.2f} Hz over {elapsed:.1f} s")
+        missed = max(pairs) - min(pairs) + 1 - len(pairs)
+        print(f"Missing model frame IDs: {missed}, matched timestamps: {len(latency_ms)}")
+        for name, samples in (("Inference", inference_ms), ("SOF to model", latency_ms)):
+          if samples:
+            median, p95, p99 = np.percentile(samples, [50, 95, 99])
+            print(f"{name} ms median {median:.1f}, p95 {p95:.1f}, p99 {p99:.1f}")
+        if live_camera and (rate < 19 or not latency_ms or (NO_IMU and len(motions) < .9 * (elapsed - 1) * 20)):
+          raise RuntimeError("Sustained camera/model or visual motion rate too low")
         return
       tick += 1
       time.sleep(max(0, start + tick * 0.01 - time.monotonic()))
@@ -204,16 +240,17 @@ def main():
   if "_check_" not in prefix or not os.getenv("NOBOARD"):
     raise RuntimeError("Use the launcher to isolate the test")
   from openpilot.common.hardware.hw import Paths
-  (Path(Paths.shm_path()) / ("msgq_" + prefix)).mkdir(parents=True, exist_ok=True)
-  if args.camera_smoke:
-    if os.getenv("ZHPILOT_TARGET") not in ("macos", "pad5"):
-      raise RuntimeError("Camera test requires a host launcher")
-    check_vision(live_camera=True)
-    return
-  check_manager(args.ui_smoke)
-  if os.getenv("USE_WEBCAM"):
-    check_vision()
-  check_models()
+  with tempfile.TemporaryDirectory(prefix=f"msgq_{prefix}_", dir=Paths.shm_path()) as msgdir:
+    os.environ["OPENPILOT_PREFIX"] = Path(msgdir).name.removeprefix("msgq_")
+    if args.camera_smoke:
+      if os.getenv("ZHPILOT_TARGET") not in ("macos", "pad5"):
+        raise RuntimeError("Camera test requires a host launcher")
+      check_vision(live_camera=True)
+      return
+    check_manager(args.ui_smoke)
+    if os.getenv("USE_WEBCAM"):
+      check_vision()
+    check_models()
 
 
 if __name__ == "__main__":

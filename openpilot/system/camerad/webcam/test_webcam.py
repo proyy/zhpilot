@@ -108,6 +108,49 @@ class TestWebcam(unittest.TestCase):
       self.assertEqual(mock.call_args.args[0], 3)
       cap.release.assert_called_once()
 
+  def test_pad_negotiation_and_timestamp(self):
+    grab = 34_830_209_705_549
+    props = {cv.CAP_PROP_FRAME_WIDTH: 1920, cv.CAP_PROP_FRAME_HEIGHT: 1080, cv.CAP_PROP_BUFFERSIZE: 2,
+             cv.CAP_PROP_FOURCC: cv.VideoWriter_fourcc(*"MJPG"), cv.CAP_PROP_POS_MSEC: 34_830_156.942}
+    with patch.dict(os.environ, {"ZHPILOT_TARGET": "pad5"}, clear=True), patch.object(platform, "system", return_value="Linux"), \
+         patch.object(Camera, "current_device", return_value=ROAD), patch.object(cv, "VideoCapture") as mock, \
+         patch("time.monotonic_ns", return_value=grab), patch("openpilot.system.camerad.webcam.camera.bgr_to_nv12", return_value=bytearray()):
+      camera = Camera("ROAD", ROAD, (1344, 760))
+      cap = mock.return_value
+      cap.get.side_effect = props.get
+      cap.retrieve.return_value = True, np.zeros((1080, 1920, 3), dtype=np.uint8)
+      for fps, single in ((30., True), (0., True), (20., False), (20., True)):
+        props[cv.CAP_PROP_FPS] = fps
+        frames = camera.read_frames(threading.Event(), single_road=single)
+        frame = next(frames)
+        native = fps == 20. and single
+        self.assertEqual(frame.native_20hz, native)
+        self.assertEqual(frame.sof, 34_830_156_942_000 if native else grab)
+        if native:
+          for invalid in (0., float("nan"), grab / 1e6 + 1, 1000.):
+            props[cv.CAP_PROP_POS_MSEC] = invalid
+            self.assertEqual(next(frames).sof, grab)
+        frames.close()
+
+  def test_single_native_timing(self):
+    group = FrameGroup(["ROAD"])
+    t = 1_000_000_000
+    for sof_ms, ready_ms, expected in ((0, 10, 1), (50, 86, 2), (100, 110, 3), (100, 120, None),
+                                       (150, 251, None), (250, 260, 6)):
+      frame = Frame(t + sof_ms * 1_000_000, t + ready_ms * 1_000_000, bytearray(), native_20hz=True)
+      group.push("ROAD", frame)
+      self.assertEqual(group.take(frame.eof), (expected, {"ROAD": frame}) if expected else None)
+      self.assertIsNone(group.take(frame.eof))
+
+  def test_single_resampling(self):
+    group = FrameGroup(["ROAD"])
+    t = 1_000_000_000
+    group.push("ROAD", Frame(t, t, bytearray()))
+    self.assertEqual(group.take(t)[0], 1)
+    group.push("ROAD", Frame(t + 33_000_000, t + 33_000_000, bytearray()))
+    self.assertIsNone(group.take(t + 33_000_000))
+    self.assertEqual(group.take(t + PERIOD_NS)[0], 2)
+
   def test_pairing(self):
     group = FrameGroup(["ROAD", "WIDE"])
     t = 1_000_000_000

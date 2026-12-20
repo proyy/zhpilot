@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ZHPilot 1.0
+Comment=Start the local Pad 5 build with USB cameras
+Comment[zh_CN]=启动 Pad 5 本地版本并自动启用性能模式
+Exec=/data/zhpilot-1.0/launch_pad5.sh --run-only
+Path=/data/zhpilot-1.0
+Icon=applications-engineering
+Terminal=true
+Categories=Utility;
+StartupNotify=false

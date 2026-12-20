@@ -105,6 +105,7 @@ if __name__ == '__main__':
   parser.add_argument('--layout', choices=['luma', 'yuv420'], default='luma')
   parser.add_argument('--border-fill', type=int, help='luma outside the frame; omit to clamp coordinates')
   parser.add_argument('--frames', type=int, default=1, help='number of frames to warp together')
+  parser.add_argument('--shared-frame', action='store_true', help='apply all transforms to one camera buffer')
   parser.add_argument('--transform-device', help='device holding the transforms; defaults to DEV')
   parser.add_argument('--output', required=True)
   parser.add_argument('--benchmark-runs', type=int, default=20)
@@ -113,7 +114,8 @@ if __name__ == '__main__':
 
   warp = make_luma_warp(args.frame, *args.warp_to, args.border_fill) if args.layout == 'luma' else make_frame_prepare(args.frame, *args.warp_to)
   prefix = () if args.frames == 1 else (args.frames,)
-  specs = {'input_frame': (prefix + (args.frame.size,), np.dtype(np.uint8).str, Device.DEFAULT),
+  frame_prefix = (1,) if args.shared_frame and args.frames > 1 else prefix
+  specs = {'input_frame': (frame_prefix + (args.frame.size,), np.dtype(np.uint8).str, Device.DEFAULT),
            'M_inv': (prefix + (3, 3), np.dtype(np.float32).str, args.transform_device or Device.DEFAULT)}
 
   def make_inputs(seed):
@@ -126,7 +128,7 @@ if __name__ == '__main__':
   @TinyJit(prune=True)
   def run(input_frame, M_inv):
     if args.frames == 1: return warp(input_frame, M_inv)
-    return Tensor.stack(*(warp(input_frame[i], M_inv[i]) for i in range(args.frames)))
+    return Tensor.stack(*(warp(input_frame[0 if args.shared_frame else i], M_inv[i]) for i in range(args.frames)))
 
   expected = benchmark(run, **(inputs:=make_inputs(42)))
   # capture jit

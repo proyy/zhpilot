@@ -15,6 +15,7 @@ class Frame:
   sof: int
   eof: int
   data: bytearray
+  native_20hz: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,11 +78,12 @@ class Camera:
       raise OSError(f"{self.role} camera missing or ambiguous")
     return matches[0]
 
-  def read_frames(self, stop):
+  def read_frames(self, stop, *, single_road: bool = False):
     import cv2 as cv
     device = self.current_device()
     cfg = self.settings
-    darwin = platform.system() == "Darwin"
+    system = platform.system()
+    darwin = system == "Darwin"
     cap = cv.VideoCapture(device.source, cv.CAP_AVFOUNDATION if darwin else cv.CAP_V4L2)
     try:
       if not cap.isOpened() or self.current_device() != device:
@@ -93,18 +95,30 @@ class Camera:
       cap.set(cv.CAP_PROP_FRAME_WIDTH, cfg.width)
       cap.set(cv.CAP_PROP_FRAME_HEIGHT, cfg.height)
       cap.set(cv.CAP_PROP_FPS, cfg.fps)
+      # UVC drivers can silently choose a different mode. Read it back on every open.
+      fps = float(cap.get(cv.CAP_PROP_FPS))
+      width, height = int(cap.get(cv.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+      code = int(cap.get(cv.CAP_PROP_FOURCC)) & 0xffffffff
+      fourcc = code.to_bytes(4, "little").decode("ascii", errors="replace")
+      buffers = int(cap.get(cv.CAP_PROP_BUFFERSIZE)) if not darwin else None
+      native = single_road and system == "Linux" and os.getenv("ZHPILOT_TARGET") == "pad5" and abs(fps - 20.) < 0.01
+      print(f"{self.role} negotiated {width}x{height} @ {fps:g} Hz fourcc={fourcc!r} buffers={buffers} flip={cfg.flip} native={native}", flush=True)
       while not stop.is_set():
         if not cap.grab():
           raise OSError("Camera stopped delivering frames")
-        # Host-observed acquisition and decode times, in the same monotonic
-        # domain as the camera state topic. UVC exposure time is unavailable.
         sof = time.monotonic_ns()
+        if native:
+          # V4L2 exposes the dequeued buffer timestamp in milliseconds. Some
+          # drivers use another clock or report zero, so validate its domain.
+          capture_ns = cap.get(cv.CAP_PROP_POS_MSEC) * 1e6
+          if capture_ns > 0 and 0 <= sof - capture_ns < 1e9:
+            sof = round(capture_ns)
         ok, bgr = cap.retrieve()
         eof = time.monotonic_ns()
         if not ok or bgr is None or bgr.size == 0:
           raise OSError("Empty camera frame")
         if device.sensor == "imx678" and bgr.shape[:2] != (cfg.height, cfg.width):
           raise OSError(f"Expected IMX678 {cfg.width}x{cfg.height}, received {bgr.shape[1]}x{bgr.shape[0]}")
-        yield Frame(sof, eof, bgr_to_nv12(bgr, self.size, cfg.flip))
+        yield Frame(sof, eof, bgr_to_nv12(bgr, self.size, cfg.flip), native)
     finally:
       cap.release()

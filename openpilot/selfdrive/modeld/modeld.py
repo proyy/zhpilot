@@ -32,6 +32,7 @@ from msgq.visionipc import VisionIpcClient, VisionBuf
 from opendbc.car.car_helpers import get_demo_car_params
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.params import Params
+from openpilot.common.hardware.host import HOST_WEBCAM, set_pad_affinity
 from openpilot.common.hardware.usb import cable_connected, usb_host_connected
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import config_realtime_process, DT_MDL
@@ -151,7 +152,7 @@ def compile_copy(tensor: Tensor) -> Callable[[], Tensor]:
 class ModelState:
   prev_desire: np.ndarray  # for tracking the rising edge of the pulse
 
-  def __init__(self, cam_w: int, cam_h: int, chestnut: bool):
+  def __init__(self, cam_w: int, cam_h: int, chestnut: bool, single_camera: bool = False):
     jits = load_oob(modeld_pkl_path(chestnut), chestnut)
     self.model_device = jits['input_specs']['new_img'][2]
     self.input_shapes = {name: (shape, np.dtype(dtype)) for name, (shape, dtype, _) in jits['input_specs'].items()}
@@ -164,8 +165,10 @@ class ModelState:
 
     stride, y_height, uv_height, _ = get_nv12_info(cam_w, cam_h)
     self.frame_copy_size = stride * (y_height + uv_height)
+    self.shared_frame = single_camera and self.model_device.split(':')[0] == 'CL' and not chestnut
     self.pack_inputs()
-    with open(MODELS_DIR / f'{"big_" if chestnut else ""}driving_warp_{cam_w}x{cam_h}_tinygrad.pkl', 'rb') as f:
+    warp = 'big_driving' if chestnut else 'driving_single' if self.shared_frame else 'driving'
+    with open(MODELS_DIR / f'{warp}_warp_{cam_w}x{cam_h}_tinygrad.pkl', 'rb') as f:
       self.run_warp = pickle.load(f)['run']
     self.run_warp.captured._linear = lower_and_compile(self.run_warp.captured._linear)
     self.run_model = jits['run']
@@ -183,7 +186,7 @@ class ModelState:
     if self.model_device.split(':')[0] == 'CL':
       # CL memory objects are opaque handles. Keep one upload per input.
       self.npy = {name: np.zeros(shape, dtype=np.float32) for name, shape in shapes.items()}
-      self.frames = np.empty((2, self.frame_copy_size), dtype=np.uint8)
+      self.frames = np.empty((1 if self.shared_frame else 2, self.frame_copy_size), dtype=np.uint8)
       uploads = {**self.npy, 'input_frame': self.frames}
       tensors = {key: Tensor(data, device='CL').realize() for key, data in uploads.items()}
       self.warp_inputs = {'input_frame': tensors['input_frame'], 'M_inv': tensors['tfm']}
@@ -218,7 +221,9 @@ class ModelState:
   def run(self, bufs: Mapping[str, VisionBuf | np.ndarray], transforms: dict[str, np.ndarray],
           inputs: dict[str, np.ndarray], after_enqueue: Callable[[], None] | None = None) -> dict[str, np.ndarray]:
     for i, key in enumerate(self.vision_input_names):
-      np.copyto(self.frames[i], np.frombuffer(bufs[key].data, dtype=np.uint8, count=self.frame_copy_size))
+      # A single CL camera needs one upload but still has two distinct projections.
+      if i == 0 or not self.shared_frame:
+        np.copyto(self.frames[i], np.frombuffer(bufs[key].data, dtype=np.uint8, count=self.frame_copy_size))
       self.npy['tfm'][i] = transforms[key]
 
     # Model decides when action is completed, so desire input is just a pulse triggered on rising edge
@@ -261,6 +266,7 @@ class ModelState:
 
 def main(demo=False):
   cloudlog.warning("modeld init")
+  set_pad_affinity({7})
 
   # a cable is a chestnut on its way, unless a USB host is on it
   CHESTNUT = chestnut_compiled() and (chestnut_present() or (cable_connected() and not usb_host_connected()))
@@ -324,7 +330,9 @@ def main(demo=False):
     else:
       params.put_bool("ChestnutActive", model is not None)
 
-  small_model = ModelState(cam_w, cam_h, False) if model is None or CHESTNUT else None
+  small_model = ModelState(cam_w, cam_h, False, single_camera=not use_extra_client) if model is None or CHESTNUT else None
+  if HOST_WEBCAM and small_model is not None and small_model.model_device == 'CL':
+    small_model.warmup()
   if model is None:
     model = small_model
   assert model is not None
@@ -370,11 +378,12 @@ def main(demo=False):
   DH = DesireHelper()
 
   while True:
-    # Keep receiving frames until we are at least 1 frame ahead of previous extra frame
-    while meta_main.timestamp_sof < meta_extra.timestamp_sof + 25000000:
+    # Only paired streams need a synchronization window. A single camera
+    # can deliver consecutive frames close together after a scheduling delay.
+    while True:
       buf_main = vipc_client_main.recv()
       meta_main = FrameMeta(vipc_client_main)
-      if buf_main is None:
+      if buf_main is None or not use_extra_client or meta_main.timestamp_sof >= meta_extra.timestamp_sof + 25000000:
         break
 
     if buf_main is None:
@@ -401,6 +410,13 @@ def main(demo=False):
       # Use single camera
       buf_extra = buf_main
       meta_extra = meta_main
+
+    if HOST_WEBCAM:
+      # The USB publisher assigns one ID to each pair. Loading the model
+      # can take longer than the lifetime of a frame in the shared ring.
+      if (meta_main.frame_id != meta_extra.frame_id or buf_main.frame_id != meta_main.frame_id or buf_extra.frame_id != meta_extra.frame_id or
+          time.monotonic_ns() - min(meta_main.timestamp_eof, meta_extra.timestamp_eof) > 100_000_000):
+        continue
 
     sm.update(0)
     desire = DH.desire

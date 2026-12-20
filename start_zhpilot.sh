@@ -87,12 +87,21 @@ if [[ ! -f .zhpilot-built || "$(<.zhpilot-built)" != "$target/$MODELD_DEVICE" ]]
   echo 'Build for the selected platform and model backend first.' >&2; exit 1
 fi
 if [[ "$action" == --build-only || "$action" == --no-launch ]]; then exit 0; fi
+runtime=("$venv/bin/python" -m)
+if [[ "$target" == pad5 && "${ZHPILOT_PERFORMANCE:-1}" == 1 && -x /usr/bin/python3 ]]; then
+  runtime=(/usr/bin/python3 -I scripts/zhpilot_pad.py "${runtime[@]}")
+fi
 if [[ "$action" == --smoke || "$action" == --ui-smoke || "$action" == --camera-smoke ]]; then
   export OPENPILOT_PREFIX="${OPENPILOT_PREFIX}_check_$$" NOBOARD=1
-  exec "$venv/bin/python" -m scripts.zhpilot_smoke "$action"
+  exec "${runtime[@]}" scripts.zhpilot_smoke "$action"
 fi
 if [[ "$target" == pad5 && -z "${DISPLAY:-}" && "${RAYLIB_BACKEND:-}" != headless ]]; then
   echo 'No X11/XWayland session. For a non-graphical bench set RAYLIB_BACKEND=headless.' >&2; exit 1
+fi
+if [[ "$target" == pad5 && -x /usr/bin/flock ]]; then
+  # A second desktop tap must not start another manager on the same bus.
+  exec 9>"$src/.zhpilot-manager.lock"
+  /usr/bin/flock -n 9 || { echo 'ZHPilot is already running on this Pad.' >&2; exit 1; }
 fi
 if [[ "$target" != c3x ]]; then
   if [[ -z "${DRIVER_CAM:-}" ]]; then
@@ -102,4 +111,4 @@ if [[ "$target" != c3x ]]; then
     echo "Using default camera geometry. Check each lens's diagonal field of view before calibration." >&2
   fi
 fi
-exec "$venv/bin/python" -m openpilot.system.manager.manager
+exec "${runtime[@]}" openpilot.system.manager.manager

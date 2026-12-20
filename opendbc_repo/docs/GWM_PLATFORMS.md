@@ -23,6 +23,14 @@
 
 要在另一台设备上构建，可运行 `python3 scripts/zhpilot_stage.py pad5 --archive`。平台名也可填 `c3x` 或 `macos`。解压到新目录再执行上面的命令。导出包使用本目录的 `.venv`。更换设备、编译目标或后端时重新构建。启动器默认使用参数前缀 `zhpilot10`，不启动远程管理、上传和自动更新。C3X 正常启动沿用上游注册和内置 Panda 自动恢复流程。
 
+## Pad 5 启动与性能
+
+在小米 Pad 5 上，正常启动和联测会自动请求性能模式。nabu 的系统菜单只有省电与平衡两档。启动器临时退出省电档，将三个 CPU 集群设为 `performance`，把 GPU 最低频率请求设为当前系统上限。系统温控和最高频率限制保持不变。摄像头使用核心 4 到 6，模型使用核心 7。退出时独立进程恢复原电源设置。
+
+系统设置需要已有的免交互权限，启动器只对电源设置使用 `sudo -n`。缺少权限时，启动日志会显示未应用的项目。要沿用系统调度和功耗设置，使用 `ZHPILOT_PERFORMANCE=0 ./launch_pad5.sh --run-only`。构建和设备枚举不会切换性能模式。
+
+桌面入口 `scripts/zhpilot-pad5.desktop` 指向 `/data/zhpilot-1.0`，使用已编译版本。首次安装或更新源码后执行 `./launch_pad5.sh --build-only`。在启动终端按 Ctrl+C 可退出。
+
 ## 无座舱摄像头、IMU 和定位的 Mac 与 Pad
 
 默认使用一路或两路前摄。未设置 `DRIVER_CAM` 时，不启动座舱模型，不生成面部数据。驾驶员监控使用原有方向盘交互策略，从车辆和系统状态判断驾驶员操作，保留分级提醒、无响应减速和锁定。它无法识别视线和疲劳。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
@@ -35,10 +43,10 @@
 
 ```sh
 ./launch_macos.sh --camera-smoke
-WIDE_CAM='' ./launch_pad5.sh --camera-smoke
+ZHPILOT_CAMERA_SECONDS=120 WIDE_CAM='' ./launch_pad5.sh --camera-smoke
 ```
 
-`--camera-smoke` 只采集外接 IMX678 前摄，使用合成车况与零外参，不保存画面，不启动 Panda 或车控。无硬件时可用 `WIDE_CAM='' ./launch_macos.sh --smoke` 验证单摄消息链。
+`--camera-smoke` 只采集外接 IMX678 前摄，使用合成车况与零外参，不保存画面，不启动 Panda 或车控。默认测量 10 秒，输出实际协商格式、模型帧率、缺失帧号、推理耗时以及相机时间戳到模型输出的延迟。Pad 单摄协商到 20 Hz 时优先采用同一时钟域内的 V4L2 时间戳，无法获取时使用主机抓帧时间。无硬件时可用 `WIDE_CAM='' ./launch_macos.sh --smoke` 验证单摄消息链。
 
 本机配置文件为 `~/.config/zhpilot-1.0/environment`，使用 shell 环境变量格式。建议先执行 `--devices`，再按实际安装位置分别填写。
 

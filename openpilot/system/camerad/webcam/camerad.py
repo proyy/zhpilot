@@ -8,6 +8,7 @@ from collections import deque
 from msgq.visionipc import VisionIpcServer
 from openpilot.cereal import messaging
 from openpilot.cereal.visionipc import VisionStreamType
+from openpilot.common.hardware.host import set_pad_affinity
 from openpilot.common.transformations.camera import DEVICE_CAMERAS
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 from openpilot.system.camerad.webcam.camera import Camera, Frame
@@ -38,6 +39,7 @@ class FrameGroup:
     self.frames = {role: deque(maxlen=2) for role in roles}
     self.lock = threading.Lock()
     self.next_at = 0
+    self.last_sof = None
     self.frame_id = 0
 
   def push(self, role: str, frame: Frame | None):
@@ -49,9 +51,22 @@ class FrameGroup:
         self.frames[role].append(frame)
 
   def take(self, now: int):
-    if now < self.next_at:
-      return None
     with self.lock:
+      if len(self.frames) == 1 and (road := self.frames.get("ROAD")) and road[-1].native_20hz:
+        # The camera already paces the stream. Decode jitter must not move
+        # the next deadline or create gaps in the frame IDs.
+        frame = road[-1]
+        road.clear()
+        if not 0 <= now - frame.sof <= MAX_AGE_NS or (self.last_sof is not None and frame.sof <= self.last_sof):
+          return None
+        delta = frame.sof - self.last_sof if self.last_sof is not None else PERIOD_NS
+        self.last_sof = frame.sof
+        self.next_at = 0
+        self.frame_id = (self.frame_id + max(1, (delta + PERIOD_NS // 2) // PERIOD_NS)) & 0xffffffff
+        return self.frame_id, {"ROAD": frame}
+
+      if now < self.next_at:
+        return None
       for queue in self.frames.values():
         while queue and now - queue[0].sof > MAX_AGE_NS:
           queue.popleft()
@@ -76,6 +91,8 @@ class FrameGroup:
     # Account for lost pairs across a stall, without a catch-up burst.
     skipped = (now - self.next_at + PERIOD_NS // 2) // PERIOD_NS
     self.next_at += (skipped + 1) * PERIOD_NS
+    if "ROAD" in result:
+      self.last_sof = result["ROAD"].sof
     self.frame_id = (self.frame_id + 1 + skipped) & 0xffffffff
     return self.frame_id, result
 
@@ -111,7 +128,7 @@ class Camerad:
     import cv2 as cv
     while not self.stop.is_set():
       try:
-        for frame in cam.read_frames(self.stop):
+        for frame in cam.read_frames(self.stop, single_road=cam.role == "ROAD" and "WIDE" not in self.cameras):
           self.groups[cam.role].push(cam.role, frame)
           self.wake.set()
       except (cv.error, OSError) as exc:
@@ -142,6 +159,9 @@ class Camerad:
 
 
 def main():
+  if set_pad_affinity({4, 5, 6}):
+    import cv2 as cv
+    cv.setNumThreads(2)
   requests = camera_requests()
   while True:
     try:

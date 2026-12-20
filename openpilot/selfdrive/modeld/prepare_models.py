@@ -47,8 +47,9 @@ def prepare_models(dest: Path, source: Path | None = None, *, offline: bool = Fa
 
 def check_prebuilt(models: Path, device: str, camera_sizes: list[tuple[int, int]]) -> None:
   """Check the compiler target without unpickling executables during a build."""
-  names = ['driving', 'dmonitoring_model'] + [f'{kind}_warp_{w}x{h}' for w, h in camera_sizes for kind in ('driving', 'dm')]
   target = device.partition(':')[0]
+  kinds = ('driving', 'dm', 'driving_single') if target == 'CL' else ('driving', 'dm')
+  names = ['driving', 'dmonitoring_model'] + [f'{kind}_warp_{w}x{h}' for w, h in camera_sizes for kind in kinds]
   for name in names:
     path = models / f'{name}_tinygrad.pkl'
     with path.open('rb') as f:
