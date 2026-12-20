@@ -21,6 +21,8 @@
 
 在 Git 工作区中，每个平台在 `build/zhpilot/<平台>/src` 独立编译。仅复制 Git 跟踪的源码，新增文件先加入 Git 索引。分支自带的旧原生程序与固件不参与主机构建。主机首次构建会按大小和 SHA-256 校验 1.0 的 ONNX 文件。可把 `MODELD_ONNX_DIR` 设为存放 `driving_supercombo.onnx` 和 `dmonitoring_model.onnx` 的绝对目录。
 
+Mac 或 Pad 可用 `./launch_openpilot.sh --gwm-smoke` 运行[五款车的独立进程联测](GWM.md#离线检查)。`--run-only` 会先校验 H7 文件和构建版本，在 Git 工作区还要求构建对应当前提交。尚未提交的源码变更需要重新运行 `--build-only` 才会生效。
+
 要在另一台设备上构建，可运行 `python3 scripts/zhpilot_stage.py pad5 --archive`。平台名也可填 `c3x` 或 `macos`。解压到新目录再执行上面的命令。导出包使用本目录的 `.venv`。更换设备、编译目标或后端时重新构建。启动器默认使用参数前缀 `zhpilot10`。C3X 保留内置 Panda 自动恢复流程，启动无需云端注册。
 
 ## 数据与联网
@@ -72,6 +74,8 @@ ZHPILOT_CAMERA_SECONDS=120 WIDE_CAM='' ./launch_pad5.sh --camera-smoke
 通过平台启动器构建后，`panda/board/obj/zhpilot-h7.json` 记录源码提交和两份 H7 文件的 SHA-256。切换版本须重新构建。仅 C3X 内置 SPI Panda 自动恢复。启动前核对构建版本、文件摘要、长度和应用 CRC，校验通过才进入恢复流程。刷写后再次检查板端版本。若持续未就绪，同一个监督进程不会反复擦除。固件签名仍由引导程序验证。
 
 本次变更涉及 GWM 安全钩子，外置 USB Panda 需另行更新至匹配的固件。Mac 和 Pad 仅接受外置 H7 Red Panda，校验型号、协议和固件签名，失败时等待重连，不自动刷写。软件测试模拟了设备枚举、版本不符和恢复失败，实际刷写与重新上电有待硬件验证。
+
+线束台架应检查 `pandaStates.ignitionLine` 随点火开关切换，并确认 `deviceState.started` 正常进入和退出行车状态。当前固件没有经五款 GWM 验证的纯 CAN 点火判断，USB 枚举成功不能证明点火输入有效。联测中的点火和设备状态由测试程序提供。
 
 ## 验证边界
 

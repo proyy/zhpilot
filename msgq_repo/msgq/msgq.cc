@@ -446,9 +446,19 @@ int msgq_poll(msgq_pollitem_t * items, size_t nitems, int timeout){
   int ms = (timeout == -1) ? 100 : timeout;
 
 #ifdef __APPLE__
-  // On macOS, signals can't interrupt nanosleep, so poll more frequently
-  int poll_ms = std::min(ms, 10);
-  int remaining_ms = ms;
+  if (num || timeout == 0) return num;
+  // Darwin readers are not signalled. A 10 ms sleep plus scheduling
+  // jitter loses entire 100 Hz control cycles at each blocking hop.
+  int interval_ms = 10;
+  for (size_t i = 0; i < nitems; i++) {
+    const auto &name = items[i].q->endpoint;
+    if (name == "can" || name == "carState" || name == "selfdriveState" || name == "sendcan") {
+      interval_ms = 1;
+      break;
+    }
+  }
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+  int poll_ms = std::min(ms, interval_ms);
 #else
   int poll_ms = ms;
 #endif
@@ -472,15 +482,13 @@ int msgq_poll(msgq_pollitem_t * items, size_t nitems, int timeout){
     }
 
 #ifdef __APPLE__
-    // exit if we had a timeout and we've exhausted it
-    if (timeout != -1 && ret == 0){
-      remaining_ms -= poll_ms;
-      if (remaining_ms <= 0){
-        break;
-      }
-      poll_ms = std::min(remaining_ms, 10);
-      ts.tv_sec = poll_ms / 1000;
-      ts.tv_nsec = (poll_ms % 1000) * 1000 * 1000;
+    if (timeout != -1) {
+      const auto remaining = deadline - std::chrono::steady_clock::now();
+      if (remaining <= std::chrono::steady_clock::duration::zero()) break;
+      ts.tv_nsec = std::min<int64_t>(interval_ms * 1000000,
+                                    std::chrono::duration_cast<std::chrono::nanoseconds>(remaining).count());
+    } else if (ret != 0) {
+      ts.tv_nsec = interval_ms * 1000000;
     }
 #else
     // exit if we had a timeout and the sleep finished

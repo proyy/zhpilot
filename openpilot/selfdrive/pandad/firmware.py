@@ -23,8 +23,10 @@ def validate_app(app: bytes, version: bytes) -> None:
     raise ValueError("H7 application build does not match openpilot")
 
 
-def verify_firmware(root=Path(BASEDIR), directory=Path(FW_PATH), *, record=False) -> tuple[bytes, bytes]:
+def verify_firmware(root=Path(BASEDIR), directory=Path(FW_PATH), *, record=False, expected_commit=None) -> tuple[bytes, bytes]:
   commit = json.loads((root / "build.json").read_text())["openpilot"]["git_commit"]
+  if expected_commit and commit != expected_commit:
+    raise ValueError("The staged build is for a different commit. Run --build-only before --run-only.")
   version = (directory / "version").read_bytes()
   if len(commit) != 40 or version not in (f"DEV-{commit[:8]}-DEBUG".encode(), f"DEV-{commit[:8]}-RELEASE".encode()):
     raise ValueError("Panda version does not match build.json")

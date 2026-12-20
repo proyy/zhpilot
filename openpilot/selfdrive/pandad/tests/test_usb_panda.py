@@ -114,6 +114,9 @@ class TestFirmwarePreflight(unittest.TestCase):
       (root / H7.app_fn).write_bytes(app)
       verify_firmware(root, root, record=True)
       self.assertEqual(verify_firmware(root, root), (boot, app))
+      self.assertEqual(verify_firmware(root, root, expected_commit="12345678" * 5), (boot, app))
+      with self.assertRaisesRegex(ValueError, "different commit"):
+        verify_firmware(root, root, expected_commit="12345678" + "0" * 32)
       with patch.object(pandad, "PC", False), patch.object(pandad, "HARDWARE") as hw, \
            patch.object(pandad, "verify_firmware", side_effect=lambda: verify_firmware(root, root)):
         for data in (app[:-1], app[:4] + b"?" + app[5:], app[:-1] + b"?"):

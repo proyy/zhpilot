@@ -41,9 +41,16 @@ python -m pytest -q "$D/car/gwm/tests" "$D/safety/tests/test_gwm.py"
 python -m pytest -q openpilot/selfdrive/car/tests/test_gwm.py
 python openpilot/tools/replay/gwm_can_replay.py --safety /path/to/rlog.zst
 ZHPILOT_GWM_REPLAY=1 ./launch_macos.sh --ui-smoke
+./launch_macos.sh --gwm-smoke
 ```
 
-最后一项用合成双摄图像在 Metal 上推理，取一帧 `modelV2` 输出，分别测试五款车的原车 ACC 和实验纵控。合成底盘输入经过车型接口、雷达融合、纵向规划、横纵控制、CAN 打包和发布配置的 C 安全钩子。测试按车辆事件模拟启停，未运行完整的 `selfdrived` 状态机，不连接物理 Panda。
+`ZHPILOT_GWM_REPLAY=1` 用合成双摄图像在 Metal 上推理，取一帧 `modelV2` 输出，分别测试五款车的原车 ACC 和实验纵控。测试按车辆事件模拟启停。
+
+`--gwm-smoke` 针对无座舱摄像头、无 IMU、无定位的主机。每组使用独立的参数目录和消息通道，模拟单前摄、已标定外参、底盘、设备和管理器状态。跳过 VIN 及固件查询，由 `card` 按 CAN 识别车型。12 个独立进程持续运行模型、标定、定位、参数估计、驾驶员监控、雷达融合、规划、`selfdrived` 状态机和控制。等到允许启用后输入拨杆信号，检查接管、两轴状态、`sendcan` 时效、C 安全钩子和取消后原车转发。每组在 20 秒内未完成就报错。
+
+该测试在 MK4 上复现了视觉运动滞后约 100 ms 导致的 `paramsdTemporaryError`，以及 Mac 消息轮询过慢造成的 `selfdrivedLagging`。无 IMU 模式按运动估计时间消费历史车况，原误差上限保持不变。Mac 上等待 CAN、车况、启停状态和发送指令的轮询间隔从 10 ms 缩至 1 ms。
+
+两项测试都不连接物理 Panda。`--gwm-smoke` 的安全检查使用编译为发布配置的 C 库和模拟时钟，不能测出 USB 或 SPI 延迟、真实图像效果和执行器反馈。
 
 回放统计总接收帧、预热后 CAN 有效性、C 钩子拒收、车辆模式下的继电器故障、未启用时的发送量和雷达告警。`rx` 含未配置检查的地址。`relay_unverified` 为未记录车辆安全模式的检查次数。损坏文件只统计可读部分并返回非零退出码。启用后的发包另由合成输入驱动的 1.0 接口和双份 C 钩子联测。
 

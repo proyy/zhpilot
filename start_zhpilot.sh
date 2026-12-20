@@ -5,8 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 action="${1:---start}"
 case "$action" in
-  --start|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke|--camera-smoke) ;;
-  -h|--help) echo 'start_zhpilot.sh [--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--camera-smoke|--devices]'; exit 0 ;;
+  --start|--setup-only|--build-only|--no-launch|--run-only|--smoke|--devices|--ui-smoke|--camera-smoke|--gwm-smoke) ;;
+  -h|--help) echo 'start_zhpilot.sh [--setup-only|--build-only|--run-only|--smoke|--ui-smoke|--camera-smoke|--gwm-smoke|--devices]'; exit 0 ;;
   *) echo "Unknown action: $action" >&2; exit 2 ;;
 esac
 if [[ -e /AGNOS ]]; then
@@ -24,6 +24,7 @@ fi
 config="${XDG_CONFIG_HOME:-$HOME/.config}/zhpilot-1.0/environment"
 if [[ -f "$config" ]]; then set -a; source "$config"; set +a; fi
 export PATH="$HOME/.local/bin:$PATH"
+expected_commit=""
 if [[ -f .zhpilot-target ]]; then
   [[ "$(<.zhpilot-target)" == "$target" ]] || { echo "Mismatched runtime for $target" >&2; exit 1; }
   src="$root"
@@ -33,6 +34,8 @@ else
   venv="$root/build/zhpilot/$target/.venv"
   if [[ "$action" != --run-only ]]; then
     python3 scripts/zhpilot_stage.py "$target"
+  else
+    expected_commit="$(git rev-parse HEAD)"
   fi
 fi
 if [[ -n "${PANDA_FW_PATH:-}" && "$PANDA_FW_PATH" != /* ]]; then export PANDA_FW_PATH="$root/$PANDA_FW_PATH"; fi
@@ -45,7 +48,7 @@ export OPENPILOT_PREFIX="${OPENPILOT_PREFIX:-zhpilot10}"
 export BLOCK="${BLOCK:+$BLOCK,}manage_athenad,uploader,updated"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 if [[ "$target" == c3x ]]; then
-  [[ "$action" != --camera-smoke ]] || { echo 'USB camera test requires Mac or Pad' >&2; exit 2; }
+  [[ "$action" != --camera-smoke && "$action" != --gwm-smoke ]] || { echo 'Host test requires Mac or Pad' >&2; exit 2; }
   unset USE_WEBCAM
   export LOG_ROOT="${LOG_ROOT:-/data/media/0/realdata_zhpilot10}"
   export MODELD_DEVICE=QCOM DEV=QCOM
@@ -88,9 +91,17 @@ if [[ ! -f .zhpilot-built || "$(<.zhpilot-built)" != "$target/$MODELD_DEVICE" ]]
   echo 'Build for the selected platform and model backend first.' >&2; exit 1
 fi
 if [[ "$action" == --build-only || "$action" == --no-launch ]]; then exit 0; fi
+if [[ "$action" == --run-only ]]; then
+  "$venv/bin/python" -c 'import sys; from openpilot.selfdrive.pandad.firmware import verify_firmware; verify_firmware(expected_commit=sys.argv[1])' "$expected_commit"
+fi
 runtime=("$venv/bin/python" -m)
 if [[ "$target" == pad5 && "${ZHPILOT_PERFORMANCE:-1}" == 1 && -x /usr/bin/python3 ]]; then
   runtime=(/usr/bin/python3 -I scripts/zhpilot_pad.py "${runtime[@]}")
+fi
+if [[ "$action" == --gwm-smoke ]]; then
+  unset LOG_ROOT REPLAY SIMULATION FINGERPRINT
+  export NOBOARD=1 WIDE_CAM=auto DRIVER_CAM='' ZHPILOT_IMU=0 ZHPILOT_GPS=0
+  exec "${runtime[@]}" scripts.zhpilot_gwm_smoke
 fi
 if [[ "$action" == --smoke || "$action" == --ui-smoke || "$action" == --camera-smoke ]]; then
   export OPENPILOT_PREFIX="${OPENPILOT_PREFIX}_check_$$" NOBOARD=1

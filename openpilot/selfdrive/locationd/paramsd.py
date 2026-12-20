@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+from collections import deque
 import numpy as np
 import capnp
 
@@ -7,6 +8,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from opendbc.car.structs import car
 from openpilot.common.params import Params
+from openpilot.common.hardware.host import NO_IMU
 from openpilot.common.realtime import config_realtime_process, DT_MDL
 from openpilot.selfdrive.locationd.models.car_kf import CarKalman, ObservationKind, States
 from openpilot.selfdrive.locationd.models.constants import GENERATED_DIR
@@ -241,6 +243,45 @@ def retrieve_initial_vehicle_params(params: Params, CP: car.CarParams, replay: b
   return steer_ratio, stiffness_factor, angle_offset_deg, p_initial
 
 
+class CameraMotionSamples:
+  """Feed the learner in measurement order when vision is the only motion source."""
+  def __init__(self):
+    self.pending = deque(maxlen=20)
+    self.last_car_ns = 0
+    self.last_motion_ns = 0
+
+  def update(self, sm, learner):
+    # deviceMotion.timestamp includes the camera pose delay. Processing
+    # the newest steering sample first advances the filter ~100 ms past
+    # the observation and leaves its roll uncertainty above the limit.
+    if not sm.all_checks() or not sm['carState'].canValid:
+      self.pending.clear()
+      self.last_car_ns = 0
+      return False
+    if sm.updated['carState']:
+      stamp = sm.logMonoTime['carState']
+      if stamp > (self.pending[-1][0] if self.pending else self.last_motion_ns):
+        self.pending.append((stamp, sm['carState']))
+    if not sm.updated['deviceMotion']:
+      return False
+
+    motion = sm['deviceMotion']
+    t = motion.timestamp
+    if t <= self.last_motion_ns or t > sm.logMonoTime['deviceMotion'] or not motion.inputsOK:
+      return False
+    learner.calibrator.feed_extrinsics_calibration(sm['extrinsicsCalibration'])
+    while self.pending and self.pending[0][0] <= t:
+      stamp, state = self.pending.popleft()
+      if t - stamp < 100_000_000:
+        learner.handle_log(stamp * 1e-9, 'carState', state)
+        self.last_car_ns = stamp
+    if not self.last_car_ns or t - self.last_car_ns >= 100_000_000:
+      return False
+    learner.handle_log(t * 1e-9, 'deviceMotion', motion)
+    self.last_motion_ns = t
+    return True
+
+
 def main():
   config_realtime_process([0, 1, 2, 3], 5)
 
@@ -255,17 +296,21 @@ def main():
 
   steer_ratio, stiffness_factor, angle_offset_deg, pInitial = retrieve_initial_vehicle_params(params, CP, REPLAY, DEBUG)
   learner = VehicleParamsLearner(CP, steer_ratio, stiffness_factor, np.radians(angle_offset_deg), pInitial)
+  camera_samples = CameraMotionSamples() if NO_IMU else None
 
   while True:
     sm.update()
-    if sm.all_checks():
+    valid = sm.all_checks()
+    if camera_samples is not None:
+      valid = camera_samples.update(sm, learner)
+    elif valid:
       for which in sorted(sm.updated.keys(), key=lambda x: sm.logMonoTime[x]):
         if sm.updated[which]:
           t = sm.logMonoTime[which] * 1e-9
           learner.handle_log(t, which, sm[which])
 
     if sm.updated['deviceMotion']:
-      msg = learner.get_msg(sm.all_checks(), debug=DEBUG)
+      msg = learner.get_msg(valid, debug=DEBUG)
 
       msg_dat = msg.to_bytes()
       if sm.frame % 1200 == 0:  # once a minute

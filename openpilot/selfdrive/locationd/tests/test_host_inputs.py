@@ -3,8 +3,11 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from opendbc.car.gwm.tests.helpers import Chassis, MK4
+from openpilot.cereal import log
 from openpilot.common.hardware.host import host_inputs
 from openpilot.selfdrive.locationd.locationd import CameraMotionEstimator
+from openpilot.selfdrive.locationd.paramsd import CameraMotionSamples, VehicleParamsLearner
 from openpilot.selfdrive.monitoring.dmonitoringd import wheel_state
 from openpilot.selfdrive.monitoring.policy import DriverMonitoring
 
@@ -17,6 +20,37 @@ class Samples(dict):
 
 
 class TestHostInputs(unittest.TestCase):
+  def test_camera_only_vehicle_parameters(self):
+    cp = Chassis(MK4).ci.CP
+    learner = VehicleParamsLearner(cp, cp.steerRatio, 1., 0.)
+    samples = CameraMotionSamples()
+    motion = log.DeviceMotion.new_message(inputsOK=True, posenetOK=True, sensorsOK=False)
+    motion.angularVelocityDevice.valid = True
+    motion.angularVelocityDevice.zStd = .01
+    calib = log.ExtrinsicsCalibration.new_message(rpyCalib=[0., 0., 0.], calStatus="calibrated")
+    sm = Samples(deviceMotion=motion, extrinsicsCalibration=calib)
+    # Vision reports a pose 100 ms before exposure, plus the host inference delay.
+    for i in range(300):
+      t = 2_000_000_000 + i * 50_000_000
+      motion.timestamp = t - 120_000_000
+      sm['carState'] = SimpleNamespace(canValid=True, vEgo=15. + i * .01, steeringAngleDeg=0., gearShifter="drive")
+      sm.logMonoTime = {"carState": t, "deviceMotion": t + 1_000_000}
+      sm.updated = dict.fromkeys(sm, True)
+      self.assertEqual(samples.update(sm, learner), i >= 3)
+      if i >= 3:
+        self.assertAlmostEqual(learner.observed_speed, 15. + (i - 3) * .01)
+        self.assertAlmostEqual(learner.kf.t, motion.timestamp * 1e-9)
+        self.assertTrue(learner.get_msg(True).vehicleParameters.valid)
+    self.assertFalse(samples.update(sm, learner))  # duplicated pose
+    motion.timestamp = t + 2_000_000
+    self.assertFalse(samples.update(sm, learner))  # future pose
+    sm.updated['carState'] = False
+    sm.logMonoTime['deviceMotion'] = t + 250_000_000
+    motion.timestamp = t + 100_000_000
+    self.assertFalse(samples.update(sm, learner))  # stale steering
+    sm.valid = False
+    self.assertFalse(samples.update(sm, learner))
+
   def test_declared_devices(self):
     for target in ("macos", "pad5"):
       env = {"ZHPILOT_TARGET": target}
