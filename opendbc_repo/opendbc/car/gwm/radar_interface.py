@@ -141,6 +141,9 @@ class TargetTracker:
     # position and the physical range reference have not been calibrated.
     if self.target is None:
       self.track_id += 1
+      # Let radar fusion and the planner see a newly selected target
+      # before acting on a prior clear-road acceleration request.
+      self.accel_hold_until_ns = self.now + FRESHNESS_NS
     else:
       dt = (timestamp - self.target.timestamp) * 1e-9
       if identifier != self.target.identifier or abs(distance - self.target.distance) > 3 + dt * (abs(speed) + 15):

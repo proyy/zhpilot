@@ -1,6 +1,7 @@
 """Freshness checks for accepted GWM CAN templates."""
 
 TEMPLATE_MAX_AGE_NS = 100_000_000
+TX_TIMEOUT_NS = 40_000_000  # GWM_TX_TIMEOUT_US in the Panda hook
 
 
 class TemplateFreshness:

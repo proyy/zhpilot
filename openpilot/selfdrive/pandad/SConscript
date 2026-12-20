@@ -1,3 +1,5 @@
+from SCons.Script import COMMAND_LINE_TARGETS
+
 Import('env', 'arch', 'common', 'messaging')
 
 panda_env = env.Clone()
@@ -15,5 +17,5 @@ else:
 panda = panda_env.Library('panda', ['panda.cc', transport])
 panda_env.Program('pandad', ['main.cc', 'pandad.cc', 'panda_safety.cc'], LIBS=[panda] + libs)
 
-if GetOption('extras'):
+if GetOption('extras') or any(target.endswith('tests/test_pandad_canprotocol') for target in COMMAND_LINE_TARGETS):
   panda_env.Program('tests/test_pandad_canprotocol', ['tests/test_pandad_canprotocol.cc'], LIBS=[panda] + libs)

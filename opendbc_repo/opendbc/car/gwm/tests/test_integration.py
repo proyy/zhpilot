@@ -37,6 +37,30 @@ class TestGwmIntegration(unittest.TestCase):
         with self.subTest(car=car, alpha=alpha):
           self._drive(car, alpha)
 
+  def test_reacquire_after_host_stall(self):
+    for car in CAR:
+      f = Chassis(car)
+      cfg = f.ci.CP.safetyConfigs[0]
+      safety = self.release_safety
+      self.assertEqual(safety.set_safety_hooks(cfg.safetyModel.raw, cfg.safetyParam), 0)
+      safety.init_tests()
+      cc = structs.CarControl(enabled=True, latActive=True, longActive=True)
+      cc.actuators.torque = 1.
+      cc.actuators.steeringAngleDeg = -14.
+      cc.actuators.accel = .5
+      for tick in range(21):
+        f.step(engagement(car, True, tick), dt=90_000_000 if tick == 20 else 10_000_000)
+        safety.set_timer(f.now // 1000)
+        for addr, data, bus in f.frames:
+          self.assertTrue(safety.safety_rx_hook(libsafety_py.make_CANPacket(addr, bus, data)))
+        if tick < 6:
+          continue
+        _, sends = f.ci.apply(cc, f.now)
+        if tick == 20:
+          self.assertEqual({addr for addr, _, _ in sends}, {0x12B, 0x143})
+        for addr, data, bus in sends:
+          self.assertTrue(safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, bus, data)), (car, tick, hex(addr)))
+
   def _drive(self, car, alpha, release=False):
     ci = identify(car, alpha, release)
     self.assertEqual(ci.CP.carFingerprint, car)

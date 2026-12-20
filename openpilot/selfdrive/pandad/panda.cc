@@ -47,7 +47,9 @@ bool Panda::connected() const {
 }
 
 void Panda::set_safety_model(cereal::CarParams::SafetyModel safety_model, uint16_t safety_param) {
+  if (safety_model == cereal::CarParams::SafetyModel::GWM) gwm_mode = true;
   handle->control_write(0xdc, (uint16_t)safety_model, safety_param);
+  if (safety_model != cereal::CarParams::SafetyModel::GWM) gwm_mode = false;
 }
 
 void Panda::set_alternative_experience(uint16_t alternative_experience) {

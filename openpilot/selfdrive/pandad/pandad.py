@@ -12,6 +12,7 @@ from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.pandad.firmware import validate_app, verify_firmware
 
 
 def usb_panda_ready(requested: str | None, firmware: Path) -> str:
@@ -71,17 +72,19 @@ def flash_panda() -> None:
   """Reflash bootstub + app from the ST bootloader. Works from any state the panda can be in."""
   if PC:
     raise RuntimeError("automatic flashing is only supported for internal SPI hardware")
+  boot, app = verify_firmware()
   cloudlog.warning("flashing panda")
   HARDWARE.recover_internal_panda()
   if not Panda.wait_for_dfu(None, timeout=5, spi_only=True):
     raise RuntimeError("internal panda did not enter DFU")
   with PandaDFU(None, spi_only=True) as dfu:
-    dfu.recover()
+    dfu.program_bootstub(boot)
+    dfu.reset()
 
   if not Panda.wait_for_panda(None, timeout=5, spi_only=True):
     raise RuntimeError("internal panda did not boot into bootstub")
   with Panda(cli=False, spi_only=True) as p:
-    p.flash()
+    p.flash(code=app)
   cloudlog.warning("done flashing panda")
 
 
@@ -104,6 +107,10 @@ def main() -> None:
   env = dict(os.environ, MANAGER_DAEMON="pandad")
   if PC:
     env["PANDA_FW_PATH"] = str(firmware)
+    if Path(BASEDIR, ".zhpilot-target").is_file():
+      verify_firmware()
+      if os.environ.get("PANDA_FW_PATH"):
+        validate_app(firmware.read_bytes(), Path(FW_PATH, "version").read_bytes())
   else:
     try:
       for s in Panda.spi_list():
@@ -116,6 +123,7 @@ def main() -> None:
       cloudlog.exception("pandad.uncaught_exception")
 
   previous_error = None
+  flash_attempted = False
   while not do_exit:
     try:
       command = ["./pandad"]
@@ -124,11 +132,16 @@ def main() -> None:
         serial = usb_panda_ready(serial, firmware)
         command.append(serial)
       else:
+        verify_firmware()
         HARDWARE.reset_internal_panda()
         if not panda_ready():
+          if flash_attempted:
+            raise RuntimeError("internal Panda still unavailable, refusing repeated DFU erase")
+          flash_attempted = True
           flash_panda()
           if not panda_ready():
             raise RuntimeError("internal panda not ready after flashing")
+        flash_attempted = False
 
       if do_exit:
         break

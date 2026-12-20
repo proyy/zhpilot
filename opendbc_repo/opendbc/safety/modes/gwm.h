@@ -170,6 +170,9 @@ static uint32_t gwm_compute_checksum(const CANPacket_t *msg) {
     case 0x162U:
       valid = gwm_block_valid(msg, 0, 0x61U);
       break;
+    case 0x16BU:
+      valid = gwm_block_valid(msg, 0, 0xF9U);
+      break;
     case 0x221U:
       valid = gwm_block_valid(msg, 0, 0xB5U);
       break;
@@ -190,7 +193,7 @@ static uint32_t gwm_compute_checksum(const CANPacket_t *msg) {
 static bool gwm_inputs_ready(void) {
   const safety_config *cfg = &safety_setup.current_safety_config;
   bool ready = (cfg->rx_checks_len > 0) && safety.gwm_drive && !safety.gwm_cancel && !safety.gwm_eps_fault && !safety.gwm_cruise_inhibit &&
-               !safety.brake_pressed && !safety.steering_disengage && !safety.relay_malfunction;
+               !safety.gwm_epb_inhibit && !safety.gwm_lever_cancel && !safety.brake_pressed && !safety.steering_disengage && !safety.relay_malfunction;
   for (int i = 0; i < cfg->rx_checks_len; i++) {
     const RxStatus *status = &safety.rx_status[i];
     const CanMsgCheck *m = &cfg->rx_checks[i].msg[0];
@@ -293,14 +296,25 @@ static void gwm_rx_hook(const CANPacket_t *msg) {
     case GWM_ACC:
       safety.gwm_acc_template = gwm_new_template(msg, &safety.gwm_acc_rx);
       break;
-    case 0xC7U:
-      // MK4 soft-down from rest only. Hard-down, including its return
-      // through the soft detent, belongs to the factory ACC.
-      if (gwm_longitudinal() && gwm_button_contiguous(msg) && (safety.cruise_button_prev == 15U) && (msg->data[1] == 75U) &&
-          (safety.vehicle_speed.values[0] > 500) && gwm_inputs_ready()) {
-        enter_controls();
+    case 0xC7U: {
+      // MK4: wait for a complete soft-down return. A hard-down can
+      // physically pass through the soft position in either direction.
+      const uint8_t position = msg->data[1];
+      safety.gwm_lever_cancel = (position == 45U) || (position == 60U) || (gwm_longitudinal() && (position == 90U));
+      if (!gwm_longitudinal() || !gwm_button_contiguous(msg) || (safety.vehicle_speed.values[0] <= 500) || !gwm_inputs_ready()) {
+        safety.gwm_button_armed = false;
+      } else if (position != safety.cruise_button_prev) {
+        if (safety.gwm_button_armed && (safety.cruise_button_prev == 75U) && (position == 15U)) {
+          enter_controls();
+        }
+        safety.gwm_button_armed = (safety.cruise_button_prev == 15U) && (position == 75U);
       }
-      safety.cruise_button_prev = msg->data[1];
+      safety.cruise_button_prev = position;
+      break;
+    }
+    case 0x16BU:
+      // DG: only stable EPB release is eligible, including during transitions.
+      safety.gwm_epb_inhibit = msg->data[3] != 4U;
       break;
     case 0x60U:
       safety.gas_pressed = msg->data[9] != 0U;
@@ -368,7 +382,8 @@ static void gwm_rx_hook(const CANPacket_t *msg) {
     default:
       break;
   }
-  if (safety.brake_pressed || !safety.gwm_drive || safety.gwm_cancel || safety.gwm_eps_fault || safety.steering_disengage || safety.gwm_cruise_inhibit) {
+  if (safety.brake_pressed || !safety.gwm_drive || safety.gwm_cancel || safety.gwm_eps_fault || safety.steering_disengage ||
+      safety.gwm_cruise_inhibit || safety.gwm_epb_inhibit || safety.gwm_lever_cancel) {
     exit_controls();
     safety.gwm_button_armed = false;
   }
@@ -615,6 +630,7 @@ static safety_config gwm_init(uint16_t param) {
     GWM_CHECK(0x231U, 0, 8, 50U, 14U),
     GWM_CHECK(0x246U, 0, 8, 50U, 14U),
     GWM_CHECK(0x162U, 0, 8, 50U, 14U),
+    GWM_CHECK(0x16BU, 0, 8, 50U, 14U),
     GWM_CHECK(0x149U, 0, 16, 50U, 14U),
     GWM_CHECK(0x102U, 0, 8, 50U, 14U),
     GWM_CHECK(0x221U, 0, 8, 50U, 14U),

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <ctime>
 #include <functional>
@@ -46,6 +47,7 @@ struct can_frame {
 class Panda {
 private:
   std::unique_ptr<PandaHandle> handle;
+  std::atomic<bool> gwm_mode{false};
 
 public:
   Panda(std::string serial);
@@ -54,6 +56,14 @@ public:
 
   std::string hw_serial();
   bool connected() const;
+  static bool sendcan_fresh(bool gwm, bool valid, uint64_t now, uint64_t created) {
+    // Never replay queued GWM commands after the 40 ms replacement window.
+    const uint64_t limit = gwm ? 40000000ULL : 1000000000ULL;
+    return (!gwm || valid) && created <= now && now - created < limit;
+  }
+  bool can_send_event(const cereal::Event::Reader &event, uint64_t now) const {
+    return sendcan_fresh(gwm_mode.load(), event.getValid(), now, event.getLogMonoTime());
+  }
 
   // Static functions
   static std::vector<std::string> list();

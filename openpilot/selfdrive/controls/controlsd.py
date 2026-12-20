@@ -101,6 +101,18 @@ class Controls:
                    (not standstill or self.CP.steerAtStandstill)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 
+    lat_delay = self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS
+    lateral_plan = self.sm['lateralManeuverPlan'] if self.sm.valid['lateralManeuverPlan'] else model_v2.action
+    if self.CP.brand == 'gwm':
+      # A zero substituted for NaN is not a neutral pedal or steering
+      # command on GWM. Inhibit the affected axis before its PID integrates.
+      plan_ok = self.sm.valid['modelV2'] and self.sm.alive['modelV2']
+      CC.latActive = CC.latActive and plan_ok and math.isfinite(lateral_plan.desiredCurvature) and math.isfinite(lat_delay)
+      CC.longActive = (CC.longActive and plan_ok and self.sm.valid['longitudinalPlan'] and self.sm.alive['longitudinalPlan']
+                       and math.isfinite(long_plan.aTarget) and math.isfinite(CS.aEgo))
+      if not math.isfinite(lat_delay):
+        lat_delay = self.CP.steerActuatorDelay + LAT_SMOOTH_SECONDS
+
     actuators = CC.actuators
     actuators.longControlState = self.LoC.long_control_state
 
@@ -117,15 +129,14 @@ class Controls:
     # accel PID loop
     pid_accel_limits = self.CI.get_pid_accel_limits(self.CP, CS.vEgo, CS.vCruise * CV.KPH_TO_MS)
     actuators.accel = float(self.LoC.update(CC.longActive, CS, long_plan.aTarget, long_plan.shouldStop, pid_accel_limits))
+    if self.CP.brand == 'gwm':
+      # Brake hold and pedal-domain selection need the state for this output.
+      actuators.longControlState = self.LoC.long_control_state
 
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
-    if self.sm.valid['lateralManeuverPlan']:
-      new_desired_curvature = self.sm['lateralManeuverPlan'].desiredCurvature if CC.latActive else self.curvature
-    else:
-      new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
+    new_desired_curvature = lateral_plan.desiredCurvature if CC.latActive else self.curvature
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
-    lat_delay = self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 
     actuators.curvature = self.desired_curvature
     steer, lateral_output, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,
@@ -144,6 +155,11 @@ class Controls:
 
       if not math.isfinite(attr):
         cloudlog.error(f"actuators.{p} not finite {actuators.to_dict()}")
+        if self.CP.brand == 'gwm':
+          if p == 'accel':
+            CC.longActive = False
+          else:
+            CC.latActive = False
         setattr(actuators, p, 0.0)
 
     return CC, lac_log

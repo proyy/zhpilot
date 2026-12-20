@@ -3,7 +3,7 @@ import math
 from opendbc.can import CANPacker
 from opendbc.car import ACCELERATION_DUE_TO_GRAVITY, Bus, structs
 from opendbc.car.gwm import gwmcan
-from opendbc.car.gwm.protocol import TemplateFreshness
+from opendbc.car.gwm.protocol import TX_TIMEOUT_NS, TemplateFreshness
 from opendbc.car.gwm.values import CAR, CarControllerParams, GearShifter
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.lateral import apply_driver_steer_torque_limits, apply_meas_steer_torque_limits, apply_steer_angle_limits_vm, get_max_angle_delta_vm
@@ -35,6 +35,7 @@ class CarController(CarControllerBase):
     self.angle: float | None = None
     self.accel = self.gas = self.brake = 0.
     self.braking = False
+    self.last_steer_ns = self.last_acc_ns = 0
 
   def _driver_override(self, driver: float) -> bool:
     p = self.params
@@ -127,12 +128,12 @@ class CarController(CarControllerBase):
     in_drive = out.gearShifter == GearShifter.drive or (self.dg and out.gearShifter == GearShifter.manumatic)
     # A physical cancel takes precedence even if a previous command is queued.
     # The MK4 hard detent engages stock ACC and also cancels alpha control.
-    cancelled = (stalk_ok and bool(CS.stalk_stock_data[5] & 0x40)) or any(
+    cancelled = CS.cancel_requested or (stalk_ok and bool(CS.stalk_stock_data[5] & 0x40)) or any(
       event.type == structs.CarState.ButtonEvent.Type.cancel and event.pressed for event in out.buttonEvents)
     if self.mk4 and self.CP.openpilotLongitudinalControl and out.cruiseState.enabled:
       cancelled = True
     engaged = (CC.enabled and can_ok and in_drive and stalk_ok and not cancelled and not out.brakePressed and not out.parkingBrake and
-               not out.steeringDisengage and not out.steerFaultPermanent and not out.vehicleSensorsInvalid and not out.stockAeb and
+               not out.carNotReady and not out.steeringDisengage and not out.steerFaultPermanent and not out.vehicleSensorsInvalid and not out.stockAeb and
                math.isfinite(out.vEgo) and math.isfinite(out.vEgoRaw) and
                (out.cruiseState.enabled or not self.CP.pcmCruise))
     override = self._driver_override(out.steeringTorque)
@@ -148,21 +149,27 @@ class CarController(CarControllerBase):
     # Panda returns each axis to the camera independently when its active
     # commands stop. No inactive messages or synthetic EPS feedback are sent.
     tick = self.frame % self.params.STEER_STEP == 0
-    if not long_active or (tick and not self.acc.consume()):
+    # A scheduler stall can expire Panda's replacement latch without a
+    # single intervening call to update(). Reacquire from the same baseline.
+    if not long_active or not 0 <= now_nanos - self.last_acc_ns < TX_TIMEOUT_NS:
       self.braking = False
       self.accel = self.gas = self.brake = 0.
-    elif tick:
+    if long_active and tick and self.acc.consume():
       can_sends.append(self._acc_command(CC, CS, pitch))
+      self.last_acc_ns = now_nanos
 
-    if not lat_active or (tick and not self.steer.consume()):
+    if not lat_active or not 0 <= now_nanos - self.last_steer_ns < TX_TIMEOUT_NS:
       self.torque = 0
       self.angle = None
-    elif tick:
+    if lat_active and tick and self.steer.consume():
       command = self._steering_command(CC.actuators, CS)
       if command is not None:
         can_sends.append(command)
+        self.last_steer_ns = now_nanos
 
-    if (not self.mk4 and can_ok and CC.cruiseControl.cancel and stalk_ok and
+    # Panda already forwards the physical cancel. Do not inject a second
+    # counter while waiting for the camera's lower-rate cruise status.
+    if (not self.mk4 and can_ok and not cancelled and CC.cruiseControl.cancel and stalk_ok and
         self.frame % self.params.BUTTONS_STEP == 0 and self.stalk.consume()):
       can_sends.append(gwmcan.create_cancel_command(self.packer, self.car, CS.stalk_stock_data))
 

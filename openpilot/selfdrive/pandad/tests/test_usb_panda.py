@@ -1,13 +1,17 @@
 """Offline tests. Never enumerate, reset or flash attached boards."""
+import json
 import os
 import signal
 import struct
 import unittest
+import zlib
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from panda import Panda, PandaDFU
-from openpilot.selfdrive.pandad import pandad
+from openpilot.selfdrive.pandad import pandad, pandad_api_impl
+from openpilot.selfdrive.pandad.firmware import H7, verify_firmware
 
 SERIAL = "a1" * 12
 OTHER = "bc" * 12
@@ -65,6 +69,7 @@ class TestUsbPanda(unittest.TestCase):
         handlers[signal.SIGTERM](signal.SIGTERM, None)
 
     with patch.dict(os.environ, PANDA_SERIAL="", PANDA_FW_PATH=str(FIRMWARE)), patch.object(pandad, "cloudlog"), \
+         patch.object(pandad, "verify_firmware"), patch.object(pandad, "validate_app"), patch.object(Path, "read_bytes"), \
          patch.object(pandad.signal, "signal", side_effect=handlers.__setitem__), patch.object(pandad.time, "sleep", side_effect=retry), \
          patch.object(pandad.subprocess, "Popen") as launch, patch.object(pandad, "flash_panda") as flash:
       pandad.main()
@@ -87,3 +92,45 @@ class TestUsbPanda(unittest.TestCase):
       connect.assert_not_called()
     self.boards.assert_not_called()
     self.connect.assert_not_called()
+
+
+class TestFirmwarePreflight(unittest.TestCase):
+  def test_sendcan_uses_pandad_clock(self):
+    with patch.object(pandad_api_impl.time, "clock_gettime_ns", return_value=8_000_000_000) as clock:
+      packet = pandad_api_impl.can_list_to_can_capnp([(0x143, bytes(64), 0)], "sendcan")
+    clock.assert_called_once_with(pandad_api_impl.SENDCAN_CLOCK)
+    self.assertEqual(pandad_api_impl.can_capnp_to_list([packet], "sendcan")[0][0], 8_000_000_000)
+
+  def test_incomplete_or_changed_firmware_never_enters_dfu(self):
+    with TemporaryDirectory() as tmp:
+      root = Path(tmp)
+      version = b"DEV-12345678-DEBUG"
+      (root / "build.json").write_text(json.dumps({"openpilot": {"git_commit": "12345678" * 5}}))
+      (root / "version").write_bytes(version)
+      boot = bytes(256) + version + b"\0"
+      payload = struct.pack("<I", len(boot) + 16) + boot
+      app = payload + struct.pack("<I4sI", zlib.crc32(payload), b"VERS", 2) + bytes(128)
+      (root / H7.bootstub_fn).write_bytes(boot)
+      (root / H7.app_fn).write_bytes(app)
+      verify_firmware(root, root, record=True)
+      self.assertEqual(verify_firmware(root, root), (boot, app))
+      with patch.object(pandad, "PC", False), patch.object(pandad, "HARDWARE") as hw, \
+           patch.object(pandad, "verify_firmware", side_effect=lambda: verify_firmware(root, root)):
+        for data in (app[:-1], app[:4] + b"?" + app[5:], app[:-1] + b"?"):
+          (root / H7.app_fn).write_bytes(data)
+          with self.assertRaises(ValueError):
+            pandad.flash_panda()
+        (root / H7.app_fn).unlink()
+        with self.assertRaises(FileNotFoundError):
+          pandad.flash_panda()
+        hw.recover_internal_panda.assert_not_called()
+
+  def test_flash_uses_verified_bytes_and_spi_only(self):
+    with patch.object(pandad, "PC", False), patch.object(pandad, "HARDWARE"), \
+         patch.object(pandad, "verify_firmware", return_value=(b"boot", b"app")), \
+         patch.object(pandad, "Panda") as board, patch.object(pandad, "PandaDFU") as dfu:
+      pandad.flash_panda()
+      dfu.assert_called_once_with(None, spi_only=True)
+      dfu.return_value.__enter__.return_value.program_bootstub.assert_called_once_with(b"boot")
+      board.assert_called_once_with(cli=False, spi_only=True)
+      board.return_value.__enter__.return_value.flash.assert_called_once_with(code=b"app")

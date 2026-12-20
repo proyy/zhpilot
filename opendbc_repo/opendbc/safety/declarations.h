@@ -343,6 +343,8 @@ typedef struct {
   bool gwm_steer_template;
   bool gwm_acc_template;
   bool gwm_cruise_inhibit;
+  bool gwm_epb_inhibit;
+  bool gwm_lever_cancel;
 
   uint32_t honda_brake;
   bool honda_brake_switch_prev;

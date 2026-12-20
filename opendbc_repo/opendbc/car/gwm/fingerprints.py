@@ -126,7 +126,9 @@ def camera_idle_profile(data: bytes) -> tuple[CAR, int] | None:
 
 def has_gwm_chassis(model, pt):
   reference = FINGERPRINTS[model][0]
-  return all(pt.get(addr) == reference[addr] for addr in REQUIRED_PT[model])
+  # Extra ECUs are allowed with an exact FW match, but a known message
+  # at a different DLC is contrary evidence, even outside the minimal set.
+  return REQUIRED_PT[model] <= pt.keys() and all(pt[addr] == reference[addr] for addr in reference.keys() & pt.keys())
 
 
 def match_gwm(candidates, pt, idle):

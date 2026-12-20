@@ -2,6 +2,7 @@ import time
 from openpilot.cereal import log
 
 NO_TRAVERSAL_LIMIT = 2**64 - 1
+SENDCAN_CLOCK = getattr(time, 'CLOCK_BOOTTIME', time.CLOCK_MONOTONIC)
 
 # Cache schema fields for faster access (avoids string lookup on each field access)
 _cached_reader_fields = None  # (address_field, dat_field, src_field) for reading
@@ -39,7 +40,10 @@ def can_list_to_can_capnp(can_msgs, msgtype='can', valid=True):
   """
   global _cached_writer_fields
 
-  dat = log.Event.new_message(valid=valid, logMonoTime=int(time.monotonic() * 1e9))
+  # pandad checks sendcan against nanos_since_boot(), which includes
+  # Linux suspend time. A tablet may already have slept before OP starts.
+  now = time.clock_gettime_ns(SENDCAN_CLOCK) if msgtype == 'sendcan' else time.monotonic_ns()
+  dat = log.Event.new_message(valid=valid, logMonoTime=now)
   can_data = dat.init(msgtype, len(can_msgs))
 
   # Cache schema fields on first call

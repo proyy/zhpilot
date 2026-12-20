@@ -70,6 +70,10 @@ def can_fingerprint(can_recv: CanRecvCallable) -> tuple[str | None, dict[int, di
 
       # if we only have one car choice and the time since we got our first
       # message has elapsed, exit
+      # A single socket drain can contain multiple packets. Don't retain
+      # a provisional GWM match if a later packet eliminates it.
+      if car_fingerprint in REQUIRED_PT:
+        car_fingerprint = None
       for b in candidate_cars:
         candidates = candidate_cars[b]
         if not candidates or frame <= FRAME_FINGERPRINT:
@@ -146,7 +150,11 @@ def fingerprint(can_recv: CanRecvCallable, can_send: CanSendCallable, set_obd_mu
     fw_car = next(iter(fw_candidates))
     # MK4 has a single known engine version. Require its live chassis as well,
     # including correct DLC, even when the FW result came from the cache.
-    if fw_car not in REQUIRED_PT or (exact_fw_match and car_fingerprint in (None, fw_car) and has_gwm_chassis(fw_car, finger[0])):
+    if car_fingerprint in REQUIRED_PT and fw_car != car_fingerprint:
+      # A cached ECU match for another vehicle must not overrule the live
+      # chassis and select a different safety model.
+      car_fingerprint = None
+    elif fw_car not in REQUIRED_PT or (exact_fw_match and car_fingerprint in (None, fw_car) and has_gwm_chassis(fw_car, finger[0])):
       car_fingerprint = fw_car
       source = CarParams.FingerprintSource.fw
       exact_match = exact_fw_match

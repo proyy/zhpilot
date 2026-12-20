@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from opendbc.can import CANPacker, CANParser
 from opendbc.car import Bus, CanData, structs
-from opendbc.car.car_helpers import fingerprint
+from opendbc.car.car_helpers import FRAME_FINGERPRINT, can_fingerprint, fingerprint
 from opendbc.car.gwm.checksums import BLOCK_XOR_BY_DBC, MK4_CRC_INIT, MK4_DBC, SYNCED_COUNTERS_BY_DBC
 from opendbc.car.gwm.fingerprints import FINGERPRINTS, FW_VERSIONS, REQUIRED_PT, camera_idle_profile, match_gwm
 from opendbc.car.gwm.tests.helpers import DG, MK3, MK4, RAPTOR, TANK
@@ -70,9 +70,23 @@ class TestGwmProtocol(unittest.TestCase):
     pt = {key: FINGERPRINTS[MK4][0][key] for key in REQUIRED_PT[MK4]}
     # Extra EPS telemetry is not in the minimal MK4 DBC.
     with patch.dict("os.environ", DISABLE_FW_CACHE="", SKIP_FW_QUERY="", FINGERPRINT=""):
-      for observed, expected in ((pt | {0x245: 8}, MK4), (pt | {0xC7: 64}, None), ({}, None), (FINGERPRINTS[TANK][0], None)):
+      for observed, expected in ((pt | {0x245: 8}, MK4), (pt | {0xC7: 64}, None), (pt | {0x120: 8}, None),
+                                 ({}, None), (FINGERPRINTS[TANK][0], None)):
         frames = [CanData(a, bytes(size), 0) for a, size in observed.items()]
         result = fingerprint(lambda wait_for_one=False, frames=frames: [frames], lambda msgs: None, lambda enabled: None, cached)
         self.assertEqual(result[0], expected)
         if expected:
           self.assertEqual(result[4], structs.CarParams.FingerprintSource.fw)
+
+  def test_contradictory_packet_at_end_of_drain(self):
+    frames = [CanData(a, bytes(size), 0) for a, size in FINGERPRINTS[DG][0].items()]
+    batch = [frames] * (FRAME_FINGERPRINT + 2) + [[CanData(0x162, bytes(64), 0)]]
+    self.assertIsNone(can_fingerprint(lambda wait_for_one=False: batch)[0])
+
+  def test_cached_other_brand_does_not_override_gwm(self):
+    cached = structs.CarParams(brand="toyota", carFw=[structs.CarParams.CarFw()], carVin="LGW12345678901234")
+    frames = [CanData(a, bytes(size), 0) for a, size in FINGERPRINTS[DG][0].items()]
+    with patch.dict("os.environ", DISABLE_FW_CACHE="", SKIP_FW_QUERY="", FINGERPRINT=""), \
+         patch("opendbc.car.car_helpers.match_fw_to_car", return_value=(True, {"TOYOTA_PRIUS"})):
+      result = fingerprint(lambda wait_for_one=False: [frames], lambda msgs: None, lambda enabled: None, cached)
+      self.assertIsNone(result[0])

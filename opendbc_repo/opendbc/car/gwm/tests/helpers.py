@@ -35,6 +35,7 @@ class Chassis:
       values.setdefault(rear, {}).update({"REAR_LEFT_WHEEL_SPEED": 54, "REAR_RIGHT_WHEEL_SPEED": 54})
       if self.car == DG:
         values[0x162] = {"DRIVER_STEERING_TORQUE": -320}
+        values[0x16B] = {"EPB_STATE_RAW": 4}
         values[0x221] = {"GEAR_POSITION_RAW": 5}
         values[0x2AB]["ACC_MODE_STATE"] = 4
       else:
@@ -61,5 +62,5 @@ def engagement(car, alpha, tick):
       return {0x2AB: {"CRUISE_ENGAGED": 1}}
     return {0x2AB: {"ACC_MODE_STATE": 8} if car == DG else {"CRUISE_STATE_2": 3}}
   if car == MK4:
-    return {0xC7: {"GEAR_STALK_POSITION": 75 if tick == 6 else 15}}
+    return {0xC7: {"GEAR_STALK_POSITION": 75 if tick == 5 else 15}}
   return {0xA1: {"AP_ACTIVATE_COMMAND" if car == DG else "AP_ENABLE_COMMAND": int(tick == 5)}}

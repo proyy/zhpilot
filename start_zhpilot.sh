@@ -81,6 +81,7 @@ if [[ "$action" != --run-only ]]; then
     "$venv/bin/python" -m openpilot.selfdrive.modeld.prepare_models
   fi
   "$venv/bin/scons" --minimal -j"${ZHPILOT_JOBS:-2}" MODELD_DEVICE="$MODELD_DEVICE"
+  "$venv/bin/python" -m openpilot.selfdrive.pandad.firmware
   printf '%s\n' "$target/$MODELD_DEVICE" >.zhpilot-built
 fi
 if [[ ! -f .zhpilot-built || "$(<.zhpilot-built)" != "$target/$MODELD_DEVICE" ]]; then

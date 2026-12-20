@@ -63,9 +63,15 @@ ZHPILOT_CAMERA_SECONDS=120 WIDE_CAM='' ./launch_pad5.sh --camera-smoke
 | `DRIVER_CAM`、`DRIVER_CAMERA_DIAGONAL_FOV` | 单独的驾驶员相机及 16∶9 镜头对角视场角。双前摄不提供驾驶员监控 |
 | `ROAD_CAM_FLIP`、`WIDE_CAM_FLIP`、`DRIVER_CAM_FLIP` | 按安装方向填写 `none`、`0`、`1` 或 `-1` |
 | `PANDA_SERIAL` | 多块 USB Panda 时必须指定单块设备的序列号，重连仍核对该序列号 |
-| `PANDA_FW_PATH` | 已刷入的同版 H7 签名固件的绝对路径。默认使用当前构建的 `panda/board/obj/panda_h7.bin.signed`，不同工具链的产物可能不同 |
+| `PANDA_FW_PATH` | 已刷入外置 Panda 的同版 H7 签名固件的绝对路径。版本须与本次构建一致。默认使用当前构建的 `panda/board/obj/panda_h7.bin.signed`，不同工具链的产物可能不同 |
 
-默认前摄输入为 1920×1080、20 Hz，缩放裁剪到 1344×760，按采集时间配对。摄像头断开、图像过期或配对超时会暂停双路输出。USB Panda 仅接受外置 H7 Red Panda，校验型号、协议和固件签名，失败时等待重连，不自动刷写。
+默认前摄输入为 1920×1080、20 Hz，缩放裁剪到 1344×760，按采集时间配对。摄像头断开、图像过期或配对超时会暂停双路输出。
+
+### Panda 固件
+
+通过平台启动器构建后，`panda/board/obj/zhpilot-h7.json` 记录源码提交和两份 H7 文件的 SHA-256。切换版本须重新构建。仅 C3X 内置 SPI Panda 自动恢复。启动前核对构建版本、文件摘要、长度和应用 CRC，校验通过才进入恢复流程。刷写后再次检查板端版本。若持续未就绪，同一个监督进程不会反复擦除。固件签名仍由引导程序验证。
+
+本次变更涉及 GWM 安全钩子，外置 USB Panda 需另行更新至匹配的固件。Mac 和 Pad 仅接受外置 H7 Red Panda，校验型号、协议和固件签名，失败时等待重连，不自动刷写。软件测试模拟了设备枚举、版本不符和恢复失败，实际刷写与重新上电有待硬件验证。
 
 ## 验证边界
 

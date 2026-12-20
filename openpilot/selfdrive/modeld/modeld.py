@@ -241,7 +241,9 @@ class ModelState:
     if after_enqueue is not None:
       after_enqueue()
     model_output = self.copy_outputs().numpy()[0]
-    if self.chestnut and not np.all(np.isfinite(model_output)):
+    # Reject invalid predictions before swapping recurrent state or
+    # publishing trajectories, including on the host and base QCOM model.
+    if not np.all(np.isfinite(model_output)):
       raise RuntimeError("model output not finite")
     for name, next_name in self.state_pairs.items():
       self.input_queues[name], self.outputs[next_name] = self.outputs[next_name], self.input_queues[name]

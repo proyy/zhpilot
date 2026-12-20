@@ -119,7 +119,7 @@ class TestGwmControl(unittest.TestCase):
     controller = CarController(DBC[car], cp)
     out = structs.CarState(canValid=True, gearShifter=GearShifter.drive, vEgo=15., vEgoRaw=15.)
     out.cruiseState.enabled = not alpha
-    cs = SimpleNamespace(out=out, can_input_timestamp=1, oem_healthy=True, accel_hold_until_ns=0)
+    cs = SimpleNamespace(out=out, can_input_timestamp=1, oem_healthy=True, accel_hold_until_ns=0, cancel_requested=False)
     for name, address in (("eps", 0x162 if car == DG else 0x147), ("steer", 0x12B), ("acc", 0x143), ("stalk", 0xA1)):
       setattr(cs, f"{name}_stock_data", controller.packer.make_can_msg(address, 0, {})[1])
       setattr(cs, f"{name}_stock_timestamp", 1)
@@ -199,6 +199,7 @@ class TestGwmControl(unittest.TestCase):
     for car in CAR:
       controller, cs, cc = self.setup_controls(car)
       cs.stalk_stock_data = controller.packer.make_can_msg(0xa1, 0, {"AP_CANCEL_COMMAND": 1})[1]
+      cc.cruiseControl.cancel = True
       self.assertEqual(controller.update(cc, cs, 1)[1], [])
       controller, cs, cc = self.setup_controls(car)
       cc.cruiseControl.cancel = True

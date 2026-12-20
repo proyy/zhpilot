@@ -116,14 +116,41 @@ class TestGwmCarState(unittest.TestCase):
     self.assertFalse(f.step({0xC7: {"GEAR_STALK_POSITION": 90}}).buttonEnable)
     self.assertFalse(f.step(soft).buttonEnable)
     f.step()
-    self.assertTrue(f.step(soft).buttonEnable)
     self.assertFalse(f.step(soft).buttonEnable)
-    f.step()
+    self.assertFalse(f.step(soft).buttonEnable)
+    self.assertTrue(f.step().buttonEnable)
+    for pos in (75, 90, 75, 15):
+      self.assertFalse(f.step({0xC7: {"GEAR_STALK_POSITION": pos}}).buttonEnable)
     self.assertFalse(f.step({**soft, 0x120: {"BRAKE_PRESSED": 1}}).buttonEnable)
     f.step()
     out = f.step({**soft, 0x2AB: {"CRUISE_ENGAGED": 1}})
     self.assertFalse(out.buttonEnable)
     self.assertEqual(out.buttonEvents[0].type, ButtonType.cancel)
+
+  def test_dg_parking_brake_and_transitions(self):
+    for state in (0x15, 0x19, 0x14, 0x24, 0xff):
+      f = Chassis(DG)
+      f.step()
+      f.step({0xA1: {"AP_ACTIVATE_COMMAND": 1}})
+      out = f.step({0x16B: {"EPB_STATE_RAW": state}})
+      self.assertFalse(out.buttonEnable)
+      self.assertEqual(out.parkingBrake, state in (0x15, 0x19))
+      self.assertEqual(out.carNotReady, state in (0x14, 0x24))
+      self.assertEqual(out.vehicleSensorsInvalid, state == 0xff)
+      self.assertFalse(f.step().buttonEnable)
+      self.assertTrue(f.step(skip=(0x16B,), dt=200_000_001).vehicleSensorsInvalid)
+
+  def test_batched_pedal_edges(self):
+    for car in CAR:
+      f = Chassis(car)
+      f.step()
+      brake = (0x149, "BRAKE_PEDAL_STATE_RAW", 6) if car == DG else (0x120 if car in (MK3, MK4) else 0x60,
+                                                                   "PEDAL_BRAKE_PRESSED" if car == MK3 else "BRAKE_PRESSED", 1)
+      gas = (0x102, "DRIVER_GAS_ACTIVE", 1) if car == DG else (0xB5, "GAS_USER", 0.394) if car == MK4 else (0x60, "GAS_POSITION", 0.394)
+      for attr, (addr, signal, value) in (("gasPressed", gas), ("brakePressed", brake)):
+        frames = [f.packer.make_can_msg(addr, 0, {signal: v}) for v in (value, 0)]
+        self.assertTrue(getattr(f.ci.update([(f.now, frames)]), attr), car)
+        self.assertFalse(getattr(f.step(), attr))
 
   def test_eps_faults(self):
     for car in (TANK, RAPTOR, MK3):

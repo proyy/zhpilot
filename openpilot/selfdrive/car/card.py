@@ -16,6 +16,7 @@ from opendbc.car import DT_CTRL, structs
 from opendbc.car.can_definitions import CanData, CanRecvCallable, CanSendCallable
 from opendbc.car.carlog import carlog
 from opendbc.car.fw_versions import ObdCallback
+from opendbc.car.gwm.protocol import TX_TIMEOUT_NS
 from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
@@ -236,7 +237,13 @@ class Car:
     if self.sm.all_alive(['carControl']):
       # send car controls over can
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
-      self.last_actuators_output, can_sends = self.CI.apply(CC, now_nanos)
+      command = CC
+      if self.CP.brand == "gwm" and not REPLAY and (not self.sm.valid['carControl'] or
+                                                    not 0 <= now_nanos - self.sm.logMonoTime['carControl'] < TX_TIMEOUT_NS):
+        # all_alive permits a longer gap than Panda's GWM handoff. Clear
+        # controller history instead of refreshing a stale request on fresh CAN.
+        command = car.CarControl.new_message()
+      self.last_actuators_output, can_sends = self.CI.apply(command, now_nanos)
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))
 
       self.CC_prev = CC

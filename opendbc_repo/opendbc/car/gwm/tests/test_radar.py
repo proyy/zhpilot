@@ -2,8 +2,9 @@ import math
 import unittest
 
 from opendbc.can import CANPacker
-from opendbc.car import Bus
+from opendbc.car import Bus, structs
 from opendbc.car.gwm.interface import CarInterface
+from opendbc.car.gwm.tests.helpers import Chassis
 from opendbc.car.gwm.values import CAR, DBC
 
 DG = CAR.GWM_HAVAL_DG
@@ -57,6 +58,29 @@ class RadarStream:
 
 
 class TestGwmRadar(unittest.TestCase):
+  def test_new_or_invalid_target_prevents_stale_acceleration(self):
+    for car in (DG, RAPTOR):
+      f = Chassis(car)
+      cc = structs.CarControl(enabled=True, longActive=True)
+      cc.actuators.accel = 1.
+      for _ in range(4):
+        f.step()
+      self.assertGreater(f.ci.apply(cc, f.now)[0].gas, 0.)
+      if car == DG:
+        target = {0x2B8: {"PRIMARY_TARGET_STATUS_RAW": 1, "PRIMARY_TARGET_DISTANCE": 30}}
+        error = {0x2B8: {"PRIMARY_TARGET_STATUS_RAW": 1, "PRIMARY_TARGET_DISTANCE": 0}}
+      else:
+        target = {0x2AB: {"OEM_TARGET_STATE": 1, "OEM_TARGET_RANGE_ECHO_RAW": 60},
+                  0x2B8: {"OEM_TARGET_RANGE_RAW": 480, "OEM_TARGET_ID": 11, "OEM_TARGET_REL_SPEED_RAW": 4096}}
+        error = target | {0x2AB: {"OEM_TARGET_STATE": 1, "OEM_TARGET_RANGE_ECHO_RAW": 1}}
+      for values in (target, error):
+        f.step(skip=(0x2B8, 0x2AB))
+        f.ci.apply(cc, f.now)
+        f.step(values)
+        out, tx = f.ci.apply(cc, f.now)
+        self.assertEqual((out.accel, out.gas), (0., 0.))
+        self.assertEqual([addr for addr, _, _ in tx], [0x143] if values is target else [])
+
   def test_dg_confirm_velocity_and_azimuth(self):
     f = RadarStream(DG)
     self.assertFalse(f.dg(110., azimuth=2.).points)

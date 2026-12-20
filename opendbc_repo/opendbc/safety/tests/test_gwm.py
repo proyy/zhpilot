@@ -67,6 +67,7 @@ class TestGwmSafetyBase(common.SafetyTest):
     values = {STALK: {}, self.gear: {self.gear_signal: self.drive}, STEER: {}, ACC: {}, CRUISE: self._cruise(cruise)}
     if self.car == DG:
       values.update({0x149: {}, 0x102: {}, 0x162: {"DRIVER_STEERING_TORQUE": 0},
+                     0x16B: {"EPB_STATE_RAW": 4},
                      0x231: {"FRONT_LEFT_WHEEL_SPEED": speed, "FRONT_RIGHT_WHEEL_SPEED": speed},
                      0x246: {"REAR_LEFT_WHEEL_SPEED": speed, "REAR_RIGHT_WHEEL_SPEED": speed}})
     elif self.car == MK4:
@@ -94,6 +95,8 @@ class TestGwmSafetyBase(common.SafetyTest):
   def _press(self):
     if self.car == MK4:
       self._receive(self.switch, {"GEAR_STALK_POSITION": 75})
+      self.assertFalse(self.safety.get_controls_allowed())
+      self._receive(self.switch, {"GEAR_STALK_POSITION": 15})
     else:
       self._receive(STALK, {self.enable: 1})
       self.assertFalse(self.safety.get_controls_allowed())
@@ -235,10 +238,12 @@ class TestGwmSafetyBase(common.SafetyTest):
     events = [brake, eps, (STALK, {"AP_CANCEL_COMMAND": 1}), (self.gear, {self.gear_signal: 0})]
     if self.car == MK4:
       events.append((CRUISE, self._cruise(True)))
+      events.extend((self.switch, {"GEAR_STALK_POSITION": pos}) for pos in (45, 60, 90))
     if self.car == MK3:
       events.append((CRUISE, {"CRUISE_STATE_2": 0}))
     if self.car == DG:
       events.append((STALK, {"STEERING_ANGLE_SENSOR_STATUS": 1}))
+      events.extend((0x16B, {"EPB_STATE_RAW": epb}) for epb in (0x15, 0x19, 0x14, 0x24, 0xff))
     for addr, values in events:
       with self.subTest(addr=hex(addr), values=values):
         self._configure()

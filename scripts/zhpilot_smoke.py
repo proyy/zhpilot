@@ -179,7 +179,7 @@ def check_vision(live_camera=False):
             print(f"{name} ms median {median:.1f}, p95 {p95:.1f}, p99 {p99:.1f}")
         if live_camera and (rate < 19 or not latency_ms or (NO_IMU and len(motions) < .9 * (elapsed - 1) * 20)):
           raise RuntimeError("Sustained camera/model or visual motion rate too low")
-        return
+        return sm["modelV2"].as_builder()
       tick += 1
       time.sleep(max(0, start + tick * 0.01 - time.monotonic()))
     raise RuntimeError(f"VisionIPC failed, model {len(pairs)}, driver {len(drivers)}, motion {len(motions)}, statuses {[p.poll() for p in processes]}")
@@ -252,7 +252,17 @@ def main():
       return
     check_manager(args.ui_smoke)
     if os.getenv("USE_WEBCAM"):
-      check_vision()
+      prediction = check_vision()
+      if os.getenv("ZHPILOT_GWM_REPLAY") == "1":
+        from opendbc.car.gwm.values import CAR
+        from openpilot.selfdrive.car.tests.test_gwm_pipeline import TestGwmPipeline
+        # Synthetic images and chassis only. No sendcan publisher or Panda device.
+        TestGwmPipeline.setUpClass()
+        replay = TestGwmPipeline()
+        for car in CAR:
+          for alpha in (False, True):
+            replay.drive(car, alpha, model=prediction)
+        print(f"Model to planner, controls and release Panda hooks OK for {len(CAR)} GWM profiles, both ACC modes")
     check_models()
 
 

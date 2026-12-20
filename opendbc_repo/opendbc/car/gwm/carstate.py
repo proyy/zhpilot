@@ -42,6 +42,7 @@ class CarState(CarStateBase):
     self.stalk_stock_timestamp = self.eps_stock_timestamp = self.can_input_timestamp = 0
 
     self.buttons: dict[str, int] = {}
+    self.cancel_requested = False
     self.armed = False
     self.enable_request = False
     self.lever_prev = 0
@@ -67,24 +68,34 @@ class CarState(CarStateBase):
     self.eps_stock_timestamp = message_time(pt, eps_addr)
 
   def _update_chassis(self, ret, pt):
+    # A drain can contain a press and release. Preserve any intervention
+    # for this control cycle, including when the last sample is released.
+    def pressed(addr, key, threshold=0):
+      return pt.vl[addr][key] > threshold or any(v > threshold for v in pt.vl_all[addr][key])
+
     if self.dg:
       wheels = dg_wheel_speeds(pt)
-      ret.gasPressed = bool(pt.vl["DG_POWERTRAIN_102"]["DRIVER_GAS_ACTIVE"])
-      ret.brakePressed = pt.vl["DG_BRAKE_149"]["BRAKE_PEDAL_STATE_RAW"] >= 6
+      ret.gasPressed = pressed(0x102, "DRIVER_GAS_ACTIVE")
+      ret.brakePressed = pressed(0x149, "BRAKE_PEDAL_STATE_RAW", 5)
+      epb = pt.vl_all[0x16B]["EPB_STATE_RAW"] or [pt.vl[0x16B]["EPB_STATE_RAW"]]
+      ret.parkingBrake = any(state in (0x15, 0x19) for state in epb)
+      epb_time = message_time(pt, 0x16B)
+      ret.vehicleSensorsInvalid = (not epb_time or not 0 <= self.can_input_timestamp - epb_time <= 200_000_000 or
+                                   any(state not in (4, 0x14, 0x24, 0x15, 0x19) for state in epb))
+      ret.carNotReady = any(state in (0x14, 0x24) for state in epb)
       dynamics = pt.vl["DG_VEHICLE_DYNAMICS_245"]
       if dynamics["YAW_RATE_VALID"] and 0 <= self.can_input_timestamp - message_time(pt, 0x245) <= 100_000_000:
         ret.yawRate = dynamics["VEHICLE_YAW_RATE"]
     elif self.mk4:
       ws = pt.vl["WHEEL_SPEEDS"]
       wheels = (ws["WHEEL_SPEED_FL"], ws["WHEEL_SPEED_FR"], ws["WHEEL_SPEED_RL"], ws["WHEEL_SPEED_RR"])
-      ret.gasPressed = pt.vl["GAS"]["GAS_USER"] > 0
-      ret.brakePressed = bool(pt.vl["BRAKE"]["BRAKE_PRESSED"])
+      ret.gasPressed = pressed(0xB5, "GAS_USER")
+      ret.brakePressed = pressed(0x120, "BRAKE_PRESSED")
     else:
       ws = pt.vl["WHEEL_SPEEDS"]
       wheels = (ws["FRONT_LEFT_WHEEL_SPEED"], ws["FRONT_RIGHT_WHEEL_SPEED"], ws["REAR_LEFT_WHEEL_SPEED"], ws["REAR_RIGHT_WHEEL_SPEED"])
-      pedals = pt.vl["CAR_OVERALL_SIGNALS2"]
-      ret.gasPressed = pedals["GAS_POSITION"] > 0
-      ret.brakePressed = bool(pt.vl["BRAKE2"]["PEDAL_BRAKE_PRESSED"] if self.mk3 else pedals["BRAKE_PRESSED"])
+      ret.gasPressed = pressed(0x60, "GAS_POSITION")
+      ret.brakePressed = pressed(0x120, "PEDAL_BRAKE_PRESSED") if self.mk3 else pressed(0x60, "BRAKE_PRESSED")
 
     self.parse_wheel_speeds(ret, *wheels)
     ret.wheelSpeeds.fl, ret.wheelSpeeds.fr, ret.wheelSpeeds.rl, ret.wheelSpeeds.rr = (v * CV.KPH_TO_MS for v in wheels)
@@ -178,9 +189,15 @@ class CarState(CarStateBase):
     cancel = bool(stalk["AP_CANCEL_COMMAND"] or any(pt.vl_all[0xA1]["AP_CANCEL_COMMAND"]))
     # MK4 hard-down is exclusively a stock-ACC gesture. With OP longitudinal
     # there is no validated cancel TX on MK4, so relinquish control instead.
-    if self.mk4 and not self.CP.pcmCruise and ret.cruiseState.enabled:
-      cancel = True
+    if self.mk4:
+      position = int(pt.vl["GEAR_STALK"]["GEAR_STALK_POSITION"])
+      positions = pt.vl_all["GEAR_STALK"]["GEAR_STALK_POSITION"] or [position]
+      cancel |= any(pos in (45, 60) for pos in positions)
+      if not self.CP.pcmCruise:
+        cancel |= 90 in positions or ret.cruiseState.enabled or any(cam.vl_all["ACC"]["CRUISE_ENGAGED"])
+    self.cancel_requested = cancel
     allowed = (not self.CP.pcmCruise and drive and not cancel and not ret.brakePressed and not ret.accFaulted and
+               not ret.parkingBrake and not ret.carNotReady and not ret.vehicleSensorsInvalid and
                not ret.steerFaultPermanent and not ret.steerFaultTemporary and not ret.steeringDisengage)
 
     buttons = {"cancel": int(cancel)}
@@ -194,13 +211,16 @@ class CarState(CarStateBase):
     allowed &= contiguous and 0 <= self.can_input_timestamp - timestamp <= 100_000_000
     self.enable_request = False
     if self.mk4:
-      # Require the complete rest -> soft-down code. Never engage on
-      # the return through the soft detent after an OEM hard-down (90).
-      position = int(pt.vl["GEAR_STALK"]["GEAR_STALK_POSITION"])
-      positions = pt.vl_all["GEAR_STALK"]["GEAR_STALK_POSITION"]
-      self.enable_request = (allowed and self.lever_prev == 15 and position == 75 and 90 not in positions and
-                             self.out.gearShifter == GearShifter.drive and ret.vEgoRaw > 0.5)
-      self.lever_prev = position
+      # Down can pass through 75 on its way to the OEM hard detent.
+      # Only a continuous 15 -> 75 -> 15 completed without 90 is ours.
+      allowed &= self.out.gearShifter == GearShifter.drive and ret.vEgoRaw > 0.5
+      if not allowed:
+        self.armed = False
+      for pos in positions:
+        if pos != self.lever_prev:
+          self.enable_request = self.armed and self.lever_prev == 75 and pos == 15
+          self.armed = allowed and self.lever_prev == 15 and pos == 75
+        self.lever_prev = pos
       buttons["enable"] = int(position == 75)
     else:
       enable = int(stalk["AP_ACTIVATE_COMMAND" if self.dg else "AP_ENABLE_COMMAND"])
@@ -253,7 +273,8 @@ class CarState(CarStateBase):
       pt += [("STEER_AND_AP_STALK", 100), ("DOOR_DRIVER", 20)]
       if candidate == CAR.GWM_HAVAL_DG:
         pt += [("DG_WHEEL_SPEED_FRONT", 50), ("DG_WHEEL_SPEED_REAR", 50), ("DG_BODY_STEER_162", 50),
-               ("DG_BRAKE_149", 50), ("DG_POWERTRAIN_102", 50), ("DG_GEAR_221", 50), ("DG_VEHICLE_DYNAMICS_245", float("nan"))]
+               ("DG_BRAKE_149", 50), ("DG_POWERTRAIN_102", 50), ("DG_GEAR_221", 50), ("DG_RAW_16B", 50),
+               ("DG_VEHICLE_DYNAMICS_245", float("nan"))]
       else:
         pt += [("WHEEL_SPEEDS", 50), ("RX_STEER_RELATED", 50), ("CAR_OVERALL_SIGNALS2", 100)]
         pt.append(("GWM_TANK500_GEAR_MAIN", 20) if candidate == CAR.GWM_TANK_500 else ("CAR_OVERALL_SIGNALS", 50))

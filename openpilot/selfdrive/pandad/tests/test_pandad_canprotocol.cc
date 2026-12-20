@@ -96,6 +96,11 @@ void PandaTest::test_can_recv(uint32_t rx_chunk_size) {
 }
 
 void test_can_protocol() {
+  CHECK(Panda::sendcan_fresh(true, true, 40000000ULL, 1ULL));
+  CHECK(!Panda::sendcan_fresh(true, true, 40000001ULL, 1ULL));
+  CHECK(!Panda::sendcan_fresh(true, false, 100ULL, 99ULL));
+  CHECK(!Panda::sendcan_fresh(true, true, 99ULL, 100ULL));
+  CHECK(Panda::sendcan_fresh(false, true, 40000001ULL, 1ULL));
   for (auto hw_type : {cereal::PandaState::PandaType::DOS, cereal::PandaState::PandaType::RED_PANDA}) {
     for (int can_list_size : {1, 3, 5, 10, 30, 60, 100, 200}) {
       PandaTest send_test(can_list_size, hw_type);
