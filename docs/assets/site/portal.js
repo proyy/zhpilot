@@ -184,7 +184,7 @@
     ui: ["合成联测与界面", "检查管理器、界面与模型。Mac 和 Pad 还会检查合成图像流，使用独立参数目录。"],
     gwm: ["五车型合成联测", "模拟单摄和底盘输入，检查两种纵控模式的启用和退出，不连接物理 Panda。"],
     camera: ["真实前摄测量", "检查外接 IMX678 的格式、帧号和延迟。使用合成车况，不启动 Panda 或车控。"],
-    run: ["启动已编译版本", "仅用于隔离台架。启动真实设备进程，C3X 内置 Panda 可能进入自动恢复。请先确认构建版本和设备配置。"]
+    run: ["启动已编译版本", "仅用于隔离台架。启动真实设备进程，内置 SPI 或外置 H7 Red Panda 会按需自动更新。请先熄火并确认供电、固件与设备选择。"]
   };
   const args = {clone: "build-only", check: "check-update", devices: "devices", build: "build-only", ui: "ui-smoke", gwm: "gwm-smoke", camera: "camera-smoke", run: "run-only"};
   const task = el("task");

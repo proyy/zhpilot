@@ -217,7 +217,7 @@
         <div><small>H1 / 当前版本</small><h3>车型、平台与控制</h3><p>已具备源码与离线验证路径。真机结果按平台记录。</p></div>
         <details open><summary>五款 GWM 的横纵控制<span>合成通过</span></summary><p>四个扭矩平台与 MK4 角度平台各测试两种纵控模式。下一步将主机请求、Panda 放行、总线回读与独立 EPS 和制动反馈对时，逐车记录接管和退出。</p><a href="#audit">联测明细 ↗</a></details>
         <details><summary>三平台启动与推理<span>部分验证</span></summary><p>Mac 已完成 Metal 联测。Pad 5 需在 Linux 上验证 OpenCL、桌面会话和持续温控。C3X 需用匹配的 AGNOS 驱动执行冷启动、模型加载和重启。</p><a href="#platforms">构建入口 ↗</a></details>
-        <details><summary>Panda 安全与固件<span>软件通过</span></summary><p>已检查 C 安全钩子、H7 构建和模拟恢复。需在隔离硬件上验证 SPI 自动恢复、USB 版本不符时拒绝启动、断线重连和点火状态。</p></details>
+        <details><summary>Panda 安全与固件<span>软件通过</span></summary><p>已检查 C 安全钩子、H7 构建和模拟恢复。需在隔离硬件上验证 SPI 自动恢复、USB 自动升级与刷后复核、断线重连和点火状态。</p></details>
         <details><summary>本机模型与大屏 UI<span>待真机</span></summary><p>检查 2160 × 1080 等尺寸下的比例、警告可读性和操作区域。分别记录单摄、双摄、无座舱相机时的延迟、丢帧与模型负载。</p></details>
         <details><summary>日志与隐私隔离<span>已配置</span></summary><p>使用独立参数前缀，保留模型下载，关闭自动上传。后续按冷启动、断网重连、异常退出和更新场景分别核验外连目标与文件去向。</p></details>
       </article>
@@ -291,7 +291,7 @@
     <div class="callout" id="updates">
       <b>设置 → 软件 → 检查更新</b>
       <p>从 <a class="textlink" href="https://github.com/proyy/zhpilot/commit/44564f6f22901dd5754cbc4a266f96010832b280">44564f6f2 ↗</a> 起，三个平台的启动器使用 GitHub <code>proyy/zhpilot</code> 的 <code>openpilot-1.0</code> 分支。熄火后手动检查，有新提交时选择「下载并编译」。核对目标版本，确认「安装更新」后重新启动 ZHPilot。不会自动检查或静默安装。</p>
-      <p>旧版本没有检查按钮时，先用上方「首次获取与编译」安装新版本。已在该分支且工作区干净的 Git 用户可先执行 <code>git pull --ff-only origin openpilot-1.0</code> 再构建。软件页升级使用独立目录，不改写原始 Git 检出。请保留原启动入口和上个版本，外置 USB Panda 须另行匹配固件。</p>
+      <p>旧版本没有检查按钮时，先用上方「首次获取与编译」安装新版本。已在该分支且工作区干净的 Git 用户可先执行 <code>git pull --ff-only origin openpilot-1.0</code> 再构建。软件页升级使用独立目录，不改写原始 Git 检出。请保留原启动入口和上个版本。新版启动时会检查并按需更新匹配的 Panda。</p>
       <p>下载或构建失败可查看 <code>build/zhpilot/updates/&lt;平台&gt;/update.log</code>。停止程序后可在原目录使用 <code>./launch_openpilot.sh --rollback</code> 切回上一版。<a href="https://github.com/proyy/zhpilot/blob/openpilot-1.0/opendbc_repo/docs/GWM_PLATFORMS.md#手动升级与回退" class="textlink">升级与回退说明 ↗</a></p>
     </div>
   </div>
@@ -306,7 +306,7 @@
     <div class="devices">
       <article><small>01 / IMX678</small><h3>单摄与双摄</h3><p>用 <code>--devices</code> 核对设备，再以 <code>uid:</code> 固定主摄和广角角色。默认输入 1920 × 1080，目标 20 Hz。按各自镜头填写对角视场角，默认 58° 只适合检查连通。</p><p>单摄无法补出镜头外的视野。双摄配对超时会暂停输出。变更相机数量后重启，检查帧号、时间戳和持续负载下的延迟。</p></article>
       <article><small>02 / SENSORS</small><h3>没有座舱摄像头、IMU 或定位</h3><p>Mac 和 Pad 在未配置座舱相机时采用方向盘交互提醒，无法识别视线或疲劳。双前摄也无法提供这些信息。</p><p>缺少 IMU 时用视觉里程计和车况估计相对运动，保留 <code>sensorsOK=false</code>。没有定位时关闭导航。已配置的输入断线仍会触发检查。</p></article>
-      <article><small>03 / H7 FIRMWARE</small><h3>内置 SPI 与外接 USB</h3><p>C3X 内置 SPI Panda 可在版本和文件校验通过后自动恢复，刷写后复核板端版本。Mac 和 Pad 只接受匹配的外置 H7 Red Panda，不自动刷写。</p><p>多块 USB 设备须设置 <code>PANDA_SERIAL</code>。核对构建清单、固件和点火线。USB 枚举成功仅表示找到了设备。</p></article>
+      <article id="panda"><small>03 / H7 FIRMWARE</small><h3>内置 SPI 与外接 USB</h3><p>从 <a class="textlink" href="https://github.com/proyy/zhpilot/commit/5e7a45963bfc4b309e91072f29e0f247353fb654">5e7a45963 ↗</a> 起，正常启动会按需自动刷写。Mac 和 Pad 支持外置 H7 Red Panda，C3X 只恢复内置 SPI Panda。板端签名和协议复核通过后才启动原生 pandad。</p><p>首次升级请熄火并保持供电和线缆稳定。多板须指定 <code>PANDA_SERIAL</code>。默认使用当前构建的固件，<code>PANDA_FW_PATH</code> 一般留空。编译、枚举和合成联测不会刷写。</p></article>
       <article><small>04 / POWER</small><h3>Pad 启动与退出</h3><p>小米 Pad 5 使用 Linux aarch64。运行时自动请求 CPU 和 GPU 性能设置，保留系统温控，退出后恢复原设置。仅枚举设备或编译时不会切换性能模式。</p><p>电源操作需要已有的免交互权限，启动日志会提示未应用项。可用 <code>ZHPILOT_PERFORMANCE=0</code> 保持原调度策略。</p></article>
     </div>
     <div class="network"><div><small>05 / DATA POLICY</small><h3>联网与数据去向</h3></div>
@@ -355,7 +355,7 @@
       <details><summary>单摄能用，接上第二台没有广角流？</summary><p>启动时若只检测到一路，自动模式会锁定单摄。先确认系统权限和 USB 枚举，再按安装位置配置 ROAD_CAM 和 WIDE_CAM。重启后用真实相机测试确认两路都在输出，并观察丢帧和配对延迟。</p></details>
       <details><summary>Pad 黑屏或模型帧率偏低？</summary><p>确认存在 X11 或 XWayland 会话和可用的 OpenCL 驱动。检查性能设置是否应用、温控是否降频。20 Hz 对应每帧 50 毫秒。分别查看推理耗时、采集到输出延迟和缺失帧号。</p></details>
       <details><summary>模型下载失败，能使用已有文件吗？</summary><p>可设置 MODELD_ONNX_DIR 为包含 driving_supercombo.onnx 和 dmonitoring_model.onnx 的绝对目录。重新构建会检查大小与摘要。C3X 使用随源码发布的模型和图像变换文件。</p></details>
-      <details><summary>为什么 Panda 版本不一致时无法启动？</summary><p>构建清单绑定源码提交和两份 H7 文件摘要。先按同一版本重新构建。外接设备另需匹配的已签名固件。新版本 GWM 的安全枚举为 39，旧版日志的 35 在当前版本对应 BYD。</p></details>
+      <details><summary>Panda 更新为什么会暂停？</summary><p>检查点火状态、供电、USB 权限和序列号。程序只写入本机构建清单内的 H7 固件。遇到陌生 DFU 设备、无法确认点火状态、传输短写或重复恢复失败时会停止自动写入。刷写和重新上电仍待实物验证。</p></details>
       <details><summary>怎样提交一份可复现的问题？</summary><p>写清分支提交、车型年款、设备、固件版本、输入配置和触发顺序。区分主机请求、Panda 放行和车辆反馈。请先移除 VIN、位置、设备序列号、人脸和其他个人信息。</p></details>
     </div>
     <div class="resources">
@@ -364,6 +364,7 @@
       <a data-source="opendbc_repo/opendbc/car/gwm/checksums.py">校验与计数定义</a>
       <a data-source="opendbc_repo/opendbc/car/gwm/tests/test_protocol.py">信号位布局测试</a>
       <a data-source="openpilot/selfdrive/pandad/firmware.py">H7 固件验证</a>
+      <a data-source="openpilot/selfdrive/pandad/pandad.py">USB 与 SPI 自动更新</a>
       <a data-source="openpilot/system/manager/test/test_privacy.py">隐私设置测试</a>
       <a href="assets/site/gwm-data.json" download>下载 DBC 索引 · JSON</a>
       <a href="https://github.com/proyy/zhpilot/issues">问题反馈</a>
@@ -396,6 +397,6 @@
 <a class="to-top" id="to-top" href="#top" aria-label="回到顶部">↑</a>
 
 <script src="assets/site/app.js?v=f889a5bb-2"></script>
-<script src="assets/site/portal.js?v=44564f6f2"></script>
+<script src="assets/site/portal.js?v=5e7a45963"></script>
 </body>
 </html>
