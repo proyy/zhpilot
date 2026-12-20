@@ -154,3 +154,33 @@ class TestComposition(unittest.TestCase):
     self.assertEqual(self.render(), rv.Layout.FRONT)
     self.ui.received_since_started = lambda service: service != 'extrinsicsCalibration'
     self.assertEqual(self.render(), rv.Layout.SPLIT)
+
+  def test_panorama_only_while_inputs_align(self):
+    self.view.layout = rv.Layout.PANORAMA
+    self.cam.frame = NS(height=760, width=1344)
+    with patch.object(self.view, "_reconstruct", return_value=NS()) as run, patch.object(self.view, "_draw_panorama") as draw:
+      self.assertEqual(self.render(), rv.Layout.PANORAMA)
+      draw.assert_called_once()
+      for key in ("carState", "extrinsicsCalibration", "modelV2"):
+        with patch.dict(self.sm.valid, {key: False}):
+          self.assertEqual(self.render(), rv.Layout.FRONT)
+      self.sm.logMonoTime["carState"] = 400_000_000
+      self.assertEqual(self.render(), rv.Layout.FRONT)
+      self.sm.logMonoTime["carState"] = 1_000_000_000
+      self.sm["carState"].gearShifter = "reverse"
+      self.assertEqual(self.render(), rv.Layout.FRONT)
+      run.assert_called_once()
+      draw.assert_called_once()
+
+  def test_failed_worker_does_not_relaunch_on_each_frame(self):
+    self.view.layout = rv.Layout.PANORAMA
+    with patch.object(rv, "LivePanorama") as worker:
+      worker.return_value.stream = self.cam.stream_type
+      worker.return_value.failed = True
+      worker.return_value.latest = None
+      for _ in range(3):
+        self.assertEqual(self.render(), rv.Layout.FRONT)
+      worker.assert_called_once()
+      self.view.layout = rv.Layout.FRONT
+      self.render()
+      worker.return_value.close.assert_called_once()

@@ -823,12 +823,64 @@ msgid "Front camera and 3D road view"
 msgstr "Front camera and 3D road view"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
-msgid "The 3D view estimates the road ahead. No 360° camera view is available."
-msgstr "The 3D view estimates the road ahead. No 360° camera view is available."
+msgid "Checking models…"
+msgstr "Checking models…"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download models · 65 MB"
+msgstr "Download models · 65 MB"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Downloading models…"
+msgstr "Downloading models…"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Models ready"
+msgstr "Models ready"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download failed · Retry"
+msgstr "Download failed · Retry"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Turn ignition off to download"
+msgstr "Turn ignition off to download"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "AI builds a panorama locally from earlier front camera frames."
+msgstr "AI builds a panorama locally from earlier front camera frames."
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Do not use it to judge road conditions."
+msgstr "Do not use it to judge road conditions."
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
 msgid "Changing the view does not change driving assistance."
 msgstr "Changing the view does not change driving assistance."
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI reconstruction · not live"
+msgstr "AI reconstruction · not live"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Preparing panorama"
+msgstr "Preparing panorama"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI unavailable"
+msgstr "AI unavailable"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Install models in Display"
+msgstr "Install models in Display"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "History"
+msgstr "History"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Generated"
+msgstr "Generated"
 
 #: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Front camera"
@@ -917,3 +969,7 @@ msgstr "Standby"
 #: openpilot/selfdrive/ui/layouts/home.py
 msgid "Data sharing off"
 msgstr "Data sharing off"
+
+#: openpilot/selfdrive/ui/widgets/offroad_alerts.py
+msgid "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."
+msgstr "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."

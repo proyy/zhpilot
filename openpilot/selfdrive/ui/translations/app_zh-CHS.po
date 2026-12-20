@@ -919,12 +919,64 @@ msgid "Front camera and 3D road view"
 msgstr "前视实拍与 3D 道路示意"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
-msgid "The 3D view estimates the road ahead. No 360° camera view is available."
-msgstr "3D 视图根据感知结果绘制前方道路，不提供 360° 环视。"
+msgid "Checking models…"
+msgstr "正在校验模型…"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download models · 65 MB"
+msgstr "下载模型 · 65 MB"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Downloading models…"
+msgstr "正在下载模型…"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Models ready"
+msgstr "模型已就绪"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download failed · Retry"
+msgstr "下载失败 · 点击重试"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Turn ignition off to download"
+msgstr "请熄火后下载"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "AI builds a panorama locally from earlier front camera frames."
+msgstr "AI 在本机利用前摄历史画面生成全景。"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Do not use it to judge road conditions."
+msgstr "请勿根据生成画面判断路况。"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
 msgid "Changing the view does not change driving assistance."
 msgstr "切换视图不会改变驾驶辅助功能。"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI reconstruction · not live"
+msgstr "AI 重建 · 非实拍"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Preparing panorama"
+msgstr "正在重建全景"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI unavailable"
+msgstr "AI 不可用"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Install models in Display"
+msgstr "请在显示设置中下载模型"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "History"
+msgstr "历史"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Generated"
+msgstr "生成"
 
 #: openpilot/selfdrive/ui/onroad/reality_view.py
 msgid "Front camera"
@@ -1009,3 +1061,7 @@ msgstr "仅前视"
 #: openpilot/selfdrive/ui/layouts/home.py
 msgid "Standby"
 msgstr "待机"
+
+#: openpilot/selfdrive/ui/widgets/offroad_alerts.py
+msgid "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."
+msgstr "Panda 固件等待更新。请停车熄火并保持供电，系统将自动重试。"

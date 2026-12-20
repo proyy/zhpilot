@@ -38,6 +38,19 @@
 5. [待机页](../../openpilot/selfdrive/ui/layouts/home.py)显示本地时间、车身和隐私状态。侧栏保留网络、温度、Panda、设置和行车标记。更新与故障页保留原操作。[显示设置](../../openpilot/selfdrive/ui/layouts/settings/display.py)只持久化 RealityView 布尔值。行车时点左下角更改本次布局，点其他区域展开侧栏。无驾驶员摄像头不绘制人脸图标，原有注意力策略不变。
 6. [小地图](../../openpilot/selfdrive/ui/onroad/reality_navigation.py)是可选的本地输入。默认隐私配置关闭云端导航服务，普通安装不会凭空出现小地图。界面不会为此开启网络请求、上传行驶数据或启动导航进程。
 
+### AI 360° 实验视图
+
+停车熄火后在 **设置 → 显示** 下载约 65 MB 的两个模型。选择 Reality View，在左下角点 **AI 360°** 启用本次重建。左侧保留前摄，右侧分别为高位跟车视角和水平全景展开图。展开图中央朝前，两端朝后。黄色斜纹标出生成区域。底部显示历史投影占比、生成占比和从 UI 接收输入到绘制的时间，剩余占比来自当前帧投影。比例按合成图像像素计算，不能衡量场景准确度。
+
+1. [后台任务](../../openpilot/selfdrive/ui/panorama/live.py)按步幅复制当前 NV12 帧，只保留一帧待处理数据。车速、横摆角速度、相机内参和标定高度用于推算帧间相对位置。无需 GPS、座舱摄像头或独立 IMU。
+2. [YOLOX-S](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/demo/ONNXRuntime/README.md)检测前景，剔除历史帧中行人和车辆等区域。地面和道路两侧用简化表面近似，最多缓存 34 帧、2.8 秒、40 米。当前帧目标按估计接地点放回跟车图。
+3. [重建器](../../openpilot/selfdrive/ui/panorama/reconstruction.py)将两幅投影和可见性掩码交给 [MI-GAN](https://github.com/picsart-ai-research/mi-gan) 补全遮挡及未覆盖区域。仅在生成区域做时间平滑。缓存仅保留相机采集的输入，生成结果不送入感知、规划、控制或 CAN。
+4. 行进积累不足 6 米、遮挡过大、生成区域超过 55%、输入失效或合成结果超过 650 ms 时，显示前视。切换镜头、倒车、时间回退或退出视图会清除历史。图像可能存在错位、拉伸、重影和虚构物体，尤其在侧后方、雨天及急转时。**不能用于驾驶决策或泊车测距。**
+
+模型按需从 Hugging Face 和 GitHub 下载，[安装器](../../openpilot/selfdrive/ui/panorama/weights.py)校验大小及 SHA-256 后原子替换。视频和车况保留在本机。离线时也可用 `python -m openpilot.selfdrive.ui.panorama.weights --source /path/to/models` 导入 `migan.onnx` 与 `yolox_s.onnx`。Mac、Pad 默认使用用户缓存目录下的 zhpilot，AGNOS 使用 `/data/zhpilot`，可用 `ZHPILOT_PANORAMA_DIR` 指定位置。
+
+用平台构建环境执行 `python -m scripts.zhpilot_panorama /path/to/DG-segment /tmp/dg-views --start 280 --count 60 --step 2`。输入为同段 `fcamera.hevc` 和 `rlog.zst`，按编码序号和曝光开始时间配对。输出前摄、重建图和来源图，绿色代表当前投影，蓝色代表历史，橙色代表生成。此脚本按 DG 样本使用 58° 水平视场角，可用 `--hfov` 调整。启动器的摄像头参数使用对角视场角。DG 另外采集的分时环视画面没有同步标定，不能作为同时刻的侧后方真值。
+
 ### 画面失效与退回
 
 | 条件 | 界面行为 |

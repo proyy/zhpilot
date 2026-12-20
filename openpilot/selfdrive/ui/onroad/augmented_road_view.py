@@ -52,8 +52,23 @@ class AugmentedRoadView(CameraView):
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
 
+  def _offroad_transition(self):
+    self.reality.stop_panorama()
+    super()._offroad_transition()
+
+  def hide_event(self):
+    self.reality.stop_panorama()
+    super().hide_event()
+
+  def close(self):
+    if hasattr(self, 'reality'):
+      self.reality.stop_panorama()
+    super().close()
+
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
+    if not ui_state.started or not ui_state.reality_view:
+      self.reality.stop_panorama()
     if not ui_state.started:
       return
 

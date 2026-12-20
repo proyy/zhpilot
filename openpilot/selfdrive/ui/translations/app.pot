@@ -833,11 +833,63 @@ msgid "Front camera and 3D road view"
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
-msgid "The 3D view estimates the road ahead. No 360° camera view is available."
+msgid "Checking models…"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download models · 65 MB"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Downloading models…"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Models ready"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Download failed · Retry"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Turn ignition off to download"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "AI builds a panorama locally from earlier front camera frames."
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "Do not use it to judge road conditions."
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
 msgid "Changing the view does not change driving assistance."
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI reconstruction · not live"
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Preparing panorama"
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "AI unavailable"
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Install models in Display"
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "History"
+msgstr ""
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Generated"
 msgstr ""
 
 #: openpilot/selfdrive/ui/onroad/reality_view.py
@@ -922,4 +974,8 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/home.py
 msgid "Standby"
+msgstr ""
+
+#: openpilot/selfdrive/ui/widgets/offroad_alerts.py
+msgid "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."
 msgstr ""

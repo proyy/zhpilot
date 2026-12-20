@@ -12,6 +12,7 @@ from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.onroad.alert_renderer import get_alert
 from openpilot.selfdrive.ui.onroad.reality_car import draw_car
 from openpilot.selfdrive.ui.onroad.reality_scene import Projection, Scene, clipped_path, read_scene
+from openpilot.selfdrive.ui.panorama.live import LivePanorama
 from openpilot.selfdrive.ui.ui_state import UIStatus, ui_state
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment
 from openpilot.system.ui.lib.multilang import tr
@@ -31,6 +32,7 @@ class Layout(IntEnum):
   CHASE = 0
   SPLIT = 1
   FRONT = 2
+  PANORAMA = 3
 
 
 def fresh(service: str, now: float, timeout: float = 0.4) -> bool:
@@ -133,6 +135,61 @@ class RealityView:
     self.buttons: list[rl.Rectangle] = []
     self.cluster_seen = False
     self.navigation = None
+    self.panorama: LivePanorama | None = None
+    self.texture = None
+    self.preview = None
+
+  def stop_panorama(self):
+    if self.panorama is not None:
+      self.panorama.close()
+      self.panorama = None
+    if self.texture is not None:
+      rl.unload_texture(self.texture)
+      self.texture = None
+    self.preview = None
+
+  def _reconstruct(self, camera, wide, car, height, now):
+    timestamp = camera.client.timestamp_sof * 1e-9
+    if self.panorama is not None:
+      p = self.panorama
+      if p.failed and p.stream == camera.stream_type:
+        return None
+      if p.stream != camera.stream_type or timestamp < p.last or (timestamp - p.last > 0.45 and p.last > 0) or p.closed.is_set():
+        self.stop_panorama()
+    if self.panorama is None:
+      self.panorama = LivePanorama(camera.stream_type)
+    try:
+      self.panorama.submit(camera, wide, car, height, timestamp, now)
+    except (TypeError, ValueError, BufferError):
+      self.stop_panorama()
+      return None
+    preview = self.panorama.latest
+    return preview if preview and preview.fresh(timestamp, now) else None
+
+  def _draw_panorama(self, rect, preview, car, now):
+    if self.texture is None:
+      image = rl.Image(None, 640, 480, 1, rl.PixelFormat.PIXELFORMAT_UNCOMPRESSED_R8G8B8)
+      self.texture = rl.load_texture_from_image(image)
+      rl.set_texture_filter(self.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+    if preview is not self.preview:
+      rl.update_texture(self.texture, preview.rgb)
+      self.preview = preview
+    w = min(rect.width - 40, (rect.height - 355) * 4/3)
+    x, y = rect.x + (rect.width-w)/2, rect.y + 248
+    for top, height, gap in ((0, 320, 0), (320, 160, 10)):
+      dst = rl.Rectangle(x, y + top*w/640 + gap, w, height*w/640)
+      rl.draw_texture_pro(self.texture, rl.Rectangle(0, top, 640, height), dst, rl.Vector2(0, 0), 0, rl.WHITE)
+    blink = rl.get_time() % 0.8 < 0.45
+    draw_car(x+w/2, y+w*0.455, w*0.158, brake=car.brakePressed, left=car.leftBlinker and blink, right=car.rightBlinker and blink)
+    _pill(x+14, y+w/2+22, 110, 46)
+    _label(x+14, y+w/2+22, 110, 46, "360°", 28)
+    _pill(x+w/2-80, y+w/2+22, 160, 46)
+    _label(x+w/2-80, y+w/2+22, 160, 46, tr("Front"), 27)
+    _label(x, y-63, w, 56, tr("AI reconstruction · not live"), 36, AMBER, FontWeight.SEMI_BOLD)
+    stats_y = y + 0.75*w + 17
+    _label(x, stats_y, w/3, 60, f'{tr("History")} {preview.history}%', 30, STEEL)
+    _label(x+w/3, stats_y, w/3, 60, f'{tr("Generated")} {preview.generated}%', 30, AMBER)
+    _label(x+2*w/3, stats_y, w/3, 60, f'{round((now-preview.received)*1000)} ms', 30, STEEL)
 
   def select(self, pos) -> bool:
     for i, button in enumerate(self.buttons):
@@ -166,16 +223,28 @@ class RealityView:
         scene = read_scene(model, sm["radarState"] if radar_ok else None, stationary=car.standstill or abs(car.vEgo) < 0.1)
     if scene is None:
       mode = Layout.FRONT
-    elif mode == Layout.CHASE and not (camera.device_camera and fresh("extrinsicsCalibration", now, 2.5) and calibrated(calib, wide)):
-      mode = Layout.SPLIT
+    elif mode in (Layout.CHASE, Layout.PANORAMA) and not (camera.device_camera and fresh("extrinsicsCalibration", now, 2.5)
+                                                         and calibrated(calib, wide)):
+      mode = Layout.SPLIT if mode == Layout.CHASE else Layout.FRONT
+
+    preview = None
+    if mode == Layout.PANORAMA and camera.client.timestamp_sof and abs(camera.client.timestamp_sof - sm.logMonoTime["carState"]) < 250_000_000:
+      preview = self._reconstruct(camera, wide, car, calib.height[0], now)
+    else:
+      self.stop_panorama()
+    if self.layout == Layout.PANORAMA:
+      scene = None
+      if not preview:
+        mode = Layout.FRONT
 
     x, y, w, h = rect.x, rect.y, rect.width, rect.height
-    video_w = round(w * 0.58) if mode == Layout.SPLIT else w
+    video_w = round(w * 0.58) if mode == Layout.SPLIT else round(w * 0.49) if preview else w
     video_y = y - int(0.205 * h) if mode == Layout.CHASE else y
     rl.draw_rectangle_rec(rect, INK)
     if available:
       rl.begin_scissor_mode(int(x), int(y), int(video_w), int(h))
-      camera._draw_frame(rl.Rectangle(x, video_y, video_w, h))
+      video_h = min(h, video_w * camera.frame.height / camera.frame.width) if preview else h
+      camera._draw_frame(rl.Rectangle(x, video_y + (h-video_h)/2, video_w, video_h))
       rl.end_scissor_mode()
     else:
       _label(x, y + h/2 - 60, w, 120, tr("Front camera unavailable"), 58, AMBER)
@@ -188,8 +257,10 @@ class RealityView:
       rl.end_scissor_mode()
 
     self._hud(rect, car, gear, state, steering, speed_control, scene, mode, available, wide)
+    if preview:
+      self._draw_panorama(rl.Rectangle(x+video_w, y, w-video_w, h), preview, car, now)
     nav = sm["navInstruction"]
-    if (fresh("navInstruction", now, 2.5) and gear not in ("P", "R") and
+    if (self.layout != Layout.PANORAMA and fresh("navInstruction", now, 2.5) and gear not in ("P", "R") and
         all(math.isfinite(value) for value in (nav.maneuverDistance, nav.distanceRemaining, nav.timeRemaining))):
       # Subscribe only when the existing navigator already has a route. Never start a map download here.
       if self.navigation is None:
@@ -243,9 +314,20 @@ class RealityView:
     if available:
       source = tr("Wide camera") if wide else tr("Front camera")
       sx = x + (w * 0.58 if mode == Layout.SPLIT else w)
-      _label(sx - 358, y + (46 if mode == Layout.SPLIT else 94), 312, 46, source, 28, align=TextAlignment.RIGHT)
+      if mode == Layout.PANORAMA:
+        _pill(x+32, y+220, 226, 52)
+        _label(x+32, y+220, 226, 52, source, 28)
+      else:
+        _label(sx - 358, y + (46 if mode == Layout.SPLIT else 94), 312, 46, source, 28, align=TextAlignment.RIGHT)
     if gear == "R":
       notice = tr("Reverse · front only")
+    elif mode == Layout.PANORAMA:
+      notice = ""
+    elif self.layout == Layout.PANORAMA and available:
+      if self.panorama is not None and self.panorama.missing:
+        notice = tr("Install models in Display")
+      else:
+        notice = tr("Preparing panorama") if self.panorama and not self.panorama.failed else tr("AI unavailable")
     elif scene:
       notice = tr("Perception view")
     elif available and self.layout != Layout.FRONT and gear != "P":
@@ -262,6 +344,8 @@ class RealityView:
       _pill(x + 46, y + 242, 240, 70)
       _label(x + 54, y + 242, 224, 70, f'{tr("Lead")}  {distance}', 32)
     if state and ui_state.has_longitudinal_control and gear not in ("R", "P", "-"):
+      if mode == Layout.PANORAMA:
+        right = x + w*0.49 - 28
       personality = (tr("Aggressive"), tr("Standard"), tr("Relaxed"))
       if state.personality.raw < len(personality):
         _label(right - 348, y + h - 164, 289, 62, personality[state.personality.raw], 36, align=TextAlignment.RIGHT)
@@ -275,10 +359,11 @@ class RealityView:
       return
     offset = 235 if ui_state.received_since_started("driverStateV2") and not ui_state.sm['driverMonitoringState'].isRHD else 42
     bx, by = x + offset, y + h - 128
-    _pill(bx, by, 516, 94)
-    for i, name in enumerate((tr("Chase"), tr("Split"), tr("Front"))):
-      button = rl.Rectangle(bx + 8 + i * 168, by + 8, 164, 78)
+    _pill(bx, by, 636, 94)
+    for i, name in enumerate((tr("Chase"), tr("Split"), tr("Front"), "AI 360°")):
+      button = rl.Rectangle(bx + 8 + i * 156, by + 8, 152, 78)
       self.buttons.append(button)
-      if i == mode:
+      selected = i == (self.layout if self.layout == Layout.PANORAMA else mode)
+      if selected:
         rl.draw_rectangle_rounded(button, 1, 12, BLUE)
-      _label(button.x, button.y, button.width, button.height, name, 32, rl.WHITE if i == mode else STEEL)
+      _label(button.x, button.y, button.width, button.height, name, 32, rl.WHITE if selected else STEEL)

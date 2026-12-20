@@ -1,9 +1,12 @@
+from threading import Thread
+
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.panorama import weights
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.onroad.reality_car import draw_car
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import gui_label
 
@@ -78,10 +81,62 @@ class _ViewCard(Widget):
       rl.draw_ring(rl.Vector2(cx, cy), 23, 27, 0, 360, 40, SECONDARY)
 
 
+class _ModelDownload(Widget):
+  LABELS = {
+    "checking": tr_noop("Checking models…"),
+    "missing": tr_noop("Download models · 65 MB"),
+    "downloading": tr_noop("Downloading models…"),
+    "ready": tr_noop("Models ready"),
+    "failed": tr_noop("Download failed · Retry"),
+  }
+
+  def __init__(self):
+    super().__init__()
+    self._state = "missing"
+    self.set_click_callback(self._download)
+
+  @staticmethod
+  def _parked():
+    return not ui_state.started and not ui_state.ignition and ui_state.params.get_bool("IsOffroad")
+
+  def show_event(self):
+    super().show_event()
+    if self._state not in ("checking", "downloading"):
+      self._state = "checking"
+      Thread(target=self._run, args=(False,), daemon=True).start()
+
+  def _download(self):
+    if self._state in ("missing", "failed") and self._parked():
+      self._state = "downloading"
+      Thread(target=self._run, args=(True,), daemon=True).start()
+
+  def _run(self, download: bool):
+    try:
+      if download:
+        weights.install(allowed=self._parked)
+        self._state = "ready"
+      else:
+        self._state = "ready" if all(weights.verified(weights.model_path(name)) for name in weights.WEIGHTS) else "missing"
+    except InterruptedError:
+      self._state = "missing"
+    except Exception:
+      self._state = "failed"
+
+  def _render(self, rect: rl.Rectangle):
+    state = self._state
+    available = state in ("missing", "failed")
+    self.set_enabled(available and self._parked())
+    label = tr("Turn ignition off to download") if available and not self.enabled else tr(self.LABELS[state])
+    bg = ACCENT if self.enabled and not self.is_pressed else rl.Color(38, 64, 98, 255)
+    rl.draw_rectangle_rounded(rect, 0.36, 14, bg)
+    gui_label(rect, label, 32, rl.WHITE, FontWeight.SEMI_BOLD, TextAlignment.CENTER)
+
+
 class DisplayLayout(Widget):
   def __init__(self):
     super().__init__()
     self._cards = [self._child(_ViewCard(reality)) for reality in (False, True)]
+    self._models = self._child(_ModelDownload())
 
   def _render(self, rect: rl.Rectangle):
     x, y, w = rect.x + 18, rect.y, rect.width - 36
@@ -89,7 +144,13 @@ class DisplayLayout(Widget):
     card_w = (w - 40) / 2
     for i, card in enumerate(self._cards):
       card.render(rl.Rectangle(x + i * (card_w + 40), y + 192, card_w, rect.height - 444))
-    note = tr("The 3D view estimates the road ahead. No 360° camera view is available.")
-    gui_label(rl.Rectangle(x, y + rect.height - 188, w, 64), note, 34, SECONDARY)
-    gui_label(rl.Rectangle(x, y + rect.height - 122, w, 64),
-              tr("Changing the view does not change driving assistance."), 34, SECONDARY)
+    bottom = y + rect.height
+    button_w = 480
+    note_w = w - button_w - 30
+    gui_label(rl.Rectangle(x, bottom - 207, note_w, 54),
+              tr("AI builds a panorama locally from earlier front camera frames."), 32, SECONDARY)
+    gui_label(rl.Rectangle(x, bottom - 153, note_w, 54),
+              tr("Do not use it to judge road conditions."), 32, rl.WHITE, FontWeight.SEMI_BOLD)
+    gui_label(rl.Rectangle(x, bottom - 99, note_w, 54),
+              tr("Changing the view does not change driving assistance."), 32, SECONDARY)
+    self._models.render(rl.Rectangle(x + w - button_w, bottom - 184, button_w, 116))
