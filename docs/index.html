@@ -34,7 +34,7 @@
       <a href="#dbc">报文查询</a>
       <a href="#horizon">能力规划</a>
       <a href="#chain">控制链路</a>
-      <a href="#platforms">安装</a>
+      <a href="#platforms">安装与更新</a>
       <a href="#hardware">设备</a>
       <a href="#audit">验证</a>
       <a href="#docs">帮助</a>
@@ -288,6 +288,12 @@
       </div>
     </div>
     <p class="sub">配置文件 <code>~/.config/zhpilot-1.0/environment</code> 会在启动时载入。同名设置以文件内容为准。编译目录为 <code>build/zhpilot/&lt;平台&gt;/src</code>。切换提交或推理后端后重新构建。</p>
+    <div class="callout" id="updates">
+      <b>设置 → 软件 → 检查更新</b>
+      <p>从 <a class="textlink" href="https://github.com/proyy/zhpilot/commit/44564f6f22901dd5754cbc4a266f96010832b280">44564f6f2 ↗</a> 起，三个平台的启动器使用 GitHub <code>proyy/zhpilot</code> 的 <code>openpilot-1.0</code> 分支。熄火后手动检查，有新提交时选择「下载并编译」。核对目标版本，确认「安装更新」后重新启动 ZHPilot。不会自动检查或静默安装。</p>
+      <p>旧版本没有检查按钮时，先用上方「首次获取与编译」安装新版本。已在该分支且工作区干净的 Git 用户可先执行 <code>git pull --ff-only origin openpilot-1.0</code> 再构建。软件页升级使用独立目录，不改写原始 Git 检出。请保留原启动入口和上个版本，外置 USB Panda 须另行匹配固件。</p>
+      <p>下载或构建失败可查看 <code>build/zhpilot/updates/&lt;平台&gt;/update.log</code>。停止程序后可在原目录使用 <code>./launch_openpilot.sh --rollback</code> 切回上一版。<a href="https://github.com/proyy/zhpilot/blob/openpilot-1.0/opendbc_repo/docs/GWM_PLATFORMS.md#手动升级与回退" class="textlink">升级与回退说明 ↗</a></p>
+    </div>
   </div>
 </section>
 
@@ -304,7 +310,7 @@
       <article><small>04 / POWER</small><h3>Pad 启动与退出</h3><p>小米 Pad 5 使用 Linux aarch64。运行时自动请求 CPU 和 GPU 性能设置，保留系统温控，退出后恢复原设置。仅枚举设备或编译时不会切换性能模式。</p><p>电源操作需要已有的免交互权限，启动日志会提示未应用项。可用 <code>ZHPILOT_PERFORMANCE=0</code> 保持原调度策略。</p></article>
     </div>
     <div class="network"><div><small>05 / DATA POLICY</small><h3>联网与数据去向</h3></div>
-      <div><b>保留下载</b><p>依赖和缺失模型仍可联网下载。ONNX 按大小与 SHA-256 校验。下载服务可见网络请求。</p></div>
+      <div><b>保留下载</b><p>依赖和缺失模型仍可联网下载。ONNX 按大小与 SHA-256 校验。软件页按需从 GitHub 检查并下载版本。下载服务可见网络请求。</p></div>
       <div><b>关闭外发服务</b><p>应用停用注册、上传、遥测、Firehose、远程管理、直播、云通知、在线导航与自动更新。</p></div>
       <div><b>本机保留</b><p>行程日志、前向录像和诊断文件仍在设备上。历史云端数据不变。不会更改系统网络或 VPN。</p></div>
     </div>
@@ -380,6 +386,7 @@
       <a href="https://github.com/proyy/zhpilot/issues" target="_blank" rel="noopener">Issues</a>
       <a href="#roadmap">路线图</a>
       <a href="#quickstart">快速开始</a>
+      <a href="#updates">软件更新</a>
     </div>
   </div>
   <p class="footer-disclaimer"><span class="warn">⚠</span> 本项目仅供台架测试、学习与交流，请勿用于实际道路驾驶。使用风险由使用者自行承担。与 GWM、comma.ai、openpilot 1.0 官方无隶属或授权关系。</p>
@@ -389,6 +396,6 @@
 <a class="to-top" id="to-top" href="#top" aria-label="回到顶部">↑</a>
 
 <script src="assets/site/app.js?v=f889a5bb-2"></script>
-<script src="assets/site/portal.js?v=f889a5bb-2"></script>
+<script src="assets/site/portal.js?v=44564f6f2"></script>
 </body>
 </html>

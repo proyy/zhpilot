@@ -178,6 +178,7 @@
   };
   const actions = {
     clone: ["首次获取与编译", "在新目录中下载源码并构建，不启动 manager。后续命令从仓库根目录执行。"],
+    check: ["检查更新源", "只查询 GitHub 上 openpilot-1.0 分支的最新提交。下载与安装请在设置 → 软件中进行。"],
     devices: ["枚举设备", "列出 USB Panda。Mac 和 Pad 还会列出前摄。内置 SPI Panda 不属于 USB 设备。"],
     build: ["更新后重新编译", "准备依赖，构建原生程序和 H7 固件，不启动运行进程。"],
     ui: ["合成联测与界面", "检查管理器、界面与模型。Mac 和 Pad 还会检查合成图像流，使用独立参数目录。"],
@@ -185,7 +186,7 @@
     camera: ["真实前摄测量", "检查外接 IMX678 的格式、帧号和延迟。使用合成车况，不启动 Panda 或车控。"],
     run: ["启动已编译版本", "仅用于隔离台架。启动真实设备进程，C3X 内置 Panda 可能进入自动恢复。请先确认构建版本和设备配置。"]
   };
-  const args = {clone: "build-only", devices: "devices", build: "build-only", ui: "ui-smoke", gwm: "gwm-smoke", camera: "camera-smoke", run: "run-only"};
+  const args = {clone: "build-only", check: "check-update", devices: "devices", build: "build-only", ui: "ui-smoke", gwm: "gwm-smoke", camera: "camera-smoke", run: "run-only"};
   const task = el("task");
   const lens = el("lens");
   let platform;
