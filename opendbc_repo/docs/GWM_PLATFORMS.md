@@ -59,7 +59,7 @@ manager 启动时清空待上传队列并关闭座舱录像、录音和直播。
 
 ## 无座舱摄像头、IMU 和定位的 Mac 与 Pad
 
-默认使用一路或两路前摄。未设置 `DRIVER_CAM` 时，不启动座舱模型，不生成面部数据。驾驶员监控使用原有方向盘交互策略，从车辆和系统状态判断驾驶员操作，保留分级提醒、无响应减速和锁定。它无法识别视线和疲劳。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
+默认使用一路或两路前摄。未设置 `DRIVER_CAM`（Mac/Pad）或显式 `ZHPILOT_NO_DM=1`（C3X 启动器默认）时，不启动座舱模型，不生成面部数据，openpilot 发布中性驾驶员监控状态：不弹分心／摸方向盘告警、不锁定、不强制减速，驾驶员监控交由原车自带 DMS；接管、制动等安全互锁保留。配置座舱相机后要求该相机持续提供数据，断线不会自动切换策略。
 
 没有 IMU 时，使用视觉里程计、相机外参和有效车况估计相对运动，保留 `sensorsOK=false`，不声明绝对姿态有效。没有定位时不启动导航或地图服务。若外部服务实际提供加速度计与陀螺仪，可设置 `ZHPILOT_IMU=1`，如提供定位可设置 `ZHPILOT_GPS=1`。这些设置在启动时生效，不根据运行中的断线自动切换。C3X 继续使用原厂流程。
 
@@ -81,6 +81,7 @@ ZHPILOT_CAMERA_SECONDS=120 WIDE_CAM='' ./launch_pad5.sh --camera-smoke
 | `ROAD_CAM`、`WIDE_CAM` | `WIDE_CAM=''` 固定单摄，`WIDE_CAM=usb:imx678` 要求双摄。多台设备建议用 `uid:…` 固定相机角色，Linux 上保持 USB 端口不变 |
 | `CAMERA_DIAGONAL_FOV`、`WIDE_CAMERA_DIAGONAL_FOV` | 分别填真实镜头对角视场角，单位为度。默认 58° 只用于连通检查，广角模型可能出现边缘缺失 |
 | `DRIVER_CAM`、`DRIVER_CAMERA_DIAGONAL_FOV` | 单独的驾驶员相机及 16∶9 镜头对角视场角。双前摄不提供驾驶员监控 |
+| `ZHPILOT_NO_DM` | `1` 声明无座舱摄像头，关闭 openpilot DM 告警（依赖原车 DMS）。C3X 启动器默认 `1`，可在环境配置覆盖为 `0`；Mac/Pad 未设 `DRIVER_CAM` 时自动生效 |
 | `ROAD_CAM_FLIP`、`WIDE_CAM_FLIP`、`DRIVER_CAM_FLIP` | 按安装方向填写 `none`、`0`、`1` 或 `-1` |
 | `PANDA_SERIAL` | 多块 USB Panda 时必须指定单块设备的序列号，重连仍核对该序列号 |
 | `PANDA_FW_PATH` | 一般留空。指定路径须指向与本次构建版本一致的 H7 应用。若文件与本机构建的字节不同，只能用于核对已刷入的固件，不会自动写入自定义文件。切换版本前清除旧路径 |

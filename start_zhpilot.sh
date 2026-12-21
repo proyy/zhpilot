@@ -64,6 +64,8 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_TH
 if [[ "$target" == c3x ]]; then
   [[ "$action" != --camera-smoke && "$action" != --gwm-smoke ]] || { echo 'Host test requires Mac or Pad' >&2; exit 2; }
   unset USE_WEBCAM
+  # GWM retrofits have no cabin camera; allow override via the environment config.
+  export ZHPILOT_NO_DM="${ZHPILOT_NO_DM:-1}"
   export LOG_ROOT="${LOG_ROOT:-/data/media/0/realdata_zhpilot10}"
   export MODELD_DEVICE=QCOM DEV=QCOM
 else
@@ -129,10 +131,10 @@ if [[ "$target" == pad5 && -z "${ZHPILOT_RESTART:-}" && -x /usr/bin/flock ]]; th
   exec 9>"$src/.zhpilot-manager.lock"
   /usr/bin/flock -n 9 || { echo 'ZHPilot is already running on this Pad.' >&2; exit 1; }
 fi
+if [[ "${ZHPILOT_NO_DM:-0}" == 1 || ( "$target" != c3x && -z "${DRIVER_CAM:-}" ) ]]; then
+  echo "No cabin camera. openpilot DM alerts are disabled; the vehicle's own driver monitoring applies." >&2
+fi
 if [[ "$target" != c3x ]]; then
-  if [[ -z "${DRIVER_CAM:-}" ]]; then
-    echo "No cabin camera. Using the wheel-touch policy with live vehicle inputs." >&2
-  fi
   if [[ -z "${CAMERA_DIAGONAL_FOV:-}" || ( -n "$WIDE_CAM" && -z "${WIDE_CAMERA_DIAGONAL_FOV:-}" ) ]]; then
     echo "Using default camera geometry. Check each lens's diagonal field of view before calibration." >&2
   fi

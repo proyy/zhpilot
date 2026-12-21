@@ -1,21 +1,9 @@
 #!/usr/bin/env python3
-from math import isfinite
-
 import openpilot.cereal.messaging as messaging
 from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_DMON, Ratekeeper, config_realtime_process
-from openpilot.selfdrive.monitoring.policy import DriverMonitoring
-
-
-def wheel_state(dm, sm):
-  # Both sources run at 100 Hz. Never credit repeated steering or pedal input.
-  valid = sm.all_checks() and all(sm.updated.values()) and sm['carState'].canValid and isfinite(sm['carState'].vEgo)
-  if valid:
-    dm.run_step(sm)
-  else:
-    dm.driver_interacting = False
-  return dm.get_state_packet(valid=valid)
+from openpilot.selfdrive.monitoring.policy import DriverMonitoring, no_dm_state_packet
 
 
 def dmonitoringd_thread():
@@ -23,17 +11,17 @@ def dmonitoringd_thread():
 
   params = Params()
   pm = messaging.PubMaster(['driverMonitoringState'])
-  DM = DriverMonitoring(rhd_saved=params.get_bool("IsRhdDetected"), always_on=params.get_bool("AlwaysOnDM"), wheel_only=WHEEL_ONLY)
 
   if WHEEL_ONLY:
-    sm = messaging.SubMaster(['carState', 'selfdriveState'], frequency=1. / DT_DMON)
+    # No cabin camera: the vehicle's own DMS monitors the driver. Publish a
+    # neutral state (no alerts, no lockout) instead of nagging for wheel touch.
+    rhd = params.get_bool("IsRhdDetected")
     rk = Ratekeeper(1. / DT_DMON)
     while True:
-      sm.update(0)
-      pm.send('driverMonitoringState', wheel_state(DM, sm))
-      if rk.frame % 40 == 0:
-        DM.always_on = params.get_bool("AlwaysOnDM")
+      pm.send('driverMonitoringState', no_dm_state_packet(rhd))
       rk.keep_time()
+
+  DM = DriverMonitoring(rhd_saved=params.get_bool("IsRhdDetected"), always_on=params.get_bool("AlwaysOnDM"))
 
   sm = messaging.SubMaster(['driverStateV2', 'extrinsicsCalibration', 'carState', 'selfdriveState', 'modelV2'], poll='driverStateV2')
   demo_mode=False

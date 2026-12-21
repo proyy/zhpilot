@@ -1,4 +1,5 @@
 from openpilot.cereal import log
+from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -115,6 +116,10 @@ class TogglesLayout(Widget):
         self._locked_toggles.add(param)
 
       self._toggles[param] = toggle
+
+      # Driver monitoring is delegated to the vehicle on no-DM installs.
+      if param == "AlwaysOnDM":
+        toggle.set_visible(lambda: not WHEEL_ONLY)
 
       # insert longitudinal personality after NDOG toggle
       if param == "DisengageOnAccelerator":

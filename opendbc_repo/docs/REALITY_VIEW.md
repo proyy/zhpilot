@@ -35,7 +35,7 @@
 2. [投影](../../openpilot/selfdrive/ui/onroad/reality_scene.py)使用前向为正的纵坐标、向右为正的横坐标和向下为正的高度。真实远景使用相机内参、安装角、标定高度与屏幕缩放。投影近端按距离的二次衰减调整虚拟视点的高度与后移量，远端平滑接回前摄投影。视频保持原来的透视，近端渐变覆盖为模型绘制的道路。分屏右侧使用独立透视，左侧保留前摄。
 3. [感知层](../../openpilot/selfdrive/ui/onroad/reality_view.py)读取四条候选车道线、两条道路边缘和模型预测路径。过滤低置信度及异常点，遇纵坐标回退截断。前车向左为正的 yRel 转成向右为正，合并相近假设。路径在第一前车前收尾。停稳时隐藏预测路径，保留有效的车道、道路边缘与前车。蓝色表示横向控制处于激活状态，灰色仅作感知参考。线带表示模型预测，不能解读为车辆将严格执行的轨迹。
 4. [自车](../../openpilot/selfdrive/ui/onroad/reality_car.py)采用本地原创通用 SUV 图。刹车灯代表制动踏板信号，闪烁代表转向信号，侧方只显示原车盲区提示，不推断物体类别、距离或后车图像。主档位来自 gearShifter，D 和 M 分开显示。此分支没有独立的变速箱实际级数信号，界面不推测 1 至 7 档。车速与设定值随公英制切换。驾驶风格取自 selfdriveState.personality，横纵向标记来自 carControl.latActive 和 longActive，不能证明 EPS 或制动器的物理响应。
-5. [待机页](../../openpilot/selfdrive/ui/layouts/home.py)显示本地时间、车身和隐私状态。侧栏保留网络、温度、Panda、设置和行车标记。更新与故障页保留原操作。[显示设置](../../openpilot/selfdrive/ui/layouts/settings/display.py)只持久化 RealityView 布尔值。行车时点左下角更改本次布局，点其他区域展开侧栏。无驾驶员摄像头不绘制人脸图标，原有注意力策略不变。
+5. [待机页](../../openpilot/selfdrive/ui/layouts/home.py)显示本地时间、车身和隐私状态。侧栏保留网络、温度、Panda、设置和行车标记。更新与故障页保留原操作。[显示设置](../../openpilot/selfdrive/ui/layouts/settings/display.py)只持久化 RealityView 布尔值。行车时点左下角更改本次布局，点其他区域展开侧栏。无驾驶员摄像头不绘制人脸图标，也不弹 openpilot 分心／摸方向盘告警（驾驶员监控交由原车 DMS）。
 6. [小地图](../../openpilot/selfdrive/ui/onroad/reality_navigation.py)是可选的本地输入。默认隐私配置关闭云端导航服务，普通安装不会凭空出现小地图。界面不会为此开启网络请求、上传行驶数据或启动导航进程。
 
 ### AI 360° 实验视图

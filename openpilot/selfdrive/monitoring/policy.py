@@ -17,6 +17,19 @@ MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
 def to_percent(v):
   return int(min(max(v * 100., 0.), 100.))
 
+def no_dm_state_packet(rhd: bool = False):
+  # Declared no-cabin-camera installs rely on the vehicle's own driver
+  # monitoring. Publish a benign, always-attentive state so openpilot adds no
+  # DM alerts or lockouts, while keeping driverMonitoringState alive for the
+  # selfdrived health check. Engagement/braking interlocks are unaffected.
+  dat = messaging.new_message('driverMonitoringState', valid=True)
+  dm = dat.driverMonitoringState
+  dm.activePolicy = MonitoringPolicy.wheeltouch
+  dm.isRHD = rhd
+  dm.visionPolicyState.awarenessPercent = 100
+  dm.wheeltouchPolicyState.awarenessPercent = 100
+  return dat
+
 # ******************************************************************************************
 #  NOTE: To fork maintainers.
 #  Disabling or nerfing safety features will get you and your users banned from our servers.

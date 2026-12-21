@@ -8,9 +8,15 @@ from openpilot.common.hardware import PC
 def host_inputs(pc: bool, env: dict[str, str]) -> tuple[bool, bool, bool]:
   # Never infer a missing device from a timeout. A configured camera or
   # external sensor that disappears must still trigger its normal checks.
-  if not pc or env.get("ZHPILOT_TARGET") not in ("macos", "pad5"):
+  # On comma hardware the cabin camera is fixed, so a no-DM install must be
+  # declared explicitly (ZHPILOT_NO_DM=1). On the Mac/tablet launchers an
+  # empty DRIVER_CAM already declares it.
+  no_dm = env.get("ZHPILOT_NO_DM", "") == "1"
+  if not pc:
+    return no_dm, False, False
+  if env.get("ZHPILOT_TARGET") not in ("macos", "pad5"):
     return False, False, False
-  return not env.get("DRIVER_CAM", "").strip(), env.get("ZHPILOT_IMU", "0") == "0", env.get("ZHPILOT_GPS", "0") == "0"
+  return no_dm or not env.get("DRIVER_CAM", "").strip(), env.get("ZHPILOT_IMU", "0") == "0", env.get("ZHPILOT_GPS", "0") == "0"
 
 
 WHEEL_ONLY, NO_IMU, NO_GPS = host_inputs(PC, dict(os.environ))

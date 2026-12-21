@@ -1,15 +1,13 @@
 """Mac and Linux tablet inputs. All samples are synthetic and use no devices."""
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from opendbc.car.gwm.tests.helpers import Chassis, MK4
 from openpilot.cereal import log
 from openpilot.common.hardware.host import host_inputs
 from openpilot.selfdrive.locationd.locationd import CameraMotionEstimator
 from openpilot.selfdrive.locationd.paramsd import CameraMotionSamples, VehicleParamsLearner
-from openpilot.selfdrive.monitoring.dmonitoringd import wheel_state
-from openpilot.selfdrive.monitoring.policy import DriverMonitoring
+from openpilot.selfdrive.monitoring.policy import no_dm_state_packet
 
 
 class Samples(dict):
@@ -57,38 +55,28 @@ class TestHostInputs(unittest.TestCase):
       self.assertEqual(host_inputs(True, env), (True, True, True))
       self.assertEqual(host_inputs(True, env | {"DRIVER_CAM": "0"}), (False, True, True))
       self.assertEqual(host_inputs(True, env | {"ZHPILOT_IMU": "1", "ZHPILOT_GPS": "1"}), (True, False, False))
+      self.assertEqual(host_inputs(True, env | {"DRIVER_CAM": "0", "ZHPILOT_NO_DM": "1"}), (True, True, True))
       self.assertEqual(host_inputs(False, env), (False, False, False))
     for env in ({}, {"ZHPILOT_TARGET": "c3x"}):
       self.assertEqual(host_inputs(True, env), (False, False, False))
+    # comma hardware only disables DM when explicitly declared
+    self.assertEqual(host_inputs(False, {}), (False, False, False))
+    self.assertEqual(host_inputs(False, {"ZHPILOT_NO_DM": "1"}), (True, False, False))
 
-  @patch("openpilot.selfdrive.monitoring.policy.Params")
-  def test_wheel_policy(self, params):
-    params.return_value.get.return_value = 0
-    params.return_value.get_bool.return_value = False
-    dm = DriverMonitoring(wheel_only=True)
-    car = SimpleNamespace(vEgo=20., gearShifter="drive", gasPressed=False, steeringPressed=False, canValid=True)
-    sm = Samples(carState=car, selfdriveState=SimpleNamespace(enabled=True))
-    sm.updated = dict.fromkeys(sm, True)
-    for _ in range(105):
-      state = wheel_state(dm, sm)
-    self.assertTrue(state.valid)
-    self.assertEqual(state.driverMonitoringState.activePolicy, "wheeltouch")
-    self.assertEqual(state.driverMonitoringState.alertLevel, "one")
-    car.steeringPressed = True
-    sm.updated["carState"] = False
-    self.assertFalse(wheel_state(dm, sm).valid)
-    self.assertLess(dm.awareness, 1.)
-    sm.updated["carState"] = True
-    car.canValid = False
-    self.assertFalse(wheel_state(dm, sm).valid)
-    car.canValid = True
-    self.assertTrue(wheel_state(dm, sm).driverMonitoringState.wheeltouchPolicyState.driverInteracting)
-    self.assertEqual(dm.awareness, 1.)
-    car.steeringPressed = False
-    for _ in range(610):
-      state = wheel_state(dm, sm)
-    self.assertTrue(state.driverMonitoringState.noResponseForceDecel)
-    self.assertTrue(state.driverMonitoringState.lockout)
+  def test_no_dm_neutral(self):
+    # No-DM installs publish a benign state: no alerts, no lockout, no decel.
+    dat = no_dm_state_packet(rhd=False)
+    self.assertTrue(dat.valid)
+    dm = dat.driverMonitoringState
+    self.assertEqual(dm.activePolicy, "wheeltouch")
+    self.assertEqual(dm.alertLevel, "none")
+    self.assertFalse(dm.lockout)
+    self.assertFalse(dm.alwaysOnLockout)
+    self.assertFalse(dm.noResponseForceDecel)
+    self.assertFalse(dm.visionPolicyState.faceDetected)
+    self.assertEqual(dm.visionPolicyState.awarenessPercent, 100)
+    self.assertEqual(dm.wheeltouchPolicyState.awarenessPercent, 100)
+    self.assertTrue(no_dm_state_packet(rhd=True).driverMonitoringState.isRHD)
 
   def test_relative_motion(self):
     est = CameraMotionEstimator()
