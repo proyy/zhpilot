@@ -116,8 +116,18 @@ class CarState(CarStateBase):
       status = eps["EPS_LKA_TORQUE_DELIVERED_STATUS"] if eps["EPS_LKA_TORQUE_DELIVERED_VALID"] else 0
       sensor = stalk["STEERING_ANGLE_SENSOR_STATUS"]
       ret.steerFaultPermanent = status == 3 or sensor == 3
-      ret.steerFaultTemporary = status == 2 or sensor in (1, 2)
-      # Panda exits control on both inhibited delivery and sensor faults.
+      # A brief state-2 / sensor-inhibit burst is the normal EPS re-arm handshake
+      # right after (re)engage and recovers on its own; only a sustained inhibit
+      # is a temporary fault. Disengaging on the short burst made every re-engage
+      # exit immediately. Permanent faults still act at once.
+      inhibit = status == 2 or sensor in (1, 2)
+      if not inhibit:
+        self.eps_fault_since = 0
+      elif not self.eps_fault_since:
+        self.eps_fault_since = self.eps_stock_timestamp
+      ret.steerFaultTemporary = bool(self.eps_fault_since and
+                                     self.eps_stock_timestamp - self.eps_fault_since >= 1_000_000_000)
+      # Panda exits control on permanent delivery and sensor faults.
       ret.steeringDisengage = ret.steerFaultTemporary or ret.steerFaultPermanent
       pressed = abs(ret.steeringTorque) >= self.params.STEER_THRESHOLD
     elif self.mk4:

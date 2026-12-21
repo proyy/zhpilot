@@ -177,7 +177,16 @@ class TestGwmCarState(unittest.TestCase):
     status = "EPS_LKA_TORQUE_DELIVERED_STATUS"
     valid = "EPS_LKA_TORQUE_DELIVERED_VALID"
     self.assertFalse(f.step({0x162: {status: 3, valid: 0}}).steerFaultPermanent)
-    self.assertTrue(f.step({0x162: {status: 2, valid: 1}}).steerFaultTemporary)
+    # A brief inhibit burst is the normal EPS re-arm handshake, not a fault.
+    self.assertFalse(f.step({0x162: {status: 2, valid: 1}}).steerFaultTemporary)
+    self.assertFalse(f.step({0x162: {status: 2, valid: 1}}).steeringDisengage)
+    self.assertFalse(f.step({0x162: {status: 1, valid: 1}}).steerFaultTemporary)
+    # Only a sustained inhibit (>=1 s) is a temporary fault.
+    for _ in range(60):
+      out = f.step({0x162: {status: 2, valid: 1}}, dt=20_000_000)
+    self.assertTrue(out.steerFaultTemporary)
+    self.assertTrue(out.steeringDisengage)
+    self.assertFalse(f.step({0x162: {status: 1, valid: 1}}).steerFaultTemporary)
     self.assertTrue(f.step({0x162: {status: 3, valid: 1}}).steerFaultPermanent)
     self.assertTrue(f.step({0xA1: {"STEERING_ANGLE_SENSOR_STATUS": 3}}).steerFaultPermanent)
     self.assertEqual(f.step({0x221: {"GEAR_POSITION_RAW": 8}}).gearShifter, "manumatic")
