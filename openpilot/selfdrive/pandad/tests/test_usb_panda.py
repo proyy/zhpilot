@@ -132,10 +132,8 @@ class TestUsbPanda(unittest.TestCase):
                          (0xd2, b""), (0xc3, bytes.fromhex(OTHER))):
       with patch.dict(self.responses, {key: payload}), self.assertRaises(RuntimeError):
         self.poll()
+    # Parking is no longer required; only an in-progress software update defers.
     self.params.get_bool.return_value = False
-    with self.assertRaises(RuntimeError):
-      self.poll(True)
-    self.params.get_bool.return_value = True
     self.params.get.return_value = "preparing"
     with self.assertRaises(RuntimeError):
       self.poll()
@@ -178,6 +176,13 @@ class TestUsbPanda(unittest.TestCase):
     with self.assertRaisesRegex(pandad.PandaUpdatePending, "controlsAllowed=1"):
       self.poll()
     self.handle.bulkWrite.assert_not_called()
+
+  def test_no_parking_required_when_not_controlling(self):
+    self.start_update()
+    self.params.get_bool.return_value = False  # onroad / not parked
+    with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
+      self.poll()
+    self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
 
   def test_update_notice_changes_only_on_transition(self):
     handlers = {}

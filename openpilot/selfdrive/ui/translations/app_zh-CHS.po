@@ -1063,5 +1063,5 @@ msgid "Standby"
 msgstr "待机"
 
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
-msgid "Panda update pending. Park and keep power connected. It retries automatically when controls are off."
-msgstr "Panda 固件等待更新。请停车并保持供电，退出控制后系统将自动重试。"
+msgid "Panda update pending. Keep power connected. It retries automatically when controls are off."
+msgstr "Panda 固件等待更新。请保持供电，退出控制后系统将自动重试。"

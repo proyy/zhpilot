@@ -25,7 +25,7 @@ class PandaUpdatePending(RuntimeError):
   def __init__(self, **signals):
     self.signals = "  ".join(f"{key}={int(value)}" for key, value in signals.items())
     reason = f"Panda firmware update waiting for controls to turn off ({self.signals})."
-    super().__init__(f"{reason} Park and keep power connected. Retrying automatically.")
+    super().__init__(f"{reason} Keep power connected. Retrying automatically.")
 
 
 def update_notice(signals):
@@ -38,8 +38,10 @@ def firmware_change():
   params = Params()
   params.put_bool("PandaFirmwareBusy", True, block=True)
   try:
-    if not params.get_bool("IsOffroad") or params.get("UpdaterState") in ("preparing", "restarting"):
-      raise RuntimeError("Panda update deferred until parked and software update complete")
+    # Parking/key-off are not required; only an in-progress software update defers.
+    # The controls-off check in check_parked still prevents a mid-drive erase.
+    if params.get("UpdaterState") in ("preparing", "restarting"):
+      raise RuntimeError("Panda update deferred until software update complete")
     yield
   finally:
     params.put_bool("PandaFirmwareBusy", False, block=True)
