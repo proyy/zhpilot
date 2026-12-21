@@ -187,7 +187,7 @@
   <div class="sec-head">
     <span class="kicker">03 / CAPABILITY ROADMAP</span>
     <h2>能力规划</h2>
-    <p>当前版本能在台架上验证五款车的控制路径。下一步将核对模型看到了什么、规划如何选择轨迹，以及车辆能否按预期响应。</p>
+    <p>当前版本能在台架上验证五款车的控制路径，并提供 Reality View 大屏与实验性 AI 360° 本地全景；无座舱摄像头的安装把驾驶员监控交由原车 DMS。下一步将核对模型看到了什么、规划如何选择轨迹，以及车辆能否按预期响应。</p>
   </div>
   <div class="flagship">
     <div class="flagship-visual">
@@ -204,8 +204,8 @@
       <span class="kicker">3D SCENE / 研究目标</span>
       <h3>实时 3D 场景渲染</h3>
       <p>把车道、路沿、行人、车辆和预测轨迹画在同一坐标系中。在大屏上切换跟车与鸟瞰视角，回看一次加塞前后，模型何时发现目标，规划何时开始减速。</p>
-      <p>先用带时间戳的回放验证几何与遮挡，再评估 3D Gaussian Splatting 和 NeRF。车机端持续 20 帧/秒是研究目标，需另外测量渲染对推理的影响。</p>
-      <div class="flagship-tags"><span>BEV / 鸟瞰</span><span>Occupancy / 占用</span><span>3DGS / NeRF</span><span>大屏 HMI</span></div>
+      <p>第一步已落地：Reality View 用单个前摄的历史帧在本机重建跟车视角与 AI 360° 水平全景（MI-GAN 补全、纯显示、不参与控制），并用 DG 实录回放同步验证。继续用带时间戳的回放验证几何与遮挡，再评估 3D Gaussian Splatting 和 NeRF。车机端持续 20 帧/秒是研究目标，需另外测量渲染对推理的影响。</p>
+      <div class="flagship-tags"><span>BEV / 鸟瞰</span><span>Occupancy / 占用</span><span>3DGS / NeRF</span><span>大屏 HMI</span><span>AI 360° / 本地生成</span></div>
       <a class="textlink" href="#roadmap">查看三阶段路线图与验收条件 ↓</a>
     </div>
   </div>
@@ -218,13 +218,13 @@
         <details open><summary>五款 GWM 的横纵控制<span>合成通过</span></summary><p>四个扭矩平台与 MK4 角度平台各测试两种纵控模式。下一步将主机请求、Panda 放行、总线回读与独立 EPS 和制动反馈对时，逐车记录接管和退出。</p><a href="#audit">联测明细 ↗</a></details>
         <details><summary>三平台启动与推理<span>部分验证</span></summary><p>Mac 已完成 Metal 联测。Pad 5 需在 Linux 上验证 OpenCL、桌面会话和持续温控。C3X 需用匹配的 AGNOS 驱动执行冷启动、模型加载和重启。</p><a href="#platforms">构建入口 ↗</a></details>
         <details><summary>Panda 安全与固件<span>软件通过</span></summary><p>已检查 C 安全钩子、H7 构建和模拟恢复。需在隔离硬件上验证 SPI 自动恢复、USB 自动升级与刷后复核、断线重连和点火状态。</p></details>
-        <details><summary>本机模型与大屏 UI<span>待真机</span></summary><p>检查 2160 × 1080 等尺寸下的比例、警告可读性和操作区域。分别记录单摄、双摄、无座舱相机时的延迟、丢帧与模型负载。</p></details>
+        <details><summary>本机模型、大屏 UI 与无 DM 支持<span>部分验证</span></summary><p>Reality View 提供跟车／分屏／前视／AI 360° 四种布局。无座舱摄像头时不弹 openpilot 分心／摸方向盘告警，驾驶员监控交由原车 DMS，C3X／Mac／Pad 行为一致。检查 2160 × 1080 等尺寸下的比例、警告可读性和操作区域，分别记录单摄、双摄、无座舱相机时的延迟、丢帧与模型负载。</p></details>
         <details><summary>日志与隐私隔离<span>已配置</span></summary><p>使用独立参数前缀，保留模型下载，关闭自动上传。后续按冷启动、断网重连、异常退出和更新场景分别核验外连目标与文件去向。</p></details>
       </article>
       <article class="phase">
         <div><small>H2 / 下一阶段</small><h3>感知、回放与更多车型</h3><p>让同一段输入可回放、可比较，检查新能力是否带来退化。</p></div>
         <details open><summary>BEV 与占用感知<span>规划</span></summary><p>将车道、路沿、障碍物投影到俯视坐标系，区分已占用、可通行和未知区域。按遮挡、弯道和切入场景统计定位误差与漏检。</p></details>
-        <details><summary>实时 3D 驾驶界面<span>概念演示</span></summary><p>第一步在回放中同步相机帧、模型目标与控制请求。按设备报告画面延迟、帧率和内存，检查视角切换时目标是否跳动、控制进程是否超时。</p></details>
+        <details><summary>实时 3D 驾驶界面与 AI 360°<span>实验视图</span></summary><p>Reality View 已实现跟车／分屏／前视与 AI 360°：单前摄历史帧本地重建跟车视角与水平全景，MI-GAN 补全遮挡、黄色斜纹标出生成区，纯显示不接入控制，DG 回放同步相机帧与车况验证。下一步按设备报告画面延迟、帧率和内存，检查视角切换时目标是否跳动、控制进程是否超时。</p></details>
         <details><summary>离线数据引擎<span>规划</span></summary><p>在本地按接管、目标丢失或急减速筛选片段，自动生成候选标签并人工复核。每条回归样例保留车型、版本、时间窗和预期结果，损坏片段单列。</p></details>
         <details><summary>端到端规划试点<span>规划</span></summary><p>在离线回放里对照学习式轨迹和现有规划，检查横向误差、减速时机、加速度变化率和约束违反情况。试验输出不连接执行器。</p></details>
         <details><summary>扩展 GWM 车型<span>候选</span></summary><p>候选包括坦克 300、400、700 和哈弗 H9、M6。每一款都需要独立的年款及 ECU 证据、DBC、指纹、校验与退出回放。当前五款统计不包含这些候选。</p></details>
@@ -233,7 +233,7 @@
       <article class="phase">
         <div><small>H3 / 长期研究</small><h3>世界模型与闭环仿真</h3><p>让同一场景在不同假设下重复运行，找出控制与感知的边界。</p></div>
         <details open><summary>神经世界模型<span>愿景</span></summary><p>从多帧场景预测其他车辆和行人的后续运动，比较不同自车动作对应的结果。用保留样本核对轨迹误差、时序一致性与罕见场景失效。</p></details>
-        <details><summary>自由视角神经渲染<span>愿景</span></summary><p>以实时 3D 驾驶视图为研究方向。对照相机原图评估重建误差、动态遮挡与未知区域，显示估计置信度，避免将生成细节误作真实观测。</p></details>
+        <details><summary>自由视角神经渲染<span>本地实验</span></summary><p>已用 MI-GAN 在本地从单前摄历史帧补全 AI 360° 全景，作为自由视角渲染的第一步；生成区以斜纹与占比标示，不送入感知／规划／控制。继续对照相机原图评估重建误差、动态遮挡与未知区域，显示估计置信度，避免将生成细节误作真实观测。</p></details>
         <details><summary>车队学习与难例闭环<span>愿景</span></summary><p>研究如何在本地识别共性失效，使用明确授权、主动导入且经过脱敏的样例开展离线比较。保持遥测和自动上传关闭，记录数据来源和适用车型。</p></details>
         <details><summary>场景化安全验证与 HIL<span>规划</span></summary><p>在硬件在环台架注入丢帧、延迟、错误计数和设备掉电。将限幅、接管、取消和恢复转发写成可重复检查的规则，比对软件仿真与真实硬件响应。</p></details>
         <details><summary>端到端闭环仿真<span>愿景</span></summary><p>让规划动作反馈到下一帧场景，反复测试前车急刹、弯道遮挡和目标切换。用固定场景、随机种子和版本复现失败，再与台架观测对照。</p></details>
