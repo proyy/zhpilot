@@ -971,5 +971,5 @@ msgid "Data sharing off"
 msgstr "Data sharing off"
 
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
-msgid "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."
-msgstr "Panda update pending. Park and switch off ignition. Keep power connected for automatic retry."
+msgid "Panda update pending. Park and keep power connected. It retries automatically when controls are off."
+msgstr "Panda update pending. Park and keep power connected. It retries automatically when controls are off."

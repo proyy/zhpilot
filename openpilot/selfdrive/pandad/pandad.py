@@ -24,8 +24,8 @@ PACKETS = struct.pack("<II", Panda.HEALTH_PACKET_VERSION, Panda.CAN_PACKET_VERSI
 class PandaUpdatePending(RuntimeError):
   def __init__(self, **signals):
     self.signals = "  ".join(f"{key}={int(value)}" for key, value in signals.items())
-    reason = f"Panda firmware update waiting for ignition and controls to turn off ({self.signals})."
-    super().__init__(f"{reason} Park, switch off ignition and keep power connected. Retrying automatically.")
+    reason = f"Panda firmware update waiting for controls to turn off ({self.signals})."
+    super().__init__(f"{reason} Park and keep power connected. Retrying automatically.")
 
 
 def update_notice(signals):
@@ -66,6 +66,10 @@ def check_parked(handle, versions):
                "lateral": bool(health[59]), "longitudinal": bool(health[60])}
   else:
     raise RuntimeError("Unknown Panda health format, cannot verify ignition state")
+  # Ignition is only a power/accessory signal; never gate a flash on key-off.
+  # Still refuse while controls are allowed (or parked-check fails) so a board
+  # is never erased mid-drive, on both USB and internal SPI transports.
+  signals = {k: v for k, v in signals.items() if k not in ("ignitionLine", "ignitionCan")}
   if any(signals.values()):
     raise PandaUpdatePending(**signals)
 

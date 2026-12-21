@@ -122,10 +122,11 @@ class TestUsbPanda(unittest.TestCase):
 
   def test_no_write_on_ignition_controls_or_bad_health(self):
     self.start_update()
-    for flag in (1, 2, 4):
+    # On a host the ignition line is only power; only active controls block a flash.
+    for flag in (4,):
       health = bytearray(Panda.HEALTH_STRUCT.size)
       struct.pack_into("<H", health, 28, flag)
-      with patch.dict(self.responses, {0xd2: health}), self.assertRaisesRegex(RuntimeError, "ignition"):
+      with patch.dict(self.responses, {0xd2: health}), self.assertRaisesRegex(RuntimeError, "controls"):
         self.poll()
     for key, payload in ((0xdd, bytes(8)), (0xd3, bytes(63)), (0xc1, Panda.HW_TYPE_TRES),
                          (0xd2, b""), (0xc3, bytes.fromhex(OTHER))):
@@ -148,11 +149,11 @@ class TestUsbPanda(unittest.TestCase):
   def test_previous_zhpilot_health_and_protocol_migration(self):
     self.start_update()
     self.responses[0xdd] = struct.pack("<II", 0xbe6ad9d2, 0)
-    for pos in (32, 33, 34, 59, 60):
+    for pos in (34, 59, 60):
       data = bytearray(61)
       data[pos] = 1
       self.responses[0xd2] = data
-      with self.assertRaisesRegex(RuntimeError, "ignition"):
+      with self.assertRaisesRegex(RuntimeError, "controls"):
         self.poll()
     self.handle.controlWrite.assert_not_called()
     self.responses[0xd2] = bytes(61)
@@ -160,24 +161,23 @@ class TestUsbPanda(unittest.TestCase):
       self.poll()
     self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
 
-  def test_legacy_wait_reports_line_and_pins_board_before_reset(self):
+  def test_host_ignition_does_not_block_but_controls_do(self):
     self.start_update()
     self.responses[0xdd] = struct.pack("<II", 0xbe6ad9d2, 0x75abf276)
-    # DEV-33a253cf-DEBUG, ignition line on, CAN ignition and both control axes off.
+    # Ignition line on but controls off: a host flash proceeds without key-off.
     health = bytearray(61)
-    health[32] = health[35] = health[40] = 1
+    health[32] = 1
     self.responses[0xd2] = health
-    with self.assertRaisesRegex(pandad.PandaUpdatePending, "ignitionLine=1  ignitionCan=0  controlsAllowed=0  lateral=0  longitudinal=0"):
-      self.poll()
-    self.boards.return_value = [OTHER]
-    with self.assertRaisesRegex(RuntimeError, "waiting for USB"):
-      self.poll()
-    self.handle.controlWrite.assert_not_called()
-    self.boards.return_value = [SERIAL]
-    health[32] = 0
     with self.assertRaisesRegex(RuntimeError, "re-enumerate"):
       self.poll()
-    self.assertEqual(self.handle.controlWrite.call_count, 1)
+    self.assertEqual(self.updater.serial, SERIAL)
+    self.assertEqual(self.handle.controlWrite.call_args.args[1:3], (0xd1, 1))
+    # Active controls still block a host flash.
+    self.updater = pandad.UsbUpdater(None)
+    health[34] = 1
+    with self.assertRaisesRegex(pandad.PandaUpdatePending, "controlsAllowed=1"):
+      self.poll()
+    self.handle.bulkWrite.assert_not_called()
 
   def test_update_notice_changes_only_on_transition(self):
     handlers = {}
@@ -325,15 +325,19 @@ class TestInternalPanda(unittest.TestCase):
     self.handle.controlRead.side_effect = lambda _, req, *args: self.responses[req]
     self.connect = self.enterContext(patch.object(Panda, "spi_connect", return_value=(None, self.handle, SERIAL, False)))
 
-  def test_current_board_and_active_ignition(self):
+  def test_current_board_and_active_controls(self):
     self.assertTrue(pandad.panda_ready())
     self.handle.controlWrite.assert_not_called()
     self.responses[0xd3] = b"b" * 64
     self.assertFalse(pandad.panda_ready())
+    # Ignition on but controls off no longer blocks an internal recovery flash.
     health = bytearray(Panda.HEALTH_STRUCT.size)
     struct.pack_into("<H", health, 28, Panda.HEALTH_FLAG_IGNITION_LINE)
     self.responses[0xd2] = health
-    with self.assertRaisesRegex(RuntimeError, "ignition"):
+    self.assertFalse(pandad.panda_ready())
+    # Active controls still block.
+    struct.pack_into("<H", health, 28, Panda.HEALTH_FLAG_IGNITION_LINE | Panda.HEALTH_FLAG_CONTROLS_ALLOWED)
+    with self.assertRaisesRegex(RuntimeError, "controls"):
       pandad.panda_ready()
     self.responses[0xc1] = Panda.HW_TYPE_RED_PANDA
     with self.assertRaisesRegex(RuntimeError, "hardware"):
