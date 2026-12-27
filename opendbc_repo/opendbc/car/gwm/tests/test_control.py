@@ -119,7 +119,7 @@ class TestGwmControl(unittest.TestCase):
     controller = CarController(DBC[car], cp)
     out = structs.CarState(canValid=True, gearShifter=GearShifter.drive, vEgo=15., vEgoRaw=15.)
     out.cruiseState.enabled = not alpha
-    cs = SimpleNamespace(out=out, can_input_timestamp=1, oem_healthy=True, accel_hold_until_ns=0, cancel_requested=False)
+    cs = SimpleNamespace(out=out, can_input_timestamp=1, cruise_timestamp=1, oem_healthy=True, accel_hold_until_ns=0, cancel_requested=False)
     for name, address in (("eps", 0x162 if car == DG else 0x147), ("steer", 0x12B), ("acc", 0x143), ("stalk", 0xA1)):
       setattr(cs, f"{name}_stock_data", controller.packer.make_can_msg(address, 0, {})[1])
       setattr(cs, f"{name}_stock_timestamp", 1)
@@ -156,8 +156,9 @@ class TestGwmControl(unittest.TestCase):
       self.assertEqual(controller.update(cc, cs, 1)[1], [])
       cc.enabled = True
       cs.out.gasPressed = True
-      self.assertEqual([a for a, _, _ in controller.update(cc, cs, 2)[1]], [])
-      self.assertEqual([a for a, _, _ in controller.update(cc, cs, 3)[1]], [0x12B])
+      # DG sends on the first eligible template. Other platforms use even ticks.
+      self.assertEqual([a for a, _, _ in controller.update(cc, cs, 2)[1]], [0x12B] if car == DG else [])
+      self.assertEqual([a for a, _, _ in controller.update(cc, cs, 3)[1]], [] if car == DG else [0x12B])
       controller, cs, cc = self.setup_controls(car)
       cs.out.steerFaultTemporary = True
       self.assertEqual([a for a, _, _ in controller.update(cc, cs, 1)[1]], [0x143])
@@ -194,6 +195,59 @@ class TestGwmControl(unittest.TestCase):
     controller, cs, cc = self.setup_controls(MK4)
     cs.out.steeringTorque = 410.
     self.assertEqual([a for a, _, _ in controller.update(cc, cs, 1)[1]], [0x143])
+
+  def test_dg_steering_follows_camera_phase(self):
+    controller, cs, cc = self.setup_controls(DG, False)
+    sent = []
+    # A 50 Hz camera can change phase relative to the 100 Hz host. A short
+    # interval must defer, not consume, the newly received template.
+    for t, stamp in ((1, 1), (10, 10), (19, 10), (37, 37), (47, 37), (57, 57), (81, 60)):
+      now = t * 1_000_000
+      cs.can_input_timestamp = now
+      cs.steer_stock_timestamp = stamp * 1_000_000
+      if controller.update(cc, cs, now)[1]:
+        sent.append(t)
+    self.assertEqual(sent, [1, 19, 37, 57])
+    cs.out.blockPcmEnable = True
+    cs.can_input_timestamp = cs.steer_stock_timestamp = 90_000_000
+    self.assertFalse(controller.update(cc, cs, 90_000_000)[1])
+
+  def test_dg_compressed_rx_batches_do_not_burst_or_skip(self):
+    controller, cs, cc = self.setup_controls(DG, False)
+    sent = []
+    for us, stamp in ((1000, 1000), (3800, 3800), (12840, 3800), (25620, 25620)):
+      cs.can_input_timestamp = us * 1000
+      cs.steer_stock_timestamp = stamp * 1000
+      if controller.update(cc, cs, us * 1000)[1]:
+        sent.append(us)
+    self.assertEqual(sent, [1000, 12840, 25620])
+
+  def test_dg_deferred_template_expires_on_frozen_can_clock(self):
+    controller, cs, cc = self.setup_controls(DG, False)
+    self.assertTrue(controller.update(cc, cs, 1)[1])
+    cs.can_input_timestamp = cs.steer_stock_timestamp = 10_000_001
+    self.assertFalse(controller.update(cc, cs, 10_000_001)[1])
+    self.assertFalse(controller.update(cc, cs, 30_000_001)[1])
+
+  def test_dg_cancel_waits_for_camera_feedback(self):
+    controller, cs, cc = self.setup_controls(DG, False)
+    cc.enabled = cc.latActive = False
+    cc.cruiseControl.cancel = True
+
+    def tick(ms, status, cruise=True):
+      now = (ms + 1)*1_000_000
+      cs.stalk_stock_timestamp = cs.can_input_timestamp = now
+      cs.cruise_timestamp = (status + 1)*1_000_000
+      cs.out.cruiseState.enabled = cruise
+      return [a for a, _, _ in controller.update(cc, cs, now)[1]]
+    self.assertEqual(tick(0, 0), [0xA1])
+    self.assertFalse(tick(50, 0))
+    self.assertEqual(tick(100, 100), [0xA1])
+    self.assertFalse(tick(500, 500))
+    self.assertEqual(tick(1100, 1100), [0xA1])
+    self.assertFalse(tick(2100, 1200))
+    self.assertFalse(tick(2200, 2200, False))
+    self.assertEqual(tick(2300, 2300), [0xA1])
 
   def test_cancel_and_passive(self):
     for car in CAR:

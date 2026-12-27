@@ -131,6 +131,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     excessiveActuation @96;
     bigModelLoading @100;
     bigModelFailed @102;
+    gwmSteeringInhibited @107;
+    gwmCruiseStillActive @108;
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

@@ -9,6 +9,7 @@ from msgq.visionipc import VisionIpcServer
 from openpilot.cereal import messaging
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.common.hardware.host import set_pad_affinity
+from openpilot.common.swaglog import cloudlog
 from openpilot.common.transformations.camera import DEVICE_CAMERAS
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 from openpilot.system.camerad.webcam.camera import Camera, Frame
@@ -103,6 +104,7 @@ class Camerad:
     self.vipc_server = VisionIpcServer(name)
     config = DEVICE_CAMERAS["pc", devices["ROAD"].sensor]
     self.cameras = {}
+    self.last_road: tuple[int, int, int] | None = None
     roads = FrameGroup(role for role in devices if role != "DRIVER")
     self.groups = {role: FrameGroup([role]) if role == "DRIVER" else roads for role in devices}
     self.wake = threading.Event()
@@ -123,6 +125,18 @@ class Camerad:
       setattr(dat, topic, {"frameId": frame_id, "timestampSof": frame.sof, "timestampEof": frame.eof,
                            "sensor": self.cameras[role].device.sensor, "transform": [1., 0., 0., 0., 1., 0., 0., 0., 1.]})
       self.pm.send(topic, dat)
+
+    if (road := frames.get("ROAD")) is not None:
+      # Keep only metadata. A gap in capture IDs separates a skipped queued frame
+      # from a stalled grab. The sequence restarts when the camera reopens.
+      if self.last_road is not None and road.ready_ns:
+        last_id, last_capture, last_sof = self.last_road
+        advance = (frame_id - last_id) & 0xffffffff
+        if advance > 1 or road.sof - last_sof > PERIOD_NS * 3 // 2:
+          cloudlog.event("webcam_road_gap", frame_id=frame_id, advance=advance, capture_delta=road.capture_id-last_capture,
+                         sof_delta_ms=(road.sof-last_sof)/1e6, grab_ms=road.grab_wait_ns/1e6,
+                         convert_ms=(road.ready_ns-road.eof)/1e6, dispatch_ms=(time.monotonic_ns()-road.ready_ns)/1e6)
+      self.last_road = (frame_id, road.capture_id, road.sof)
 
   def capture(self, cam: Camera):
     import cv2 as cv
@@ -146,12 +160,17 @@ class Camerad:
         self.wake.clear()
         if not all(thread.is_alive() for thread in threads):
           raise RuntimeError("Webcam capture thread terminated")
+        poll_start = time.monotonic_ns()
         for group in groups:
           if result := group.take(time.monotonic_ns()):
             self.publish(*result)
-        now = time.monotonic_ns()
-        delay = min((g.next_at - now for g in groups if g.next_at > now), default=PERIOD_NS)
-        self.wake.wait(delay / 1e9)
+        # A queued frame may have been early at take() but due by the time
+        # another group finishes publishing. Re-poll it immediately instead
+        # of waiting a full period for the next capture to overwrite it.
+        deadline = min((g.next_at for g in groups if g.next_at > poll_start), default=poll_start + PERIOD_NS)
+        delay = deadline - time.monotonic_ns()
+        if delay > 0:
+          self.wake.wait(delay / 1e9)
     finally:
       self.stop.set()
       for thread in threads:

@@ -36,6 +36,7 @@ class CarController(CarControllerBase):
     self.accel = self.gas = self.brake = 0.
     self.braking = False
     self.last_steer_ns = self.last_acc_ns = 0
+    self.cancel_started_ns = self.last_cancel_ns = self.last_cancel_status = 0
 
   def _driver_override(self, driver: float) -> bool:
     p = self.params
@@ -135,7 +136,7 @@ class CarController(CarControllerBase):
     engaged = (CC.enabled and can_ok and in_drive and stalk_ok and not cancelled and not out.brakePressed and not out.parkingBrake and
                not out.carNotReady and not out.steeringDisengage and not out.steerFaultPermanent and not out.vehicleSensorsInvalid and not out.stockAeb and
                math.isfinite(out.vEgo) and math.isfinite(out.vEgoRaw) and
-               (out.cruiseState.enabled or not self.CP.pcmCruise))
+               (not self.CP.pcmCruise or (out.cruiseState.enabled and not (self.dg and out.blockPcmEnable))))
     override = self._driver_override(out.steeringTorque)
     steer_request = CC.actuators.steeringAngleDeg if self.mk4 else CC.actuators.torque
     lat_active = (engaged and CC.latActive and steer_ok and eps_ok and not override and not out.steerFaultTemporary and
@@ -161,7 +162,15 @@ class CarController(CarControllerBase):
     if not lat_active or not 0 <= now_nanos - self.last_steer_ns < TX_TIMEOUT_NS:
       self.torque = 0
       self.angle = None
-    if lat_active and tick and self.steer.consume():
+    # The DG camera's 50 Hz stream drifts through both phases of card's
+    # 100 Hz loop. Waiting for an even tick can skip a template or let the
+    # next one reach Panda first. Pace off accepted templates, never catch up
+    # with a burst. Reserve 1.5 ms over Panda's 10 ms minimum for transport.
+    steer_due = tick
+    if self.dg:
+      steer_due = ((not self.last_steer_ns or now_nanos - self.last_steer_ns >= 11_500_000) and
+                   can_now - CS.steer_stock_timestamp < 20_000_000 and now_nanos - self.steer.received_at < 20_000_000)
+    if lat_active and steer_due and self.steer.consume():
       command = self._steering_command(CC.actuators, CS)
       if command is not None:
         can_sends.append(command)
@@ -169,9 +178,23 @@ class CarController(CarControllerBase):
 
     # Panda already forwards the physical cancel. Do not inject a second
     # counter while waiting for the camera's lower-rate cruise status.
-    if (not self.mk4 and can_ok and not cancelled and CC.cruiseControl.cancel and stalk_ok and
-        self.frame % self.params.BUTTONS_STEP == 0 and self.stalk.consume()):
+    request_cancel = not self.mk4 and can_ok and not cancelled and CC.cruiseControl.cancel and stalk_ok
+    cancel_due = self.frame % self.params.BUTTONS_STEP == 0
+    if self.dg and self.CP.pcmCruise:
+      # The physical stalk is still forwarded. Don't inject 20 extra counters
+      # per second for a held ACC state. Retry only against fresh camera feedback.
+      feedback_fresh = CS.cruise_timestamp > 0 and 0 <= can_now - CS.cruise_timestamp < 200_000_000
+      request_cancel = request_cancel and out.cruiseState.enabled and feedback_fresh
+      if not request_cancel:
+        self.cancel_started_ns = self.last_cancel_ns = self.last_cancel_status = 0
+      interval = 50_000_000 if now_nanos - self.cancel_started_ns < 500_000_000 else 1_000_000_000
+      cancel_due = CS.cruise_timestamp > self.last_cancel_status and (not self.last_cancel_ns or now_nanos - self.last_cancel_ns >= interval)
+    if request_cancel and cancel_due and self.stalk.consume():
       can_sends.append(gwmcan.create_cancel_command(self.packer, self.car, CS.stalk_stock_data))
+      if self.dg and self.CP.pcmCruise:
+        self.cancel_started_ns = self.cancel_started_ns or now_nanos
+        self.last_cancel_ns = now_nanos
+        self.last_cancel_status = CS.cruise_timestamp
 
     result = structs.CarControl.Actuators()
     result.longControlState = CC.actuators.longControlState

@@ -2,6 +2,7 @@ from openpilot.cereal import log
 from opendbc.car.structs import car
 from opendbc.car import DT_CTRL, structs
 from opendbc.car.car_helpers import interfaces
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.interfaces import MAX_CTRL_SPEED
 from opendbc.car.toyota.values import ToyotaFlags
 
@@ -137,7 +138,10 @@ class CarEvents:
       events.add(EventName.carNotReady)
     if CS.steeringPressed:
       events.add(EventName.steerOverride)
-    if CS.steeringDisengage and not CS_prev.steeringDisengage:
+    if self.CP.carFingerprint == GWM.GWM_HAVAL_DG and CS.steeringDisengage:
+      if not CS.steerFaultPermanent:
+        events.add(EventName.gwmSteeringInhibited)
+    elif CS.steeringDisengage and not CS_prev.steeringDisengage:
       events.add(EventName.steerDisengage)
     if CS.brakePressed and CS.standstill:
       events.add(EventName.preEnableStandstill)

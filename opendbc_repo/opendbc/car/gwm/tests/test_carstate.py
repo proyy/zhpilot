@@ -177,9 +177,9 @@ class TestGwmCarState(unittest.TestCase):
     status = "EPS_LKA_TORQUE_DELIVERED_STATUS"
     valid = "EPS_LKA_TORQUE_DELIVERED_VALID"
     self.assertFalse(f.step({0x162: {status: 3, valid: 0}}).steerFaultPermanent)
-    # A brief inhibit burst is the normal EPS re-arm handshake, not a fault.
+    # A short inhibit revokes Panda permission even before the diagnostic debounce.
     self.assertFalse(f.step({0x162: {status: 2, valid: 1}}).steerFaultTemporary)
-    self.assertFalse(f.step({0x162: {status: 2, valid: 1}}).steeringDisengage)
+    self.assertTrue(f.step({0x162: {status: 2, valid: 1}}).steeringDisengage)
     self.assertFalse(f.step({0x162: {status: 1, valid: 1}}).steerFaultTemporary)
     # Only a sustained inhibit (>=1 s) is a temporary fault.
     for _ in range(60):

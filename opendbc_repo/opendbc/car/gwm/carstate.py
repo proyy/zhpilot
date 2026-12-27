@@ -40,6 +40,7 @@ class CarState(CarStateBase):
     self.eps_stock_data: bytes | None = None
     self.acc_stock_timestamp = self.steer_stock_timestamp = 0
     self.stalk_stock_timestamp = self.eps_stock_timestamp = self.can_input_timestamp = 0
+    self.cruise_timestamp = 0
 
     self.buttons: dict[str, int] = {}
     self.cancel_requested = False
@@ -66,6 +67,7 @@ class CarState(CarStateBase):
     self.steer_stock_timestamp = message_time(cam, 0x12B)
     self.stalk_stock_timestamp = message_time(pt, 0xA1)
     self.eps_stock_timestamp = message_time(pt, eps_addr)
+    self.cruise_timestamp = message_time(cam, 0x2AB)
 
   def _update_chassis(self, ret, pt):
     # A drain can contain a press and release. Preserve any intervention
@@ -115,20 +117,23 @@ class CarState(CarStateBase):
       ret.steeringTorque = int(eps["DRIVER_STEERING_TORQUE"]) // 16
       status = eps["EPS_LKA_TORQUE_DELIVERED_STATUS"] if eps["EPS_LKA_TORQUE_DELIVERED_VALID"] else 0
       sensor = stalk["STEERING_ANGLE_SENSOR_STATUS"]
-      ret.steerFaultPermanent = status == 3 or sensor == 3
-      # A brief state-2 / sensor-inhibit burst is the normal EPS re-arm handshake
-      # right after (re)engage and recovers on its own; only a sustained inhibit
-      # is a temporary fault. Disengaging on the short burst made every re-engage
-      # exit immediately. Permanent faults still act at once.
-      inhibit = status == 2 or sensor in (1, 2)
+      # Panda revokes permission immediately on *every* valid 2/3 or sensor
+      # inhibit. Preserve an edge even when the drain also contains recovery.
+      batch = pt.vl_all[0x162]
+      states = {s for s, v in zip(batch["EPS_LKA_TORQUE_DELIVERED_STATUS"],
+                                  batch["EPS_LKA_TORQUE_DELIVERED_VALID"], strict=True) if v}
+      states.add(status)
+      sensors = {sensor, *pt.vl_all[0xA1]["STEERING_ANGLE_SENSOR_STATUS"]}
+      ret.steerFaultPermanent = 3 in states or 3 in sensors
+      inhibit = 2 in states or bool(sensors & {1, 2})
       if not inhibit:
         self.eps_fault_since = 0
       elif not self.eps_fault_since:
         self.eps_fault_since = self.eps_stock_timestamp
       ret.steerFaultTemporary = bool(self.eps_fault_since and
                                      self.eps_stock_timestamp - self.eps_fault_since >= 1_000_000_000)
-      # Panda exits control on permanent delivery and sensor faults.
-      ret.steeringDisengage = ret.steerFaultTemporary or ret.steerFaultPermanent
+      # Debounce only the diagnostic. Never continue sending torque while inhibited.
+      ret.steeringDisengage = inhibit or ret.steerFaultPermanent
       pressed = abs(ret.steeringTorque) >= self.params.STEER_THRESHOLD
     elif self.mk4:
       eps = pt.vl["STEER_TORQUE"]
@@ -187,7 +192,9 @@ class CarState(CarStateBase):
         ret.accFaulted = acc["CRUISE_STATE_2"] == 0
 
     if self.CP.pcmCruise:
-      if message_time(cam, 0x2AB) and not ret.cruiseState.enabled:
+      if self.dg and ret.steeringDisengage:
+        self.pcm_seen_off = False
+      elif self.cruise_timestamp and not ret.cruiseState.enabled:
         self.pcm_seen_off = True
       ret.blockPcmEnable = not self.pcm_seen_off
     ret.cruiseState.available = drive and (available or not self.CP.pcmCruise)

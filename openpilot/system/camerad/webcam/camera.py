@@ -16,6 +16,9 @@ class Frame:
   eof: int
   data: bytearray
   native_20hz: bool = False
+  capture_id: int = 0
+  grab_wait_ns: int = 0
+  ready_ns: int = 0
 
 
 @dataclass(frozen=True)
@@ -101,13 +104,19 @@ class Camera:
       code = int(cap.get(cv.CAP_PROP_FOURCC)) & 0xffffffff
       fourcc = code.to_bytes(4, "little").decode("ascii", errors="replace")
       buffers = int(cap.get(cv.CAP_PROP_BUFFERSIZE)) if not darwin else None
-      native = single_road and system == "Linux" and os.getenv("ZHPILOT_TARGET") == "pad5" and abs(fps - 20.) < 0.01
+      # A single 20 Hz UVC stream already has a clock. Sampling it again
+      # against an independent 50 ms deadline can skip a real frame.
+      native_clock = (darwin and device.sensor == "imx678") or (system == "Linux" and os.getenv("ZHPILOT_TARGET") == "pad5")
+      native = single_road and native_clock and abs(fps - 20.) < 0.01
       print(f"{self.role} negotiated {width}x{height} @ {fps:g} Hz fourcc={fourcc!r} buffers={buffers} flip={cfg.flip} native={native}", flush=True)
+      capture_id = 0
       while not stop.is_set():
+        started = time.monotonic_ns()
         if not cap.grab():
           raise OSError("Camera stopped delivering frames")
         sof = time.monotonic_ns()
-        if native:
+        grab_wait = sof - started
+        if native and not darwin:
           # V4L2 exposes the dequeued buffer timestamp in milliseconds. Some
           # drivers use another clock or report zero, so validate its domain.
           capture_ns = cap.get(cv.CAP_PROP_POS_MSEC) * 1e6
@@ -119,6 +128,8 @@ class Camera:
           raise OSError("Empty camera frame")
         if device.sensor == "imx678" and bgr.shape[:2] != (cfg.height, cfg.width):
           raise OSError(f"Expected IMX678 {cfg.width}x{cfg.height}, received {bgr.shape[1]}x{bgr.shape[0]}")
-        yield Frame(sof, eof, bgr_to_nv12(bgr, self.size, cfg.flip), native)
+        data = bgr_to_nv12(bgr, self.size, cfg.flip)
+        capture_id += 1
+        yield Frame(sof, eof, data, native, capture_id, grab_wait, time.monotonic_ns())
     finally:
       cap.release()

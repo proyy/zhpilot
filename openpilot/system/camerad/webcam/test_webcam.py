@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import cv2 as cv
 import numpy as np
@@ -132,6 +132,23 @@ class TestWebcam(unittest.TestCase):
             self.assertEqual(next(frames).sof, grab)
         frames.close()
 
+  def test_mac_single_imx_uses_negotiated_cadence_and_monotonic_sof(self):
+    props = {cv.CAP_PROP_FRAME_WIDTH: 1920, cv.CAP_PROP_FRAME_HEIGHT: 1080, cv.CAP_PROP_FOURCC: 0}
+    with patch.dict(os.environ, {"ZHPILOT_TARGET": "macos"}, clear=True), patch.object(platform, "system", return_value="Darwin"), \
+         patch.object(Camera, "current_device", return_value=ROAD), patch.object(cv, "VideoCapture") as mock, \
+         patch("time.monotonic_ns", return_value=123456789), patch("openpilot.system.camerad.webcam.camera.bgr_to_nv12", return_value=bytearray()):
+      camera = Camera("ROAD", ROAD, (1344, 760))
+      cap = mock.return_value
+      cap.get.side_effect = props.__getitem__
+      cap.retrieve.return_value = True, np.zeros((1080, 1920, 3), dtype=np.uint8)
+      for fps, single in ((20., True), (20., False), (0., True), (30., True)):
+        props[cv.CAP_PROP_FPS] = fps
+        frames = camera.read_frames(threading.Event(), single_road=single)
+        frame = next(frames)
+        self.assertEqual(frame.native_20hz, single and fps == 20.)
+        self.assertEqual(frame.sof, 123456789)
+        frames.close()
+
   def test_single_native_timing(self):
     group = FrameGroup(["ROAD"])
     t = 1_000_000_000
@@ -150,6 +167,45 @@ class TestWebcam(unittest.TestCase):
     group.push("ROAD", Frame(t + 33_000_000, t + 33_000_000, bytearray()))
     self.assertIsNone(group.take(t + 33_000_000))
     self.assertEqual(group.take(t + PERIOD_NS)[0], 2)
+
+  def test_deadline_crossed_after_poll(self):
+    # No real capture threads. A frame is already queued when the clock
+    # crosses the deadline between take() and the wait calculation.
+    server = Camerad.__new__(Camerad)
+    server.cameras = {}
+    server.stop = threading.Event()
+    server.wake = Mock()
+    server.wake.wait.side_effect = lambda _: server.stop.set()
+    server.publish = Mock(side_effect=lambda *_: server.stop.set())
+    group = FrameGroup(["ROAD"])
+    server.groups = {"ROAD": group}
+    due = 1_000_000_000
+    group.push("ROAD", Frame(due-PERIOD_NS, due-PERIOD_NS, bytearray()))
+    group.take(due-PERIOD_NS)
+    queued = Frame(due-10_000_000, due-9_000_000, bytearray())
+    group.push("ROAD", queued)
+    with patch("time.monotonic_ns", side_effect=[due-2, due-1, due+1, due+2, due+3, due+4]):
+      server.run()
+    server.publish.assert_called_once_with(2, {"ROAD": queued})
+    server.wake.wait.assert_called_once()
+
+  def test_real_capture_gap_keeps_missing_id_and_reports_timing(self):
+    server = Camerad.__new__(Camerad)
+    server.cameras = {"ROAD": SimpleNamespace(device=ROAD)}
+    server.last_road = None
+    server.vipc_server = server.pm = Mock()
+    group = FrameGroup(["ROAD"])
+    start = 1_000_000_000
+    with patch("openpilot.system.camerad.webcam.camerad.cloudlog.event") as log:
+      for seq, delta, lag in ((1, 0, 10), (2, 99, 1)):
+        sof = start + delta * 1_000_000
+        now = sof + lag * 1_000_000
+        group.push("ROAD", Frame(sof, sof, bytearray(), capture_id=seq, ready_ns=now))
+        server.publish(*group.take(now))
+      log.assert_called_once()
+      self.assertEqual(log.call_args.kwargs["advance"], 2)
+      self.assertEqual(log.call_args.kwargs["capture_delta"], 1)
+      self.assertEqual(log.call_args.kwargs["sof_delta_ms"], 99.)
 
   def test_pairing(self):
     group = FrameGroup(["ROAD", "WIDE"])

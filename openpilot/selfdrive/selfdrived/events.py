@@ -464,6 +464,17 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.NO_ENTRY: NoEntryAlert("Invalid LKAS setting"),
   },
 
+  EventName.gwmSteeringInhibited: {
+    ET.IMMEDIATE_DISABLE: ImmediateDisableAlert("Steering Assist Inhibited"),
+    ET.NO_ENTRY: NoEntryAlert("Steering Assist Inhibited"),
+  },
+
+  EventName.gwmCruiseStillActive: {
+    ET.PERMANENT: Alert("Stock Cruise Still Active", "Cancel Cruise Manually",
+                        AlertStatus.userPrompt, AlertSize.mid, Priority.HIGH,
+                        VisualAlert.none, AudibleAlert.none, 0.2),
+  },
+
   EventName.cruiseMismatch: {
     #ET.PERMANENT: ImmediateDisableAlert("openpilot failed to cancel cruise"),
   },

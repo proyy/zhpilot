@@ -156,17 +156,35 @@ class NativeProcess(ManagerProcess):
 class PythonProcess(ManagerProcess):
   launcher: Callable[..., None]
 
-  def __init__(self, name, module, should_run, enabled=True):
+  def __init__(self, name, module, should_run, enabled=True, *, restart_on_exit=False):
     self.name = name
     self.module = module
     self.should_run = should_run
     self.enabled = enabled
     self.launcher = launcher
+    self.restart_on_exit = restart_on_exit
+    self.restart_at = 0.
+    self.restart_delay = 1.
 
   def start(self) -> None:
     # In case we only tried a non blocking stop we need to stop it before restarting
     if self.shutting_down:
       self.stop()
+
+    # A closed desktop window can exit cleanly with the manager still running.
+    # Leave the failed process visible in managerState during the backoff.
+    if self.restart_on_exit and self.proc is not None and self.proc.exitcode is not None:
+      now = time.monotonic()
+      if not self.restart_at:
+        self.restart_at = now + self.restart_delay
+        cloudlog.warning(f"{self.name} exited with {self.proc.exitcode}. Restart in {self.restart_delay}s")
+        return
+      if now < self.restart_at:
+        return
+      self.stop()
+      self.restart_delay = min(self.restart_delay * 2, 30.)
+    elif self.restart_on_exit and self.proc is not None and time.monotonic() - self.started_at > 60:
+      self.restart_delay = 1.
 
     if self.proc is not None:
       return
@@ -174,6 +192,8 @@ class PythonProcess(ManagerProcess):
     cloudlog.info(f"starting python {self.module}")
     self.proc = Process(name=self.name, target=self.launcher, args=(self.module, self.name))
     self.proc.start()
+    self.started_at = time.monotonic()
+    self.restart_at = 0.
     self.shutting_down = False
 
 
