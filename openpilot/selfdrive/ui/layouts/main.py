@@ -54,7 +54,7 @@ class MainLayout(Widget):
 
   def _render(self, _):
     self._handle_onroad_transition()
-    if ui_state.reality_view and ui_state.started and not ui_state.is_body:
+    if ui_state.started and not ui_state.is_body:
       alert = get_alert(ui_state.sm)
       if alert and (alert.size == AlertSize.full or alert.status == AlertStatus.critical):
         self._set_current_layout(MainState.ONROAD)

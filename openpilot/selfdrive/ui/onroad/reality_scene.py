@@ -1,6 +1,5 @@
 """Geometry shared by the two perception layouts. Coordinates are metres, +y right, +z down."""
 from dataclasses import dataclass
-import math
 
 import numpy as np
 
@@ -17,6 +16,14 @@ class Scene:
   lanes: list[tuple[np.ndarray, float]]
   edges: list[tuple[np.ndarray, float]]
   leads: list[Lead]
+
+
+def centered_zoom(zoom, width, cx, vanishing_x):
+  """Smallest uniform zoom that can center the forward axis without empty edges."""
+  room = min(vanishing_x, 2*cx - vanishing_x)
+  if room <= 0 or not np.isfinite(room):
+    return zoom
+  return max(zoom, min(zoom*1.12, (width/2 + 5) / room))
 
 
 def _points(line, *, stationary=False) -> np.ndarray | None:
@@ -77,10 +84,11 @@ def clipped_path(scene: Scene) -> np.ndarray:
 
 
 class Projection:
-  """Virtual chase camera looking over the car, converging to the front camera in the distance.
+  """One fixed pinhole per view. A straight 3-D line must stay straight on screen.
 
-  A separate, fixed pinhole view is used in split mode. Neither camera samples or synthesizes
-  pixels from the sides or rear. Only the model geometry is transformed.
+  The camera calibration supplies the forward vanishing point, roll and pitch.
+  The virtual eye is set back from the bumper. Changing that setback with each
+  point's distance bends straight boundaries, especially on a yawed mount.
   """
   def __init__(self, rect, camera_height: float, transform: np.ndarray | None):
     self.cx = rect.x + rect.width / 2
@@ -88,32 +96,26 @@ class Projection:
     self.camera_height = camera_height
     self.transform = transform
     self.near_scale = min(rect.width / 6.8, rect.height * 0.137)
-    self.focal = 0.94 * rect.height if transform is None else math.hypot(*transform[0, 1:])
-    self.focal = max(self.focal, 500.0)
+    self.focal = 0.96 * rect.height
+    self.back = self.focal / self.near_scale
+    self.origin = np.array([self.cx, self.top + .96*self.height, 1.]) * self.back
+    self.matrix = np.array([[self.cx, self.focal, 0.], [self.top + .22*self.height, 0., self.focal], [1., 0., 0.]])
+    if transform is not None and np.isfinite(transform).all() and transform[2, 0] > .5:
+      # Change focal length around the calibrated horizon, preserving rotation.
+      vp = transform[:2, 0] / transform[2, 0]
+      axes = transform[:2, :] - vp[:, None]*transform[2, :]
+      focal = np.linalg.norm(axes[0])
+      if focal > 1:
+        self.matrix[2] = transform[2]
+        self.matrix[:2] = vp[:, None]*transform[2] + axes*(self.focal/focal)
+    self.horizon = self.matrix[1, 0] / self.matrix[2, 0]
 
   def project(self, xyz: np.ndarray, *, path=False) -> np.ndarray:
-    x, y, z = xyz.T
-    elevation = z if path else z - self.camera_height
-    if self.transform is None:
-      scale = self.focal / (self.focal / self.near_scale + x)
-      u = self.cx + y * scale
-      v = self.top + self.height * 0.16 + scale * (self.height * 0.59 / self.near_scale + 0.25 * elevation)
-    else:
-      # Move the eye back and up near the ego car. Quadratic decay makes both the position
-      # and its derivative match the front projection at the join distance.
-      back = self.focal / self.near_scale
-      near = np.maximum(0, 1 - x / (back * 2.5)) ** 2
-      depth = x + back * near
-      ground = self.camera_height + elevation
-      px, py, pz = self.transform @ np.array([depth, y, ground])
-      pz = np.maximum(pz, 0.25)
-      u = px / pz
-      v = py / pz
-      # Anchor the synthetic foreground to the centre even with a yawed/tilted mount.
-      origin = self.transform @ np.array([back, 0.0, self.camera_height])
-      u += (self.cx - origin[0] / origin[2]) * near
-      v += (self.top + 0.77 * self.height - origin[1] / origin[2]) * near
-    return np.clip(np.column_stack((u, v)), -6000, 6000)
+    # Model path z is relative to the car. Lane/edge z includes camera height.
+    image = xyz @ self.matrix.T + self.origin
+    if not path:
+      image -= self.camera_height * self.matrix[:, 2]
+    return np.clip(image[:, :2] / np.maximum(image[:, 2:], .25), -6000, 6000)
 
   def ribbon(self, xyz: np.ndarray, half_width: float, *, path=False) -> np.ndarray:
     offset = np.array([0, half_width, 0])

@@ -277,6 +277,14 @@ class CarState(CarStateBase):
     self._update_steering(ret, pt)
     self._update_body(ret, pt)
     self._update_cruise(ret, pt, cam)
+    # Keep the instrument display separate from the selector and OP personality.
+    if self.dg and ret.gearShifter in (GearShifter.drive, GearShifter.manumatic):
+      if (ts := message_time(pt, 0x221)) and 0 <= self.can_input_timestamp - ts < 100_000_000:
+        number = int(pt.vl[0x221]["ACTUAL_GEAR_RAW"])
+        ret.gwmGearNumber = number if 1 <= number <= 7 else 0
+      if self.CP.pcmCruise and self.cruise_timestamp and 0 <= self.can_input_timestamp - self.cruise_timestamp < 200_000_000:
+        gap = int(cam.vl[0x2AB]["CAR_DISTANCE_SELECTION"])
+        ret.gwmCruiseGap = gap if 1 <= gap <= 4 else 0
     if self.tracker is not None:
       self.tracker.update(cam, pt)
       self.oem_healthy = self.tracker.healthy

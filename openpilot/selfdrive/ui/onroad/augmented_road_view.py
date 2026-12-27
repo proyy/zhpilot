@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 import raylib_nb as rl
 from openpilot.cereal import log
@@ -6,11 +8,14 @@ from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.onroad.alert_renderer import AlertRenderer, get_alert
 from openpilot.selfdrive.ui.onroad.driver_state import DriverStateRenderer
-from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer
+from openpilot.selfdrive.ui.onroad.driving_state import DriveState, fresh
+from openpilot.selfdrive.ui.onroad.hud_renderer import AMBER, label
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
 from openpilot.selfdrive.ui.onroad.reality_view import RealityView
+from openpilot.selfdrive.ui.onroad.reality_scene import centered_zoom
 from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.common.transformations.camera import DEVICE_CAMERAS, DeviceCameraConfig, view_frame_from_device_frame
 from openpilot.common.transformations.orientation import rot_from_euler
 
@@ -48,15 +53,17 @@ class AugmentedRoadView(CameraView):
     self.reality = RealityView()
 
     self.model_renderer = ModelRenderer()
-    self._hud_renderer = HudRenderer()
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
 
   def _offroad_transition(self):
+    self.reality.hud.cluster_seen = False
+    self.reality.buttons.clear()
     self.reality.stop_panorama()
     super()._offroad_transition()
 
   def hide_event(self):
+    self.reality.buttons.clear()
     self.reality.stop_panorama()
     super().hide_event()
 
@@ -101,17 +108,22 @@ class AugmentedRoadView(CameraView):
       int(self._content_rect.height)
     )
 
-    # Render the base camera view
-    super()._render(self._content_rect)
-
-    # Draw all UI overlays
-    self.model_renderer.render(self._content_rect)
-    self._hud_renderer.render(self._content_rect)
-    self.alert_renderer.render(self._content_rect)
+    # Never leave a frozen frame or a projected path over a disconnected camera.
+    now = time.monotonic()
+    drive = DriveState.read(ui_state, now)
+    available = self._acquire_frame() and 0 <= rl.get_time() - self.frame_received_at < 0.4
+    if available:
+      self._draw_frame(self._content_rect)
+      if drive.forward and fresh(ui_state, "modelV2", now):
+        self.model_renderer.render(self._content_rect)
+    else:
+      self._draw_placeholder(self._content_rect)
+      area = self._content_rect
+      label(area.x, area.y, area.width, area.height, tr("Front camera unavailable"), 58, AMBER)
+    self.reality.hud.render(self._content_rect, drive, available=available, wide=self.stream_type == WIDE_CAM,
+                            alert=get_alert(ui_state.sm), notice=tr("Reverse · front only") if available and drive.gear == "R" else "")
     self.driver_state_renderer.render(self._content_rect)
-
-    # Custom UI extension point - add custom overlays here
-    # Use self._content_rect for positioning within camera bounds
+    self.alert_renderer.render(self._content_rect)
 
     # End clipping region
     rl.end_scissor_mode()
@@ -120,10 +132,11 @@ class AugmentedRoadView(CameraView):
     self._draw_border(rect)
 
   def _handle_mouse_press(self, pos):
-    if ui_state.reality_view:
-      alert = get_alert(ui_state.sm)
-      if (alert and alert.status == log.SelfdriveState.AlertStatus.critical) or self.reality.select(pos):
-        return
+    alert = get_alert(ui_state.sm)
+    if alert and (alert.status == log.SelfdriveState.AlertStatus.critical or alert.size == log.SelfdriveState.AlertSize.full):
+      return
+    if ui_state.reality_view and alert is None and self.reality.select(pos):
+      return
     if self._click_callback is not None:
       self._click_callback()
 
@@ -186,10 +199,11 @@ class AugmentedRoadView(CameraView):
 
   def _calc_frame_matrix(self, rect: rl.Rectangle) -> np.ndarray:
     # Check if we can use cached matrix
+    align_forward = ui_state.reality_view and self.reality.align_forward
     cache_key = (
       ui_state.sm.recv_frame['extrinsicsCalibration'],
       rect.x, rect.y, rect.width, rect.height, self.device_camera,
-      self.stream_type
+      self.stream_type, align_forward
     )
     if cache_key == self._matrix_cache_key and self._cached_matrix is not None:
       return self._cached_matrix
@@ -212,6 +226,8 @@ class AugmentedRoadView(CameraView):
 
     # Ensure zoom views the whole area
     zoom = max(zoom, w / (2 * cx), h / (2 * cy))
+    if align_forward and abs(kep[2]) > 1e-6:
+      zoom = centered_zoom(zoom, w, cx, kep[0] / kep[2])
 
     # Calculate max allowed offsets with margins
     margin = 5

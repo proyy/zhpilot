@@ -1065,3 +1065,99 @@ msgstr "待機"
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
 msgid "Panda update pending. Keep power connected. It retries automatically when controls are off."
 msgstr "Panda 韌體等待更新。請保持供電，退出控制後系統將自動重試。"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock ACC"
+msgstr "原車 ACC"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock ACC active"
+msgstr "原車巡航中"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock gap"
+msgstr "原車跟距"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Steering unavailable"
+msgstr "轉向輔助無法使用"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steering Assist Inhibited"
+msgstr "車輛已禁止轉向輔助"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Stock Cruise Still Active"
+msgstr "原車巡航仍在運作"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Cancel Cruise Manually"
+msgstr "請手動取消巡航"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Waiting for calibration"
+msgstr "等待校正"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "WARNING: This branch is not tested"
+msgstr "警告，目前分支未經測試"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steer Left to Start Lane Change Once Safe"
+msgstr "確認安全後，向左轉動方向盤開始變換車道"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steer Right to Start Lane Change Once Safe"
+msgstr "確認安全後，向右轉動方向盤開始變換車道"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Changing Lanes"
+msgstr "正在變換車道"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Car Detected in Blindspot"
+msgstr "偵測到盲區內有車輛"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Controls Mismatch"
+msgstr "控制狀態不一致"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Communication Issue Between Processes"
+msgstr "程序間通訊異常"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "LKAS Fault: Restart the Car"
+msgstr "車道維持輔助故障，請重新啟動車輛"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "LKAS Fault: Restart the car to engage"
+msgstr "車道維持輔助故障，重新啟動車輛後才能啟用"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Camera Malfunction"
+msgstr "攝影機故障"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Camera Malfunction: Reboot Your Device"
+msgstr "攝影機故障，請重新啟動裝置"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "narrowRoadCamera"
+msgstr "前視窄角攝影機"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Driving Model Lagging"
+msgstr "駕駛模型運作延遲"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Vehicle Sensors Calibrating"
+msgstr "車輛感測器正在校正"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Drive to Calibrate"
+msgstr "請行駛以完成校正"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "CAN Bus Disconnected: Likely Faulty Cable"
+msgstr "CAN 匯流排連線中斷，可能是線材故障"

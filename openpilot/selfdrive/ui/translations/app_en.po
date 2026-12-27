@@ -973,3 +973,99 @@ msgstr "Data sharing off"
 #: openpilot/selfdrive/ui/widgets/offroad_alerts.py
 msgid "Panda update pending. Keep power connected. It retries automatically when controls are off."
 msgstr "Panda update pending. Keep power connected. It retries automatically when controls are off."
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock ACC"
+msgstr "Stock ACC"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock ACC active"
+msgstr "Stock ACC active"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Stock gap"
+msgstr "Stock gap"
+
+#: openpilot/selfdrive/ui/onroad/hud_renderer.py
+msgid "Steering unavailable"
+msgstr "Steering unavailable"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steering Assist Inhibited"
+msgstr "Steering Assist Inhibited"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Stock Cruise Still Active"
+msgstr "Stock Cruise Still Active"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Cancel Cruise Manually"
+msgstr "Cancel Cruise Manually"
+
+#: openpilot/selfdrive/ui/onroad/reality_view.py
+msgid "Waiting for calibration"
+msgstr "Waiting for calibration"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "WARNING: This branch is not tested"
+msgstr "WARNING: This branch is not tested"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steer Left to Start Lane Change Once Safe"
+msgstr "Steer Left to Start Lane Change Once Safe"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Steer Right to Start Lane Change Once Safe"
+msgstr "Steer Right to Start Lane Change Once Safe"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Changing Lanes"
+msgstr "Changing Lanes"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Car Detected in Blindspot"
+msgstr "Car Detected in Blindspot"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Controls Mismatch"
+msgstr "Controls Mismatch"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Communication Issue Between Processes"
+msgstr "Communication Issue Between Processes"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "LKAS Fault: Restart the Car"
+msgstr "LKAS Fault: Restart the Car"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "LKAS Fault: Restart the car to engage"
+msgstr "LKAS Fault: Restart the car to engage"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Camera Malfunction"
+msgstr "Camera Malfunction"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Camera Malfunction: Reboot Your Device"
+msgstr "Camera Malfunction: Reboot Your Device"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "narrowRoadCamera"
+msgstr "narrowRoadCamera"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Driving Model Lagging"
+msgstr "Driving Model Lagging"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Vehicle Sensors Calibrating"
+msgstr "Vehicle Sensors Calibrating"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "Drive to Calibrate"
+msgstr "Drive to Calibrate"
+
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "CAN Bus Disconnected: Likely Faulty Cable"
+msgstr "CAN Bus Disconnected: Likely Faulty Cable"

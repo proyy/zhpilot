@@ -103,9 +103,11 @@ class TextAlignmentVertical(IntEnum):
   BOTTOM = 2
 
 
-def font_fallback(font: rl.Font) -> rl.Font:
+def font_fallback(font: rl.Font, text: str = "") -> rl.Font:
   """Use a Noto fallback for languages not covered by Inter."""
-  if multilang.requires_font_fallback():
+  # Keep the requested face and weight for the speedometer, clock and other
+  # ASCII text. Measurement and rendering must use the same face.
+  if multilang.requires_font_fallback() and not text.isascii():
     return gui_app.fallback_font()
   return font
 
@@ -450,6 +452,16 @@ class GuiApplication:
   def set_should_render(self, should_render: bool):
     self._should_render = should_render
 
+  def rgba_texture(self, name: str, width: int, height: int) -> rl.Texture:
+    """Allocate a reusable draw surface owned by this window."""
+    key = f"rgba:{name}:{width}:{height}"
+    if key not in self._textures:
+      image = rl.Image(None, width, height, 1, rl.PixelFormat.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+      texture = rl.load_texture_from_image(image)
+      rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+      self._textures[key] = texture
+    return self._textures[key]
+
   def texture(self, asset_path: str, width: float | None = None, height: float | None = None,
               alpha_premultiply=False, keep_aspect_ratio=True, flip_x: bool = False) -> rl.Texture:
     if width is not None:
@@ -670,7 +682,7 @@ class GuiApplication:
       chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
       codepoints = sorted(ord(c) for c in chars if c.isprintable())
       with as_file(FONT_DIR) as fspath:
-        font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), 48,
+        font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), 72 if BIG_UI else 48,
                                codepoints, len(codepoints))
       rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
       self._fallback_fonts[language] = font
@@ -711,7 +723,7 @@ class GuiApplication:
     orig_draw_text_ex = vars(rl).setdefault("_orig_draw_text_ex", rl.draw_text_ex)
 
     def _draw_text_ex_scaled(font, text, position, font_size, spacing, tint):
-      font = font_fallback(font)
+      font = font_fallback(font, text)
       return orig_draw_text_ex(font, text, position, font_size * FONT_SCALE, spacing, tint)
 
     vars(rl).update(draw_text_ex=_draw_text_ex_scaled)

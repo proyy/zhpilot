@@ -6,7 +6,11 @@ from unittest.mock import patch
 import numpy as np
 
 from openpilot.cereal import log
-from openpilot.selfdrive.ui.onroad.reality_scene import Lead, Projection, clipped_path, read_scene
+from openpilot.selfdrive.ui.ui_state import UIStatus
+from openpilot.selfdrive.ui.onroad.driving_state import DriveState
+from openpilot.selfdrive.ui.onroad.reality_car import Vehicle, pose
+from openpilot.selfdrive.ui.onroad.reality_scene import Lead, Projection, centered_zoom, clipped_path, read_scene
+from openpilot.selfdrive.ui.onroad import reality_car, road_surface
 from openpilot.selfdrive.ui.onroad import reality_view as rv
 
 
@@ -20,6 +24,46 @@ def model():
 
 
 class TestGeometry(unittest.TestCase):
+  def test_centered_zoom(self):
+    zoom = 2160/1344
+    for vp in (735, 609):
+      self.assertAlmostEqual(centered_zoom(zoom, 2160, 672, vp), 1085/609)
+    self.assertEqual(centered_zoom(zoom, 2160, 672, 1050), zoom*1.12)
+    for vp in (0, 1344, np.nan, np.inf):
+      self.assertEqual(centered_zoom(zoom, 2160, 672, vp), zoom)
+
+  def test_painted_line_stays_straight_through_fades(self):
+    rect = NS(x=120, y=20, width=1920, height=1020)
+    eye = Projection(rect, 1.34, None)
+    road = np.array([[0., -1.8, 1.34], [12., -1.8, 1.34], [95., -1.8, 1.34]])
+    strips = []
+    with patch.object(road_surface, "rl") as rl:
+      rl.cpu.triangles.side_effect = lambda xy, colors, _: strips.append((xy.copy(), colors.copy()))
+      road_surface._marking(rect, eye, road, .9, [.28, .4, .74, .966])
+    self.assertEqual(len(strips), 3)
+    xy, colors = strips[1]
+    x, y = xy.reshape((-1, 2, 2)).mean(axis=1).T
+    np.testing.assert_allclose(x, np.polyval(np.polyfit(y, x, 1), y), atol=1e-3)
+    self.assertGreater((colors >> 24).max(), 180)
+    self.assertFalse((strips[0][1][::2] >> 24).any())
+    self.assertFalse((strips[2][1][1::2] >> 24).any())
+
+  def test_route_stops_at_lead_and_preserves_center(self):
+    rect = NS(x=0, y=0, width=2160, height=1080)
+    eye = Projection(rect, 1.34, None)
+    scene = read_scene(model(), None)
+    scene.leads.append(Lead(16., 0.))
+    with patch.object(road_surface, "_bands") as draw:
+      road_surface._route(rect, eye, scene, True)
+      y, xs, _ = draw.call_args.args
+      self.assertAlmostEqual(y[0], eye.project(np.array([[15., 0., 0.]]), path=True)[0, 1])
+      np.testing.assert_allclose(xs[3], eye.cx)
+      self.assertTrue((np.diff(xs, axis=0) >= 0).all())
+      draw.reset_mock()
+      scene.leads[0] = Lead(.9, 0.)
+      road_surface._route(rect, eye, scene, True)
+      draw.assert_not_called()
+
   def test_measurements_and_confidence(self):
     lead = NS(present=True, dRel=12., yRel=1.5)
     scene = read_scene(model(), NS(leadOne=lead, leadTwo=lead))
@@ -63,27 +107,76 @@ class TestGeometry(unittest.TestCase):
       cx = rect.x + rect.width / 2
       for focal in (960, 2200, 3150):
         matrix = np.array([[cx, focal, 0.], [318., 0., focal], [1., 0., 0.]])
-        for pose in (matrix, None):
-          p = Projection(rect, 1.3, pose)
+        for transform in (matrix, None):
+          p = Projection(rect, 1.3, transform)
           pts = np.array([[0., 0., 0.], [5., 0., 0.], [20., 0., 0.], [100., 0., 0.]])
           screen = p.project(pts, path=True)
           self.assertTrue((np.diff(screen[:, 1]) < 0).all())
           np.testing.assert_allclose(screen[:, 0], cx)
           strip = p.ribbon(pts, 0.9, path=True)
           self.assertTrue((strip[:4, 0] < cx).all() and (strip[4:, 0] > cx).all())
-          if pose is not None:
-            self.assertAlmostEqual(screen[-1, 1], 318 + 1.3*focal/100)
+          if transform is not None:
+            self.assertAlmostEqual(p.horizon, 318.)
+            self.assertAlmostEqual(screen[-1, 1], 318 + (.96*rect.height-318)*p.back/(100+p.back))
+
+  def test_straight_road_is_not_bowed_by_chase_camera(self):
+    rect = NS(x=0, y=0, width=2160, height=1080)
+    # IMX678 calibration from DG, including the off-centre vanishing point.
+    camera = np.array([[1181., 2194., -91.87], [426., -11.69, 2221.], [1., -.05, -.08]])
+    d = np.linspace(0, 100, 101)
+    for matrix in (camera, None):
+      eye = Projection(rect, 1.34, matrix)
+      for offset in (-5.4, -1.8, 0., 1.8, 5.4):
+        road = np.column_stack((d, offset+.012*d, 1.34+.025*d))
+        pixels = eye.project(road)
+        u, v = pixels.T
+        np.testing.assert_allclose(np.polyval(np.polyfit(v, u, 1), v), u, atol=1e-7, rtol=0)
+        np.testing.assert_allclose(pixels, eye.project(road - [0, 0, 1.34], path=True))
+      bend = eye.project(np.column_stack((d, .001*d**2, d*0)), path=True)
+      self.assertGreater(bend[-1, 0] - bend[0, 0], 70.)
+
+
+class TestVehicle(unittest.TestCase):
+  def test_missing_native_renderer_keeps_lamps(self):
+    car = NS(steeringAngleDeg=0., yawRate=0., standstill=True, brakePressed=True, leftBlinker=True, rightBlinker=False)
+    with (patch.object(reality_car, "_rasterizer", return_value=None), patch.object(reality_car, "gui_app"),
+          patch.object(reality_car, "rl") as rl):
+      rl.get_time.return_value = 0.
+      reality_car.draw_car(100., 180., 90., car=car)
+      self.assertEqual(rl.draw_texture_pro.call_count, 4)
+
+  def test_pose(self):
+    car = NS(steeringAngleDeg=90., yawRate=.2, standstill=False)
+    self.assertEqual(pose(car, 15), (.09, .10))
+    car.standstill = True
+    self.assertEqual(pose(car, 0), (0., 0.))
+    car.standstill, car.yawRate, car.steeringAngleDeg = False, np.nan, np.inf
+    self.assertEqual(pose(car, 15), (0., 0.))
+
+  def test_lamps_and_turn(self):
+    vehicle = Vehicle(320)
+    base = vehicle.pixels(0., 0., 0).copy()
+    self.assertEqual(base.shape, (240, 320, 4))
+    self.assertTrue((base[:, :, 3] == 255).any())
+    self.assertEqual(base[0, 0, 3], 0)
+    for lamps, sides in ((1, (True, True)), (2, (True, False)), (4, (False, True))):
+      diff = vehicle.pixels(0., 0., lamps) != base
+      self.assertEqual((diff[:, :160].any(), diff[:, 160:].any()), sides)
+    self.assertFalse(np.array_equal(vehicle.pixels(.16, .25, 0)[:, :, 3], base[:, :, 3]))
+    np.testing.assert_array_equal(vehicle.pixels(0., 0., 0), base)
 
 
 class SM(dict):
   def __init__(self):
-    super().__init__(modelV2=model(), carState=NS(canValid=True, gearShifter="drive", standstill=False, vEgo=10.),
+    super().__init__(modelV2=model(), carState=NS(canValid=True, gearShifter="drive", standstill=False, vEgo=10., vEgoCluster=0.,
+                                                steeringDisengage=False, steerFaultPermanent=False, steerFaultTemporary=False,
+                                                cruiseState=NS(enabled=True), vCruiseCluster=70., gwmCruiseGap=3),
                      carControl=NS(latActive=True, longActive=False), selfdriveState=NS(enabled=True),
                      extrinsicsCalibration=NS(calStatus=log.ExtrinsicsCalibration.Status.calibrated,
                                               rpyCalib=[0., 0., 0.], height=[1.3], wideFromDeviceEuler=[]),
-                     navInstruction=NS(), radarState=None)
+                     carParams=NS(pcmCruise=True, openpilotLongitudinalControl=False, steerRatio=15.), navInstruction=NS(), radarState=None)
     self.valid = dict.fromkeys(self, True)
-    self.valid["navInstruction"] = False
+    self.valid["radarState"] = self.valid["navInstruction"] = False
     self.alive = self.valid.copy()
     self.logMonoTime = dict.fromkeys(self, 1_000_000_000)
     self.recv_time = dict.fromkeys(self, 1.0)
@@ -93,7 +186,7 @@ class TestComposition(unittest.TestCase):
   def setUp(self):
     self.view = rv.RealityView()
     self.sm = SM()
-    self.ui = NS(sm=self.sm, received_since_started=lambda service: True, status=rv.UIStatus.ENGAGED)
+    self.ui = NS(sm=self.sm, received_since_started=lambda service: True, status=UIStatus.ENGAGED)
     self.cam = NS(stream_type=rv.VisionStreamType.VISION_STREAM_NARROW_ROAD, client=NS(timestamp_sof=990_000_000),
                   frame_received_at=1.0, device_camera=True, camera_transform=np.eye(3), _acquire_frame=lambda: True,
                   _draw_frame=lambda rect: None)
@@ -103,38 +196,64 @@ class TestComposition(unittest.TestCase):
     rl.get_time.return_value = 1.01
     rl.Rectangle.side_effect = lambda x, y, w, h: NS(x=x, y=y, width=w, height=h)
     self.enterContext(patch.object(rv, "_label"))
-    self.enterContext(patch.object(rv, "_scene"))
+    self.scene = self.enterContext(patch.object(rv, "_scene"))
     self.hud = self.enterContext(patch.object(self.view, "_hud"))
 
   def render(self):
+    self.scene.reset_mock()
     self.view.render(NS(x=0, y=0, width=2160, height=1080), self.cam)
-    return self.hud.call_args.args[7]
+    self.drive = self.hud.call_args.args[1]
+    return self.hud.call_args.args[2]
+
+  def test_live_instruments(self):
+    drive = DriveState.read(self.ui, 1.01)
+    self.assertEqual(drive.speeds(True, False), ("36", "70"))
+    self.assertEqual(drive.speeds(False, False), ("22", "43"))
+    self.assertTrue(drive.steering and drive.stock)
+    self.assertFalse(drive.speed_control)
+    self.assertEqual(drive.gap, (3, 4))
+    self.sm["carState"].steeringDisengage = True
+    self.sm["selfdriveState"].enabled = False
+    # The car may keep cruising after OP has disengaged.
+    drive = DriveState.read(self.ui, 1.01)
+    self.assertFalse(drive.steering)
+    self.assertTrue(drive.stock)
+    self.sm["carParams"] = NS(pcmCruise=False, openpilotLongitudinalControl=True)
+    for i in range(3):
+      self.sm["selfdriveState"].personality = NS(raw=i)
+      drive = DriveState.read(self.ui, 1.01)
+      self.assertEqual(drive.gap, (i+1, 3))
+      self.assertFalse(drive.stock)
+    stale = DriveState.read(self.ui, 2.)
+    self.assertEqual(stale.speeds(True, True), ("-", "-"))
+    self.assertEqual(stale.gap, (0, 0))
+    self.assertFalse(stale.steering or stale.stock or stale.speed_control)
 
   def test_unavailable_video_and_model(self):
     self.assertEqual(self.render(), rv.Layout.CHASE)
     self.cam.frame_received_at = 0
     self.assertEqual(self.render(), rv.Layout.FRONT)
-    self.assertFalse(self.hud.call_args.args[8])
+    self.assertFalse(self.hud.call_args.args[3])
     self.cam.frame_received_at = 1
     self.sm.recv_time["modelV2"] = 0.5
     self.assertEqual(self.render(), rv.Layout.FRONT)
     self.sm.recv_time["modelV2"] = 1
     self.sm["modelV2"].timestampEof = 1350000000
     self.assertEqual(self.render(), rv.Layout.FRONT)
-    self.assertIsNone(self.hud.call_args.args[6])
+    self.scene.assert_not_called()
 
   def test_gear_and_control_loss(self):
     for gear in ("reverse", "neutral", "park", "unknown"):
       self.sm["carState"].gearShifter = gear
       self.assertEqual(self.render(), rv.Layout.FRONT)
-      self.assertFalse(self.hud.call_args.args[4])
+      self.assertFalse(self.drive.steering)
     self.sm["carState"].gearShifter = "manumatic"
     self.assertEqual(self.render(), rv.Layout.CHASE)
-    self.assertEqual(self.hud.call_args.args[2], "M")
-    self.assertEqual(self.hud.call_args.args[4:6], (True, False))
+    self.assertEqual(self.drive.gear, "M")
+    self.assertEqual((self.drive.steering, self.drive.speed_control), (True, False))
     self.sm.valid["carControl"] = False
     self.render()
-    self.assertEqual(self.hud.call_args.args[4:6], (False, False))
+    self.assertEqual((self.drive.steering, self.drive.speed_control), (False, False))
     self.sm["carState"].canValid = False
     self.assertEqual(self.render(), rv.Layout.FRONT)
 
@@ -147,7 +266,7 @@ class TestComposition(unittest.TestCase):
     self.assertEqual(self.render(), rv.Layout.SPLIT)
     self.view.layout = rv.Layout.FRONT
     self.assertEqual(self.render(), rv.Layout.FRONT)
-    self.assertIsNone(self.hud.call_args.args[6])
+    self.scene.assert_not_called()
 
   def test_previous_drive_not_reused(self):
     self.ui.received_since_started = lambda service: service != 'modelV2'

@@ -1,160 +1,151 @@
+"""Large-screen driving instruments. Geometry is shared by the classic and Reality cameras."""
+import math
+import time
+
 import raylib_nb as rl
-from dataclasses import dataclass
 from openpilot.common.constants import CV
-from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
-from openpilot.system.ui.lib.application import gui_app, FontWeight
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.selfdrive.ui.onroad.driving_state import DriveState
+from openpilot.selfdrive.ui.ui_state import UIStatus, ui_state
+from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
-from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.widgets.label import gui_label
 
-# Constants
-SET_SPEED_NA = 255
-KM_TO_MILE = 0.621371
-CRUISE_DISABLED_CHAR = '–'
-
-
-@dataclass(frozen=True)
-class UIConfig:
-  header_height: int = 300
-  set_speed_width_metric: int = 200
-  set_speed_width_imperial: int = 172
-  set_speed_height: int = 204
+MINT = rl.Color(80, 245, 194, 255)
+AMBER = rl.Color(255, 194, 89, 255)
+STEEL = rl.Color(202, 217, 231, 255)
+GLASS = rl.Color(7, 16, 28, 222)
+HAIRLINE = rl.Color(200, 224, 255, 77)
+SKY = rl.Color(120, 210, 255, 255)
 
 
-@dataclass(frozen=True)
-class FontSizes:
-  current_speed: int = 176
-  speed_unit: int = 66
-  max_speed: int = 40
-  set_speed: int = 90
+def label(x, y, width, height, text, size, color=rl.WHITE, weight=FontWeight.MEDIUM, align=TextAlignment.CENTER):
+  # The width of three-digit speeds and translated captions depends on the face.
+  size = round(size)
+  measured = measure_text_cached(gui_app.font(weight), text, size).x
+  if measured > width:
+    size = max(1, int(size * width / measured))
+  gui_label(rl.Rectangle(x, y, width, height), text, size, color, weight, align)
 
 
-@dataclass(frozen=True)
-class Colors:
-  WHITE = rl.WHITE
-  DISENGAGED = rl.Color(145, 155, 149, 255)
-  OVERRIDE = rl.Color(145, 155, 149, 255)  # Added
-  ENGAGED = rl.Color(128, 216, 166, 255)
-  GREY = rl.Color(166, 166, 166, 255)
-  DARK_GREY = rl.Color(114, 114, 114, 255)
-  BLACK_TRANSLUCENT = rl.Color(0, 0, 0, 166)
-  WHITE_TRANSLUCENT = rl.Color(255, 255, 255, 200)
-  BORDER_TRANSLUCENT = rl.Color(255, 255, 255, 75)
-  HEADER_GRADIENT_START = rl.Color(0, 0, 0, 114)
-  HEADER_GRADIENT_END = rl.BLANK
+def line(x, y, x2, y2, thickness, color):
+  rl.draw_line_ex(rl.Vector2(x, y), rl.Vector2(x2, y2), thickness, color)
 
 
-UI_CONFIG = UIConfig()
-FONT_SIZES = FontSizes()
-COLORS = Colors()
+def _wheel(x, y, s, color):
+  rl.draw_ring(rl.Vector2(x, y), 28*s, 34*s, 0, 360, 48, color)
+  for dx, dy in ((-30, -6), (30, -6), (0, 30)):
+    line(x, y, x + dx*s, y + dy*s, 6*s, color)
+  rl.draw_circle_v(rl.Vector2(x, y), 11*s, color)
 
 
-class HudRenderer(Widget):
+def _status(drive: DriveState, override: bool):
+  if drive.car is None or drive.state is None:
+    return tr("Unavailable"), AMBER
+  if drive.car.steerFaultPermanent or drive.car.steerFaultTemporary:
+    return tr("Steering unavailable"), AMBER
+  if override or drive.car.steeringDisengage:
+    return tr("Override"), AMBER
+  if drive.stock and not drive.state.enabled:
+    return tr("Stock ACC active"), AMBER
+  if drive.steering or drive.speed_control:
+    return tr("Assist active"), MINT
+  if drive.state.enabled:
+    return tr("Unavailable"), AMBER
+  return tr("Manual"), rl.WHITE
+
+
+def _assistance(cx, y, s, drive):
+  title, color = _status(drive, ui_state.status == UIStatus.OVERRIDE)
+  # One instrument, with independent lateral and longitudinal indicators.
+  panel = rl.Rectangle(cx - 241*s, y + 26*s, 482*s, 126*s)
+  rl.draw_rectangle_rounded(panel, 0.48, 16, GLASS)
+  _wheel(cx - 172*s, y + 89*s, s, color)
+  label(cx - 112*s, y + 33*s, 338*s, 58*s, title, 38*s, color, FontWeight.SEMI_BOLD, TextAlignment.LEFT)
+  long_text = tr("Stock ACC") if drive.stock else tr("Speed")
+  for dx, text, on, width in ((-105, tr("Steering"), drive.steering, 133), (57, long_text, drive.stock or drive.speed_control, 150)):
+    axis_color = (SKY if drive.stock and dx > 0 else MINT) if on else STEEL
+    center = rl.Vector2(cx + dx*s, y + 115*s)
+    if on:
+      rl.draw_circle_v(center, 6*s, axis_color)
+    else:
+      rl.draw_ring(center, 4*s, 6*s, 0, 360, 16, axis_color)
+    label(cx + (dx+15)*s, y + 94*s, width*s, 42*s, text, 28*s, axis_color, align=TextAlignment.LEFT)
+
+  if drive.car and rl.get_time() % 0.8 < 0.45:
+    for side, on in ((-1, drive.car.leftBlinker), (1, drive.car.rightBlinker)):
+      if on:
+        x, cy = cx + side*304*s, y + 89*s
+        line(x-22*side*s, cy, x+22*side*s, cy, 10*s, MINT)
+        for sign in (-1, 1):
+          line(x+24*side*s, cy, x, cy+23*sign*s, 10*s, MINT)
+
+
+def _following(right, bottom, s, drive, metric):
+  level, count = drive.gap
+  if count:
+    caption = (tr("Aggressive"), tr("Standard"), tr("Relaxed"))[level-1] if count == 3 else tr("Stock gap")
+    label(right-312*s, bottom-60*s, 240*s, 54*s, caption, 34*s, rl.WHITE, align=TextAlignment.RIGHT)
+    for i in range(count):
+      w = (46-i*6)*s
+      bar = rl.Rectangle(right - 24*s - w/2, bottom-(17+i*13)*s, w, 8*s)
+      rl.draw_rectangle_rounded(bar, 0.8, 6, (MINT if count == 3 else SKY) if i < level else rl.Color(103, 121, 138, 255))
+  if drive.distance is not None:
+    value = f"{round(drive.distance)} m" if metric else f"{round(drive.distance * CV.METER_TO_FOOT)} ft"
+    y = bottom - (136 if count else 84)*s
+    left = right - measure_text_cached(gui_app.font(FontWeight.SEMI_BOLD), value, round(52*s)).x
+    label(left-143*s, y+8*s, 126*s, 64*s, tr("Lead"), 31*s, STEEL, align=TextAlignment.RIGHT)
+    label(right-196*s, y, 196*s, 74*s, value, 52*s, rl.WHITE, FontWeight.SEMI_BOLD, TextAlignment.RIGHT)
+
+
+def draw_speed(x, y, s, speed, target, gear, number, metric, color):
+  # Keep the units and selector fixed through a change in digit count.
+  label(x+16*s, y+2*s, 292*s, 174*s, speed, 150*s, weight=FontWeight.BOLD, align=TextAlignment.RIGHT)
+  gx = x + 332*s
+  label(gx, y+29*s, 58*s, 69*s, gear, 54*s, weight=FontWeight.SEMI_BOLD, align=TextAlignment.LEFT)
+  if gear in ("D", "M") and 1 <= number <= 7:
+    label(gx+55*s, y+41*s, 50*s, 54*s, str(number), 35*s, SKY, align=TextAlignment.LEFT)
+  label(gx, y+98*s, 112*s, 50*s, "km/h" if metric else "mph", 33*s, STEEL, align=TextAlignment.LEFT)
+  if target is not None:
+    line(x+460*s, y+43*s, x+460*s, y+139*s, 2*s, HAIRLINE)
+    label(x+484*s, y+25*s, 140*s, 47*s, tr("SET"), 28*s, STEEL)
+    label(x+484*s, y+63*s, 140*s, 86*s, target, 66*s, color,
+          FontWeight.SEMI_BOLD)
+
+
+class HudRenderer:
   def __init__(self):
-    super().__init__()
-    """Initialize the HUD renderer."""
-    self.is_cruise_set: bool = False
-    self.is_cruise_available: bool = True
-    self.set_speed: float = SET_SPEED_NA
-    self.speed: float = 0.0
-    self.v_ego_cluster_seen: bool = False
+    self.cluster_seen = False
 
-    self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
-    self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
-    self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
-
-  def _update_state(self) -> None:
-    """Update HUD state based on car state and controls state."""
-    sm = ui_state.sm
-    if not ui_state.received_since_started("carState"):
-      self.is_cruise_set = False
-      self.set_speed = SET_SPEED_NA
-      self.speed = 0.0
+  def render(self, rect, drive: DriveState, *, available, wide, alert, notice="", panorama=False, perception=False):
+    x, y, w, h = rect.x, rect.y, rect.width, rect.height
+    s = min(w / 1760, h / 1080)
+    right = x + w - 48*s
+    rl.draw_rectangle_gradient_v(int(x), int(y), int(w), int(125*s), rl.Color(2, 9, 19, 242), rl.Color(2, 9, 19, 184))
+    rl.draw_rectangle_gradient_v(int(x), int(y)+int(125*s), int(w), int(164*s), rl.Color(2, 9, 19, 184), rl.BLANK)
+    rl.draw_rectangle_gradient_v(int(x), int(y+h-226*s), int(w), int(226*s)+1, rl.BLANK, rl.Color(2, 9, 19, 225))
+    if drive.car is None:
+      self.cluster_seen = False
+    elif math.isfinite(drive.car.vEgoCluster) and drive.car.vEgoCluster > 0:
+      self.cluster_seen = True
+    speed, target = drive.speeds(ui_state.is_metric, self.cluster_seen)
+    color = SKY if drive.stock else MINT if drive.speed_control else rl.WHITE
+    draw_speed(x, y, s, speed, target if drive.forward else None, drive.gear, drive.car.gwmGearNumber if drive.car else 0,
+               ui_state.is_metric, color)
+    _assistance(x+w/2, y, s, drive)
+    label(right-250*s, y+22*s, 250*s, 74*s, time.strftime("%H:%M"), 54*s, weight=FontWeight.SEMI_BOLD, align=TextAlignment.RIGHT)
+    if available:
+      source = tr("Wide camera") if wide else tr("Front camera")
+      if perception:
+        source = f'{source}  ·  {tr("Perception view")}'
+      label(right-562*s, y+95*s, 562*s, 46*s, source, 30*s, STEEL, align=TextAlignment.RIGHT)
+    if alert is not None:
       return
-
-    car_state = sm['carState']
-
-    self.set_speed = car_state.vCruiseCluster
-    self.is_cruise_set = 0 < self.set_speed < SET_SPEED_NA
-    self.is_cruise_available = self.set_speed != -1
-
-    if self.is_cruise_set and not ui_state.is_metric:
-      self.set_speed *= KM_TO_MILE
-
-    v_ego_cluster = car_state.vEgoCluster
-    self.v_ego_cluster_seen = self.v_ego_cluster_seen or v_ego_cluster != 0.0
-    v_ego = v_ego_cluster if self.v_ego_cluster_seen else car_state.vEgo
-    speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
-    self.speed = max(0.0, v_ego * speed_conversion)
-
-  def _render(self, rect: rl.Rectangle) -> None:
-    """Render HUD elements to the screen."""
-    # Draw the header background
-    rl.draw_rectangle_gradient_v(
-      int(rect.x),
-      int(rect.y),
-      int(rect.width),
-      UI_CONFIG.header_height,
-      COLORS.HEADER_GRADIENT_START,
-      COLORS.HEADER_GRADIENT_END,
-    )
-
-    if self.is_cruise_available:
-      self._draw_set_speed(rect)
-
-    self._draw_current_speed(rect)
-
-  def _draw_set_speed(self, rect: rl.Rectangle) -> None:
-    """Draw the MAX speed indicator box."""
-    set_speed_width = UI_CONFIG.set_speed_width_metric if ui_state.is_metric else UI_CONFIG.set_speed_width_imperial
-    x = rect.x + 60 + (UI_CONFIG.set_speed_width_imperial - set_speed_width) // 2
-    y = rect.y + 45
-
-    set_speed_rect = rl.Rectangle(x, y, set_speed_width, UI_CONFIG.set_speed_height)
-    rl.draw_rectangle_rounded(set_speed_rect, 0.35, 10, COLORS.BLACK_TRANSLUCENT)
-    rl.draw_rectangle_rounded_lines_ex(set_speed_rect, 0.35, 10, 6, COLORS.BORDER_TRANSLUCENT)
-
-    max_color = COLORS.GREY
-    set_speed_color = COLORS.DARK_GREY
-    if self.is_cruise_set:
-      set_speed_color = COLORS.WHITE
-      if ui_state.status == UIStatus.ENGAGED:
-        max_color = COLORS.ENGAGED
-      elif ui_state.status == UIStatus.DISENGAGED:
-        max_color = COLORS.DISENGAGED
-      elif ui_state.status == UIStatus.OVERRIDE:
-        max_color = COLORS.OVERRIDE
-
-    max_text = tr("MAX")
-    max_text_width = measure_text_cached(self._font_semi_bold, max_text, FONT_SIZES.max_speed).x
-    rl.draw_text_ex(
-      self._font_semi_bold,
-      max_text,
-      rl.Vector2(x + (set_speed_width - max_text_width) / 2, y + 27),
-      FONT_SIZES.max_speed,
-      0,
-      max_color,
-    )
-
-    set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(self.set_speed))
-    speed_text_width = measure_text_cached(self._font_bold, set_speed_text, FONT_SIZES.set_speed).x
-    rl.draw_text_ex(
-      self._font_bold,
-      set_speed_text,
-      rl.Vector2(x + (set_speed_width - speed_text_width) / 2, y + 77),
-      FONT_SIZES.set_speed,
-      0,
-      set_speed_color,
-    )
-
-  def _draw_current_speed(self, rect: rl.Rectangle) -> None:
-    """Draw the current vehicle speed and unit."""
-    speed_text = str(round(self.speed))
-    speed_text_size = measure_text_cached(self._font_bold, speed_text, FONT_SIZES.current_speed)
-    speed_pos = rl.Vector2(rect.x + rect.width / 2 - speed_text_size.x / 2, 180 - speed_text_size.y / 2)
-    rl.draw_text_ex(self._font_bold, speed_text, speed_pos, FONT_SIZES.current_speed, 0, COLORS.WHITE)
-
-    unit_text = tr("km/h") if ui_state.is_metric else tr("mph")
-    unit_text_size = measure_text_cached(self._font_medium, unit_text, FONT_SIZES.speed_unit)
-    unit_pos = rl.Vector2(rect.x + rect.width / 2 - unit_text_size.x / 2, 290 - unit_text_size.y / 2)
-    rl.draw_text_ex(self._font_medium, unit_text, unit_pos, FONT_SIZES.speed_unit, 0, COLORS.WHITE_TRANSLUCENT)
+    if notice:
+      width = min(660*s, measure_text_cached(gui_app.font(FontWeight.MEDIUM), notice, round(33*s)).x + 56*s)
+      box = rl.Rectangle(x+44*s, y+182*s, width, 66*s)
+      rl.draw_rectangle_rounded(box, 0.5, 12, GLASS)
+      label(box.x+14*s, box.y, width-28*s, box.height, notice, 33*s, AMBER if drive.gear == "R" or panorama else STEEL)
+    if ui_state.received_since_started("driverStateV2") and ui_state.sm["driverMonitoringState"].isRHD:
+      right -= 210*s
+    _following(right, y+h-31*s, s, drive, ui_state.is_metric)

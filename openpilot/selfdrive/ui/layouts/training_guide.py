@@ -14,7 +14,7 @@ from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.onroad.alert_renderer import (ALERT_BORDER_RADIUS, ALERT_COLORS, ALERT_FONT_BIG, ALERT_FONT_SMALL, ALERT_HEIGHTS,
                                                           ALERT_LINE_SPACING, ALERT_MARGIN, ALERT_PADDING, AlertSize, AlertStatus)
 from openpilot.selfdrive.ui.onroad.augmented_road_view import BORDER_COLORS
-from openpilot.selfdrive.ui.onroad.hud_renderer import COLORS, FONT_SIZES, UI_CONFIG
+from openpilot.selfdrive.ui.onroad.hud_renderer import MINT, draw_speed
 from openpilot.selfdrive.ui.ui_state import UIStatus
 
 ASSETS = "training"
@@ -137,19 +137,8 @@ def draw_distracted_screen(origin: rl.Vector2, photo: rl.Texture):
   content = rl.Rectangle(UI_BORDER_SIZE, UI_BORDER_SIZE, w - 2 * UI_BORDER_SIZE, h - 2 * UI_BORDER_SIZE)
   rl.draw_texture_pro(photo, rl.Rectangle(80, 720, 650, 325), content, rl.Vector2(0, 0), 0, rl.WHITE)
 
-  # max and current speed
-  bold, semi_bold, medium = gui_app.font(FontWeight.BOLD), gui_app.font(FontWeight.SEMI_BOLD), gui_app.font(FontWeight.MEDIUM)
-  box = rl.Rectangle(content.x + 60, content.y + 45, UI_CONFIG.set_speed_width_imperial, UI_CONFIG.set_speed_height)
-  rl.draw_rectangle_rounded(box, 0.35, 10, COLORS.BLACK_TRANSLUCENT)
-  rl.draw_rectangle_rounded_lines_ex(box, 0.35, 10, 6, COLORS.BORDER_TRANSLUCENT)
-  for text, font, size, y, color in ((tr("MAX"), semi_bold, FONT_SIZES.max_speed, box.y + 27, COLORS.ENGAGED),
-                                     ("70", bold, FONT_SIZES.set_speed, box.y + 77, COLORS.WHITE)):
-    tw = measure_text_cached(font, text, size).x
-    rl.draw_text_ex(font, text, rl.Vector2(box.x + (box.width - tw) / 2, y), size, 0, color)
-  for text, font, size, y, color in (("70", bold, FONT_SIZES.current_speed, 180, COLORS.WHITE),
-                                     (tr("mph"), medium, FONT_SIZES.speed_unit, 290, COLORS.WHITE_TRANSLUCENT)):
-    ts = measure_text_cached(font, text, size)
-    rl.draw_text_ex(font, text, rl.Vector2(content.x + (content.width - ts.x) / 2, y - ts.y / 2), size, 0, color)
+  bold = gui_app.font(FontWeight.BOLD)
+  draw_speed(content.x, content.y, 1., "70", "70", "D", 0, False, MINT)
 
   # alert, same layout as AlertRenderer for a mid size alert
   alert_h = ALERT_HEIGHTS[AlertSize.mid]

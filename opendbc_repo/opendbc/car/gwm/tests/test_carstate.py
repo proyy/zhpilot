@@ -8,6 +8,16 @@ ButtonType = structs.CarState.ButtonEvent.Type
 
 
 class TestGwmCarState(unittest.TestCase):
+  def test_dg_display_feedback(self):
+    f = Chassis(DG, alpha=False)
+    for selector, number, gap, expected in ((5, 7, 4, (7, 4)), (8, 3, 1, (3, 1)), (7, 1, 2, (0, 0)),
+                                            (5, 15, 7, (0, 0)), (5, 1, 2, (1, 2))):
+      cs = f.step({0x221: {"GEAR_POSITION_RAW": selector, "ACTUAL_GEAR_RAW": number}, 0x2AB: {"CAR_DISTANCE_SELECTION": gap}})
+      self.assertEqual((cs.gwmGearNumber, cs.gwmCruiseGap), expected)
+    cs = f.step(skip=(0x221, 0x2AB), dt=200_000_000)
+    self.assertEqual((cs.gwmGearNumber, cs.gwmCruiseGap), (0, 0))
+    self.assertEqual(Chassis(DG).step({0x2AB: {"CAR_DISTANCE_SELECTION": 4}}).gwmCruiseGap, 0)
+
   def test_chassis_and_pedals(self):
     for car in CAR:
       with self.subTest(car=car):

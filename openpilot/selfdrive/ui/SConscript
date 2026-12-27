@@ -3,6 +3,8 @@ from pathlib import Path
 
 Import('env', 'arch', 'common')
 
+env.SharedLibrary('onroad/vehicle', 'onroad/vehicle.cc')
+
 if GetOption('installers') and arch == "comma_arm64":
   # build installers
   raylib_dir = Path(importlib.util.find_spec("raylib").submodule_search_locations[0]) / "install"

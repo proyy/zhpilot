@@ -211,6 +211,10 @@ struct CarState {
   # gear
   gearShifter @14 :GearShifter;
 
+  # Display feedback only. Zero means unavailable, including older recordings.
+  gwmGearNumber @62 :UInt8;
+  gwmCruiseGap @63 :UInt8;
+
   # button presses
   buttonEvents @11 :List(ButtonEvent);
   buttonEnable @57 :Bool;  # user is requesting enable, usually one frame. set if pcmCruise=False
