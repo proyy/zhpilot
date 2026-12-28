@@ -1161,3 +1161,91 @@ msgstr "请行驶以完成校准"
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
 msgid "CAN Bus Disconnected: Likely Faulty Cable"
 msgstr "CAN 总线连接断开，可能是线缆故障"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py openpilot/selfdrive/ui/layouts/settings/settings.py
+msgid "Driving models"
+msgstr "驾驶模型"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Downloading"
+msgstr "下载中"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Verifying"
+msgstr "校验中"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Compiling on device"
+msgstr "正在本机编译"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Testing performance"
+msgstr "性能测试中"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Switching models"
+msgstr "正在切换模型"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Model switch cancelled"
+msgstr "已取消模型切换"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Model switch failed"
+msgstr "模型切换失败"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "The selected model takes effect on your next drive."
+msgstr "所选模型将在下次行车时生效。"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Turn the ignition off to change models."
+msgstr "请先熄火，再切换模型。"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Large model"
+msgstr "大模型"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Standard model"
+msgstr "标准模型"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Built in"
+msgstr "内置"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Cached"
+msgstr "已缓存"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Setup required"
+msgstr "待安装"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Cancelling\u2026"
+msgstr "正在取消…"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Preparing"
+msgstr "准备中"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Selected"
+msgstr "已选用"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Switch"
+msgstr "切换"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Prepare & switch"
+msgstr "安装并切换"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Model unavailable"
+msgstr "模型不可用"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "New models download once, then compile and run a test on this device."
+msgstr "新模型只需下载一次，设备会自动编译、测试并缓存。"

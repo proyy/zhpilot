@@ -5,6 +5,7 @@ from collections.abc import Callable
 from openpilot.selfdrive.ui.layouts.settings.developer import DeveloperLayout
 from openpilot.selfdrive.ui.layouts.settings.device import DeviceLayout
 from openpilot.selfdrive.ui.layouts.settings.display import DisplayLayout, ACCENT, INK, SECONDARY
+from openpilot.selfdrive.ui.layouts.settings.driving_models import DrivingModelsLayout
 from openpilot.selfdrive.ui.layouts.settings.software import SoftwareLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -38,6 +39,7 @@ class PanelType(IntEnum):
   SOFTWARE = 3
   DEVELOPER = 4
   DISPLAY = 5
+  DRIVING_MODELS = 6
 
 
 @dataclass
@@ -61,6 +63,7 @@ class SettingsLayout(Widget):
       PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUI(wifi_manager)),
       PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayout()),
       PanelType.DISPLAY: PanelInfo(tr_noop("Display"), DisplayLayout()),
+      PanelType.DRIVING_MODELS: PanelInfo(tr_noop("Driving models"), DrivingModelsLayout()),
       PanelType.SOFTWARE: PanelInfo(tr_noop("Software"), SoftwareLayout()),
       PanelType.DEVELOPER: PanelInfo(tr_noop("Developer"), DeveloperLayout()),
     }
@@ -118,14 +121,15 @@ class SettingsLayout(Widget):
 
     # Navigation buttons
     y = rect.y + 300
+    button_h = min(NAV_BTN_HEIGHT, (rect.height - 328) / len(self._panels))
     for panel_type, panel_info in self._panels.items():
-      button_rect = rl.Rectangle(rect.x + 32, y, rect.width - 64, NAV_BTN_HEIGHT)
+      button_rect = rl.Rectangle(rect.x + 32, y, rect.width - 64, button_h)
 
       # Button styling
       is_selected = panel_type == self._current_panel
       text_color = TEXT_SELECTED if is_selected else (SECONDARY if reality else TEXT_NORMAL)
       if reality and is_selected:
-        rl.draw_rectangle_rounded(rl.Rectangle(button_rect.x, y + 5, button_rect.width, NAV_BTN_HEIGHT - 10), 0.4, 12, ACCENT)
+        rl.draw_rectangle_rounded(rl.Rectangle(button_rect.x, y + 5, button_rect.width, button_h - 10), 0.4, 12, ACCENT)
       # Draw button text (right-aligned)
       panel_name = tr(panel_info.name)
       size = 51 if reality else 65
@@ -140,7 +144,7 @@ class SettingsLayout(Widget):
       # Store button rect for click detection
       panel_info.button_rect = button_rect
 
-      y += NAV_BTN_HEIGHT
+      y += button_h
 
   def _draw_current_panel(self, rect: rl.Rectangle):
     if ui_state.reality_view:

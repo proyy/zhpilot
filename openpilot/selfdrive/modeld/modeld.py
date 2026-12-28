@@ -6,6 +6,7 @@ import ctypes
 import gc
 from functools import cached_property
 import os
+from pathlib import Path
 os.environ['GMMU'] = '0' # for chestnut fast loading, noop for qcom
 os.environ.setdefault('AM_POWER_LIMIT', '100')
 from tinygrad.device import Buffer, Device
@@ -44,6 +45,7 @@ from openpilot.selfdrive.controls.lib.drive_helpers import get_accel_from_plan, 
 from openpilot.selfdrive.modeld.parse_model_outputs import Parser
 from openpilot.selfdrive.modeld.fill_model_msg import fill_model_msg, fill_driving_model_data, fill_pose_msg, PublishState
 from openpilot.selfdrive.modeld.constants import ModelConstants, Plan
+from openpilot.selfdrive.modeld import model_store
 from openpilot.selfdrive.modeld.helpers import MODELS_DIR, chestnut_present, chestnut_compiled, modeld_pkl_path, load_oob, wait_for_chestnut
 
 SEND_RAW_PRED = os.getenv('SEND_RAW_PRED')
@@ -152,8 +154,8 @@ def compile_copy(tensor: Tensor) -> Callable[[], Tensor]:
 class ModelState:
   prev_desire: np.ndarray  # for tracking the rising edge of the pulse
 
-  def __init__(self, cam_w: int, cam_h: int, chestnut: bool, single_camera: bool = False):
-    jits = load_oob(modeld_pkl_path(chestnut), chestnut)
+  def __init__(self, cam_w: int, cam_h: int, chestnut: bool, single_camera: bool = False, *, artifact: Path | None = None):
+    jits = load_oob(artifact or modeld_pkl_path(chestnut), chestnut)
     self.model_device = jits['input_specs']['new_img'][2]
     self.input_shapes = {name: (shape, np.dtype(dtype)) for name, (shape, dtype, _) in jits['input_specs'].items()}
     self.state_pairs = {name: f'next_{name}' for name in self.input_shapes if f'next_{name}' in jits['metadata']['output_shapes']}
@@ -266,6 +268,22 @@ class ModelState:
     self.prev_desire[:] = 0
 
 
+def load_selected(standard: ModelState, width: int, height: int, single: bool) -> tuple[ModelState, str]:
+  # Read once per drive. No compilation, downloads or UI-driven hot swaps here.
+  key = model_store.selected()
+  if key != "standard":
+    try:
+      if not model_store.cached(key, verify=True):
+        raise ValueError("Missing or incompatible driving model cache")
+      candidate = ModelState(width, height, False, single_camera=single, artifact=model_store.artifact(key))
+      candidate.warmup()
+      return candidate, key
+    except Exception as exc:
+      cloudlog.exception(f"Cannot load {key}, using bundled model")
+      model_store.fallback(key, type(exc).__name__)
+  return standard, "standard"
+
+
 def main(demo=False):
   cloudlog.warning("modeld init")
   set_pad_affinity({7})
@@ -335,11 +353,13 @@ def main(demo=False):
   small_model = ModelState(cam_w, cam_h, False, single_camera=not use_extra_client) if model is None or CHESTNUT else None
   if HOST_WEBCAM and small_model is not None and small_model.model_device == 'CL':
     small_model.warmup()
+  local_key = "standard"
   if model is None:
-    model = small_model
+    assert small_model is not None
+    model, local_key = load_selected(small_model, cam_w, cam_h, not use_extra_client)
   assert model is not None
   params.put_bool("ChestnutLoading", False)
-  cloudlog.warning(f"models loaded in {time.monotonic() - st:.1f}s, modeld starting")
+  cloudlog.warning(f"models loaded in {time.monotonic() - st:.1f}s, modeld starting ({'chestnut' if model.chestnut else local_key})")
 
   config_realtime_process(7, 54)
 
@@ -471,11 +491,14 @@ def main(demo=False):
                        run_count % round(ModelConstants.MODEL_RUN_FREQ / SERVICE_LIST['chestnutGpuState'].frequency) == 0)
       model_output = model.run(bufs, transforms, inputs, chestnut_state.send if send_chestnut else None)
     except Exception:
-      if not model.chestnut:
+      if not model.chestnut and local_key == "standard":
         raise
-      # fallback to small model
-      cloudlog.exception("big model failed, fall back to small")
-      params.put_bool("ChestnutActive", False)
+      cloudlog.exception("driving model failed, falling back to bundled model")
+      if model.chestnut:
+        params.put_bool("ChestnutActive", False)
+      else:
+        model_store.fallback(local_key, "Inference failed")
+        local_key = "standard"
       model = small_model
       assert model is not None
       if chestnut_state is not None:
@@ -497,7 +520,7 @@ def main(demo=False):
       fill_model_msg(modelv2_send, model_output, action,
                      publish_state, meta_main.frame_id, meta_extra.frame_id, frame_id,
                      frame_drop_ratio, meta_main.timestamp_eof, model_execution_time, extrinsics_calibration_seen)
-      modelv2_send.modelV2.big = model.chestnut
+      modelv2_send.modelV2.big = model.chestnut or model_store.CATALOG[local_key].big
 
       desire_state = modelv2_send.modelV2.meta.desireState
       l_lane_change_prob = desire_state[log.Desire.laneChangeLeft]

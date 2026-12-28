@@ -10,6 +10,12 @@
 
 在 **设置 → 显示** 选择经典前视或 Reality View。新界面提供跟车、分屏、前视和实验性 **AI 360°**。熄火后在显示页下载模型，行车页点选 AI 360°，可从单个前摄的历史画面重建跟车视角和水平全景。黄色斜纹表示模型生成区域。侧后方没有实时实拍，不能据此判断障碍物或变道。详见[界面、技术链路与验证范围](opendbc_repo/docs/REALITY_VIEW.md)。
 
+## 驾驶模型
+
+熄火后进入 **设置 → 驾驶模型**。默认使用内置 Scarab（openpilot 1.0）。选择 **安装并切换** 可安装 [Impala](https://github.com/commaai/openpilot/commit/7b463c9ba4eef682ba179e5ac24da4110d65d573) 或 Cinque Terre。Impala 使用 [comma 官方公开的 ONNX](https://huggingface.co/commaai/openpilot_driving_models/tree/579406b426fe1f98066f27a5463522ea980f9087/0468a55e-bf03-45c9-a32e-e5d05f42b412/24576)（0468a55e，764 MB），由设备本地编译。
+
+首次安装会校验文件、编译并测试输出与 20 Hz 推理耗时。通过后下次启动感知时生效。取消或安装失败会保留原选择，再次安装可续传。已缓存的模型可离线切换，加载或推理异常时回退到内置模型。设备性能各异，安装测试不能代替实车验证。
+
 ## 从源码开始
 
 需要 Git、uv、Python 3.12、clang、make 和 arm-none-eabi 工具链。使用独立目录，保留现有系统。以下命令只编译。

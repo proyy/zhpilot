@@ -14,10 +14,13 @@ def modeld_pkl_path(chestnut: bool):
   prefix = 'big_' if chestnut else ''
   return MODELS_DIR / f'{prefix}driving_tinygrad.pkl'
 
+def local_device() -> str:
+  linux_device = os.getenv('MODELD_DEVICE', 'CPU:CLANG' if platform.machine() == 'aarch64' else 'CPU:LLVM')
+  return 'QCOM' if AGNOS else 'METAL' if sys.platform == 'darwin' else linux_device
+
 def load_oob(path, chestnut=False):
   from tinygrad import Context
-  linux_device = os.getenv('MODELD_DEVICE', 'CPU:CLANG' if platform.machine() == 'aarch64' else 'CPU:LLVM')
-  device = 'USB+AMD:LLVM' if chestnut else 'QCOM' if AGNOS else 'METAL' if sys.platform == 'darwin' else linux_device
+  device = 'USB+AMD:LLVM' if chestnut else local_device()
   with Context(DEV=device):
     from tinygrad_repo.examples.openpilot.helpers import load_pickle
     return load_pickle(path, out_of_band=True)
