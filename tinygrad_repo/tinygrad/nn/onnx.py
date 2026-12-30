@@ -284,8 +284,8 @@ class OnnxRunner:
   Args:
     model_path: The ONNX model, provided as a file path (a string or Path object) or a Tensor.
   """
-  def __init__(self, model_path: Tensor | str | pathlib.Path):
-    model = OnnxPBParser(model_path, load_external_data=True).parse()
+  def __init__(self, model_path: Tensor | str | pathlib.Path, *, load_external_data: bool = True):
+    model = OnnxPBParser(model_path, load_external_data=load_external_data).parse()
     self._init_from_graph(model["graph"])
 
   def _init_from_graph(self, graph: dict, is_subgraph: bool = False):

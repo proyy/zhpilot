@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, cast
 import base64
 import ctypes
 import gc
+import hashlib
 from functools import cached_property
 import os
 from pathlib import Path
@@ -151,6 +152,32 @@ def compile_copy(tensor: Tensor) -> Callable[[], Tensor]:
   return lambda: jit([], {})
 
 
+# Only these two layouts are understood by the parser and the control message publishers.
+# Check the bytes before unpickling metadata supplied by a new ONNX export.
+OUTPUT_LAYOUTS = {
+  "7f8cc39d0d10ad52454ea0818a793a44606e307db367e8a78c308fa8af9517d6": 512,
+  "3274bac2665f24db463f4ed9ca19d7eea29249c1e2d9902f513079a9b1cf5f08": 16384,
+}
+
+
+def check_model_contract(jits: dict, layout: bytes) -> None:
+  features = OUTPUT_LAYOUTS.get(hashlib.sha256(layout).hexdigest())
+  if features is None:
+    raise ValueError("Unsupported model output layout")
+  state = {"state_img_q": ((2, 5, 6, 128, 256), "uint8"), "state_desire_q": ((132, 1, 8), "float32"),
+           "state_feat_q": ((128, 1, features), "float32")}
+  inputs = {"new_img": ((2, 6, 128, 256), "uint8"), "desire": ((8,), "float32"),
+            "traffic_convention": ((1, 2), "float32"), "action_t": ((1, 2), "float32"), **state}
+  if "behavior_cond" in jits["input_specs"]:
+    inputs["behavior_cond"] = ((1, 1), "float32")
+  outputs = {"outputs": ((1, 2068 + features), "float32"), **{f"next_{k}": v for k, v in state.items()}}
+  for key, expected in (("input_specs", inputs), ("output_specs", outputs)):
+    if {k: (shape, dtype) for k, (shape, dtype, _) in jits[key].items()} != expected:
+      raise ValueError(f"Unsupported model {key}")
+  if any(jits["metadata"]["output_shapes"].get(k) != shape for k, (shape, _) in outputs.items()):
+    raise ValueError("Unsupported model state outputs")
+
+
 class ModelState:
   prev_desire: np.ndarray  # for tracking the rising edge of the pulse
 
@@ -160,7 +187,11 @@ class ModelState:
     self.input_shapes = {name: (shape, np.dtype(dtype)) for name, (shape, dtype, _) in jits['input_specs'].items()}
     self.state_pairs = {name: f'next_{name}' for name in self.input_shapes if f'next_{name}' in jits['metadata']['output_shapes']}
     self.vision_input_names = ('img', 'big_img')
-    self.output_slices = pickle.loads(base64.b64decode(jits['metadata']['metadata']['output_slices']))
+    layout = base64.b64decode(jits['metadata']['metadata']['output_slices'])
+    if artifact is not None:
+      check_model_contract(jits, layout)
+    self.output_slices = pickle.loads(layout)
+    self.big = chestnut or self.input_shapes['state_feat_q'][0][-1] == 16384
 
     self.prev_desire = np.zeros(ModelConstants.DESIRE_LEN, dtype=np.float32)
     self.chestnut = chestnut
@@ -234,6 +265,8 @@ class ModelState:
     self.prev_desire[:] = inputs['desire_pulse']
     self.npy['traffic_convention'][:] = inputs['traffic_convention']
     self.npy['action_t'][:] = inputs['action_t']
+    if 'behavior_cond' in self.npy:
+      self.npy['behavior_cond'].fill(1.)  # Default for the Behavior Conditioning export, including after warmup.
 
     self.copy_inputs()
     self.input_queues['new_img'] = self.run_warp(**self.warp_inputs)
@@ -520,7 +553,7 @@ def main(demo=False):
       fill_model_msg(modelv2_send, model_output, action,
                      publish_state, meta_main.frame_id, meta_extra.frame_id, frame_id,
                      frame_drop_ratio, meta_main.timestamp_eof, model_execution_time, extrinsics_calibration_seen)
-      modelv2_send.modelV2.big = model.chestnut or model_store.CATALOG[local_key].big
+      modelv2_send.modelV2.big = model.big
 
       desire_state = modelv2_send.modelV2.meta.desireState
       l_lane_change_prob = desire_state[log.Desire.laneChangeLeft]

@@ -12,9 +12,13 @@
 
 ## 驾驶模型
 
-熄火后进入 **设置 → 驾驶模型**。默认使用内置 Scarab（openpilot 1.0）。选择 **安装并切换** 可安装 [Impala](https://github.com/commaai/openpilot/commit/7b463c9ba4eef682ba179e5ac24da4110d65d573) 或 Cinque Terre。Impala 使用 [comma 官方公开的 ONNX](https://huggingface.co/commaai/openpilot_driving_models/tree/579406b426fe1f98066f27a5463522ea980f9087/0468a55e-bf03-45c9-a32e-e5d05f42b412/24576)（0468a55e，764 MB），由设备本地编译。
+熄火后进入 **设置 → 驾驶模型**。内置模型为 Scarab（openpilot 1.0）。本版目录有 21 个版本，含 Impala 的多个检查点、Springbock、Warthog、Fairy Tale、Behavior Conditioning、Cinque Terre 和 Smoked Cheddar。按版本号区分同名模型。N16 Nav 依赖当前分支缺少的地图和导航输入，仅展示。
 
-首次安装会校验文件、编译并测试输出与 20 Hz 推理耗时。通过后下次启动感知时生效。取消或安装失败会保留原选择，再次安装可续传。已缓存的模型可离线切换，加载或推理异常时回退到内置模型。设备性能各异，安装测试不能代替实车验证。
+- 打开页面时，每 24 小时最多自动检查一次 [comma 模型库](https://huggingface.co/commaai/openpilot_driving_models/commits/main)的更新。**刷新目录** 可立即检查。刷新只请求公开文件清单，不上传行车数据。离线时仍能查看本地目录。
+- **安装并切换** 会下载指定版本的 ONNX，校验文件大小和 SHA-256，在设备上编译并检查输入、输出及 20 Hz 推理耗时。通过后下次启动感知时生效。取消、点火或测试失败都会保留原选择。未下载完的文件可续传。
+- **已缓存** 可离线切换，**切回** 可恢复上一个已缓存的版本。P95 是本设备安装测试中 95% 的推理帧耗时不超过的值。加载或推理异常会回退到内置模型。软件更新后可能需要从本地 ONNX 重新编译。
+
+目录收录不代表已在每台设备或车辆验证。大模型单个约 750–810 MB，另需编译和缓存空间。设备安装测试不能代替实车验证。
 
 ## 从源码开始
 

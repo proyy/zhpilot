@@ -1137,7 +1137,7 @@ msgid "Setup required"
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
-msgid "Cancelling\u2026"
+msgid "Cancelling…"
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
@@ -1162,4 +1162,44 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
 msgid "New models download once, then compile and run a test on this device."
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refresh"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Previous"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Next"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refreshing catalog…"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refresh failed · local catalog"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Updated"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Local catalog"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "All models"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Switch back"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Navigation inputs unavailable"
 msgstr ""

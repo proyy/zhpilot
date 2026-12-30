@@ -1,9 +1,12 @@
 import hashlib
 import io
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+
+import numpy as np
 
 from openpilot.selfdrive.modeld import model_store as store
 from openpilot.selfdrive.modeld import modeld
@@ -38,9 +41,11 @@ class TestModelStore(unittest.TestCase):
       self.assertTrue(self.src.is_file())
       self.assertIn(str(self.src), cmd)
       self.assertIn("--out-of-band", cmd)
+      self.assertIn("--standalone", cmd)
       (work / self.path.name).write_bytes(b"compiled")
     else:
       self.assertEqual(Path(cmd[-1]).read_bytes(), b"compiled")
+      (work / "p95_ms").write_text("12.5")
 
   def install(self, key="impala", **kwargs):
     store.install(key, lambda status, _: self.progress.append(status), lambda: False, **kwargs)
@@ -125,3 +130,126 @@ class TestModelStore(unittest.TestCase):
     with self.assertRaises(KeyError):
       self.install("../untrusted")
     self.fetch.assert_not_called()
+
+  def test_switch_back_and_performance(self):
+    self.assertFalse(store.previous())
+    self.assertIsNone(store.benchmark_ms("standard"))
+    self.install()
+    self.assertEqual(store.benchmark_ms("impala"), 12.5)
+    self.assertEqual(store.previous(), "standard")
+    self.install()
+    self.install(store.previous())
+    self.assertEqual(store.selected(), "standard")
+    self.assertEqual(store.previous(), "impala")
+    self.install(store.previous())
+    self.assertEqual(store.selected(), "impala")
+    self.fetch.assert_called_once()
+    store.fallback("impala", "test")
+    self.assertFalse(store.previous())
+    self.assertEqual(store.selected(), "standard")
+
+  def test_downloaded_version_gets_a_bundled_name(self):
+    key = "hf_" + store.lookup("cinque").digest
+    (self.root / "selection.json").write_text(json.dumps({"key": key, "previous": "standard", "error": ""}))
+    self.assertEqual(store.selected(), "cinque")
+    self.assertEqual(store.previous(), "standard")
+    self.fetch.assert_not_called()
+
+  def test_unsupported_model_and_unknown_layout(self):
+    self.assertEqual(len({m.digest for m in store.MODELS}), len(store.MODELS))
+    self.assertTrue(store.lookup("n16_nav").reason)
+    with self.assertRaisesRegex(ValueError, "Navigation"):
+      self.install("n16_nav")
+    self.fetch.assert_not_called()
+    self.run.assert_not_called()
+    with self.assertRaisesRegex(ValueError, "output layout"):
+      modeld.check_model_contract({}, b"unrecognized metadata")
+
+  def index(self, digest="b"*64, size=766000000, path=None, revision="a"*40):
+    path = path or "fee1face-abcd-1234-1234-aaaaaaaaaaaa/16384/big_driving_supercombo.onnx"
+    row = {"rfilename": path, "size": size, "lfs": {"size": size, "sha256": digest}}
+    data = {"id": store.model_catalog.REPO, "sha": revision, "lastModified": "2026-12-20T10:00:00Z", "siblings": [row]}
+    self.fetch.return_value = Response(json.dumps(data).encode())
+
+  def test_sync_and_keep_previous_versions_offline(self):
+    self.index()
+    entries = store.sync_catalog(lambda: False)
+    self.fetch.assert_called_once_with(store.model_catalog.INDEX, timeout=15)
+    self.assertGreater(store.last_sync(), 0)
+    self.assertEqual(len(entries), len(store.MODELS) + 1)
+    extra = entries[1]
+    self.assertIn("/resolve/" + "a"*40 + "/fee1face", extra.url)
+    self.assertEqual(store.lookup(extra.key), extra)
+    store._select(extra.key)
+    self.assertEqual(store.sync_catalog(lambda: False), entries)
+    self.fetch.assert_called_once()
+    self.index(digest="c"*64)
+    store.sync_catalog(lambda: False, force=True)
+    store.model_catalog._read.cache_clear()
+    self.assertEqual(store.selected(), extra.key)
+    self.assertEqual(len(store.models()), len(entries)+1)
+    self.assertEqual(store.lookup(extra.key), extra)
+    self.fetch.side_effect = OSError("offline")
+    with self.assertRaises(OSError):
+      store.sync_catalog(lambda: False, force=True)
+    self.assertEqual(store.selected(), extra.key)
+    self.assertEqual(store.artifact(extra.key).parent.parent.name, extra.digest)
+
+  def test_catalog_rejects_untrusted_or_corrupt_entries(self):
+    self.index()
+    entries = store.sync_catalog(lambda: False)
+    for invalid in ({"digest": "../model"}, {"revision": "latest"}, {"path": "../bad.onnx"}, {"size": 5_000_000_000}):
+      self.index(**invalid)
+      with self.assertRaises(ValueError):
+        store.sync_catalog(lambda: False, force=True)
+      self.assertEqual(store.models(), entries)
+    (self.root / "catalog.json").write_text('{"time": 12345, "extra": [[]]}')
+    self.assertEqual(store.models(), store.MODELS)
+    self.assertEqual(store.last_sync(), 0)
+
+  def test_catalog_cancellation_and_ignition(self):
+    self.parked.return_value = False
+    with self.assertRaises(InterruptedError):
+      store.sync_catalog(lambda: False)
+    self.fetch.assert_not_called()
+    self.parked.return_value = True
+    self.index()
+    with self.assertRaises(InterruptedError):
+      store.sync_catalog(Mock(side_effect=[False, True]))
+    self.assertFalse((self.root / "catalog.json").exists())
+
+
+class TestDrivingModelInputs(unittest.TestCase):
+  def test_behavior_default_is_uploaded_each_frame(self):
+    model = modeld.ModelState.__new__(modeld.ModelState)
+    model.vision_input_names = ()
+    model.prev_desire = np.zeros(8)
+    model.npy = {"desire": np.zeros(8), "action_t": np.zeros(2), "traffic_convention": np.zeros(2),
+                 "behavior_cond": np.zeros((1, 1), dtype=np.float32)}
+    model.copy_inputs = Mock(side_effect=StopIteration)
+    for value in (0., -1.):
+      model.npy["behavior_cond"].fill(value)
+      with self.assertRaises(StopIteration):
+        model.run({}, {}, {"desire_pulse": np.zeros(8), "action_t": np.zeros(2), "traffic_convention": np.zeros(2)})
+      self.assertEqual(model.npy["behavior_cond"].item(), 1.)
+
+  def test_validate_optional_input_and_state_feedback(self):
+    state = {"state_img_q": ((2, 5, 6, 128, 256), "uint8", "CL"), "state_desire_q": ((132, 1, 8), "float32", "CL"),
+             "state_feat_q": ((128, 1, 16384), "float32", "CL")}
+    inputs = {**state, "new_img": ((2, 6, 128, 256), "uint8", "CL"), "desire": ((8,), "float32", "CL"),
+              "traffic_convention": ((1, 2), "float32", "CL"), "action_t": ((1, 2), "float32", "CL")}
+    outputs = {**{f"next_{k}": v for k, v in state.items()}, "outputs": ((1, 18452), "float32", "CL")}
+    shapes = {k: v[0] for k, v in outputs.items()}
+    jits = {"input_specs": inputs, "output_specs": outputs, "metadata": {"output_shapes": shapes}}
+    with patch.dict(modeld.OUTPUT_LAYOUTS, {hashlib.sha256(b"test").hexdigest(): 16384}):
+      modeld.check_model_contract(jits, b"test")
+      inputs["behavior_cond"] = ((1, 1), "float32", "CL")
+      modeld.check_model_contract(jits, b"test")
+      for name in ("navigation", "behavior_cond"):
+        inputs[name] = ((1, 2), "float32", "CL")
+        with self.assertRaisesRegex(ValueError, "input_specs"):
+          modeld.check_model_contract(jits, b"test")
+        del inputs[name]
+      del shapes["next_state_img_q"]
+      with self.assertRaisesRegex(ValueError, "state outputs"):
+        modeld.check_model_contract(jits, b"test")

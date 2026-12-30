@@ -1,6 +1,5 @@
-"""Offroad driving model installer. Only pinned ONNX files cross the network."""
+"""Offroad driving model installer. Resolve official versions and compile verified ONNX files locally."""
 from collections.abc import Callable
-from dataclasses import dataclass
 import fcntl
 import functools
 import hashlib
@@ -22,35 +21,16 @@ from openpilot.common.hardware.hw import Paths
 from openpilot.common.params import Params
 from openpilot.common.utils import atomic_write
 from openpilot.selfdrive.modeld.helpers import MODELS_DIR, local_device
-from openpilot.selfdrive.modeld.prepare_models import SOURCES
+from openpilot.selfdrive.modeld import model_catalog
+from openpilot.selfdrive.modeld.model_catalog import Model, MODELS
 
 TG = Path(BASEDIR) / "tinygrad_repo"
-HF = "https://huggingface.co/commaai/openpilot_driving_models/resolve/"
 # Bump for incompatible runtime or compile flag changes outside the ABI fingerprint.
 CACHE_VERSION = 1
 Progress = Callable[[str, float], None]
-
-
-@dataclass(frozen=True)
-class Model:
-  key: str
-  name: str
-  size: int
-  digest: str
-  url: str
-  big: bool = False
-
-
-# Public, model-owned history exports. Never load a release pickle targeting another accelerator.
-MODELS = (
-  # Upstream's Scarab rename added only an empty ModelProto.doc_string to this graph.
-  Model("standard", "Scarab  /  openpilot 1.0", *SOURCES["driving_supercombo.onnx"], ""),
-  Model("impala", "Impala", 764143646, "1c0b59d6b9e5a499cf491bdd7020303f30bd2b022a5fba68ca57d42f4cb2627d",
-        HF + "579406b426fe1f98066f27a5463522ea980f9087/0468a55e-bf03-45c9-a32e-e5d05f42b412/24576/big_driving_supercombo.onnx", True),
-  Model("cinque", "Cinque Terre", 766354845, "404a18cfd86d29637d20c697dfde245bb47c666ae016730ab674c65f4d1e1aa4",
-        HF + "81a9ad0139976653c041de50b60f1160a873869e/f78ed37d-afad-4dbc-8050-40ea885eedde/12864/big_driving_supercombo.onnx", True),
-)
 CATALOG = {model.key: model for model in MODELS}
+# Preserve a downloaded selection when a later software release gives it a bundled name.
+_ALIASES = {"hf_" + model.digest: model.key for model in MODELS}
 
 
 def root() -> Path:
@@ -67,12 +47,36 @@ def allowed() -> bool:
   return _params().get_bool("IsOffroad")
 
 
+def models() -> tuple[Model, ...]:
+  return model_catalog.read(root())[1]
+
+
+def lookup(key: str) -> Model:
+  return CATALOG[key] if key in CATALOG else model_catalog.read(root())[2][key]
+
+
+def last_sync() -> int:
+  return model_catalog.read(root())[0]
+
+
+def _check(cancelled: Callable[[], bool]):
+  if cancelled() or not allowed():
+    raise InterruptedError("Stopped or vehicle onroad")
+
+
+def sync_catalog(cancelled: Callable[[], bool], *, force: bool = False) -> tuple[Model, ...]:
+  return model_catalog.sync(root(), lambda: _check(cancelled), force=force)
+
+
 def _state() -> dict:
   try:
     data = json.loads((root() / "selection.json").read_text())
-    if data["key"] in CATALOG and isinstance(data.get("error"), str):
+    for field in ("key", "previous"):
+      if isinstance(data.get(field), str):
+        data[field] = _ALIASES.get(data[field], data[field])
+    if not lookup(data["key"]).reason and isinstance(data.get("error"), str):
       return data
-  except (OSError, ValueError, TypeError, KeyError):
+  except (OSError, ValueError, TypeError, KeyError, AttributeError):
     pass
   return {"key": "standard", "error": ""}
 
@@ -81,20 +85,33 @@ def selected() -> str:
   return _state()["key"]
 
 
+def previous() -> str:
+  data = _state()
+  key = data.get("previous", "")
+  try:
+    if key and key != data["key"] and not lookup(key).reason:
+      return key
+  except (KeyError, TypeError):
+    pass
+  return ""
+
+
 def last_error() -> str:
   return _state()["error"]
 
 
 def _select(key: str, error: str = ""):
+  old = selected()
+  prior = "" if error else previous() if key == old else old
   with atomic_write(str(root() / "selection.json"), overwrite=True) as f:
-    json.dump({"key": key, "error": error}, f)
+    json.dump({"key": key, "error": error, "previous": prior}, f)
 
 
 def fallback(key: str, reason: str):
   # A storage failure must not prevent loading the bundled model.
   try:
     if selected() == key:
-      _select("standard", f"{CATALOG[key].name} · {reason}")
+      _select("standard", f"{lookup(key).name} · {reason}")
   except OSError:
     pass
 
@@ -113,7 +130,7 @@ def _abi() -> str:
 def artifact(key: str) -> Path:
   if key == "standard":
     return MODELS_DIR / "driving_tinygrad.pkl"
-  return root() / CATALOG[key].digest / _abi() / "driving_tinygrad.pkl"
+  return root() / lookup(key).digest / _abi() / "driving_tinygrad.pkl"
 
 
 def _digest(path: Path) -> str:
@@ -127,11 +144,22 @@ def cached(key: str, *, verify: bool = False) -> bool:
   try:
     path = artifact(key)
     record = json.loads(path.with_suffix(".json").read_text())
-    return (record["source"] == CATALOG[key].digest and record["device"] == local_device()
+    return (record["source"] == lookup(key).digest and record["device"] == local_device()
             and path.stat().st_size == record["size"] > 0 and len(record["sha256"]) == 64
             and (not verify or record["sha256"] == _digest(path)))
   except (OSError, TypeError, KeyError, ValueError):
     return False
+
+
+def benchmark_ms(key: str) -> float | None:
+  if key != "standard":
+    try:
+      ms = float(json.loads(artifact(key).with_suffix(".json").read_text())["p95_ms"])
+      if 0 < ms < 50:
+        return ms
+    except (OSError, TypeError, ValueError, KeyError, OverflowError):
+      pass
+  return None
 
 
 def _fetch(model: Model, dest: Path, progress: Progress, check: Callable, source: Path | None):
@@ -226,11 +254,13 @@ def _build(model: Model, path: Path, progress: Progress, check: Callable, source
     out = work / path.name
     (path.parent / "build.log").write_text("")
     progress("compiling", -1)
-    _run([sys.executable, str(TG / "examples/openpilot/compile_onnx.py"), str(onnx), str(out), "--out-of-band", "--benchmark-runs", "1"],
+    _run([sys.executable, str(TG / "examples/openpilot/compile_onnx.py"), str(onnx), str(out),
+          "--standalone", "--out-of-band", "--benchmark-runs", "1"],
          work, check, env, "Compile")
     progress("testing", -1)
     _run([sys.executable, "-m", "openpilot.selfdrive.modeld.validate_model", str(out)], work, check, env, "Validation")
     record = {"source": model.digest, "device": local_device(), "size": out.stat().st_size, "sha256": _digest(out)}
+    record["p95_ms"] = float((work / "p95_ms").read_text())
     check()
     out.replace(path)
     with atomic_write(str(path.with_suffix(".json")), overwrite=True) as f:
@@ -239,11 +269,12 @@ def _build(model: Model, path: Path, progress: Progress, check: Callable, source
 
 def install(key: str, progress: Progress, cancelled: Callable[[], bool], *, source: Path | None = None):
   """One writer per installation. Never write a selection until the candidate is ready."""
-  model = CATALOG[key]
+  model = lookup(key)
+  if model.reason:
+    raise ValueError(model.reason)
 
   def check():
-    if cancelled() or not allowed():
-      raise InterruptedError("Stopped or vehicle onroad")
+    _check(cancelled)
 
   check()
   root().mkdir(mode=0o700, parents=True, exist_ok=True)

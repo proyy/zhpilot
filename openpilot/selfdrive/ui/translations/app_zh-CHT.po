@@ -1223,7 +1223,7 @@ msgid "Setup required"
 msgstr "待安裝"
 
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
-msgid "Cancelling\u2026"
+msgid "Cancelling…"
 msgstr "正在取消…"
 
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
@@ -1249,3 +1249,43 @@ msgstr "模型無法使用"
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
 msgid "New models download once, then compile and run a test on this device."
 msgstr "新模型只需下載一次，裝置會自動編譯、測試並快取。"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refresh"
+msgstr "重新整理"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Previous"
+msgstr "上一頁"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Next"
+msgstr "下一頁"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refreshing catalog…"
+msgstr "正在更新模型目錄…"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Refresh failed · local catalog"
+msgstr "更新失敗，已顯示本機目錄"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Updated"
+msgstr "上次更新"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Local catalog"
+msgstr "本機目錄"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "All models"
+msgstr "所有模型"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Switch back"
+msgstr "切回"
+
+#: openpilot/selfdrive/ui/layouts/settings/driving_models.py
+msgid "Navigation inputs unavailable"
+msgstr "缺少導航輸入"

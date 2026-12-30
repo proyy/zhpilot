@@ -32,11 +32,12 @@ if __name__ == '__main__':
   parser.add_argument('output')
   parser.add_argument('--benchmark-runs', type=int, default=20)
   parser.add_argument('--out-of-band', action='store_true', help='stream protocol-5 buffers for large models')
+  parser.add_argument('--standalone', action='store_true', help='disable loading external tensor files')
   parser.add_argument('--retargetable', action='store_true', help='output retargetable jit (requires recompilation when loading)')
   args = parser.parse_args()
   path = fetch(args.onnx) if '://' in args.onnx else Path(args.onnx)
 
-  runner = OnnxRunner(path)
+  runner = OnnxRunner(path, load_external_data=not args.standalone)
   properties, output_shapes = onnx_metadata(path)
   metadata = {'metadata': properties, 'input_shapes': {k:v.shape for k,v in runner.graph_inputs.items()}, 'output_shapes': output_shapes}
 

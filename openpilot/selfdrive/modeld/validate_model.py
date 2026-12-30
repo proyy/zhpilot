@@ -53,6 +53,7 @@ def validate(path: Path):
   if p95 >= 1 / ModelConstants.MODEL_RUN_FREQ:
     print("Model too slow for 20 Hz", file=sys.stderr)
     sys.exit(2)
+  (path.parent / "p95_ms").write_text(str(float(p95 * 1000)))
 
 
 if __name__ == "__main__":
