@@ -113,32 +113,82 @@ def draw_speed(x, y, s, speed, target, gear, number, metric, color):
           FontWeight.SEMI_BOLD)
 
 
+def _sr_header(rect, drive, s, speed, target, wide, dark):
+  x, y, w = rect.x, rect.y, rect.width
+  ink = rl.WHITE if dark else rl.Color(19, 38, 61, 255)
+  sub = STEEL if dark else rl.Color(57, 79, 104, 255)
+  blue = SKY if dark else rl.Color(0, 92, 197, 255)
+  accent = MINT if dark else rl.Color(0, 109, 88, 255)
+  glass = GLASS if dark else rl.Color(247, 252, 255, 201)
+  # Align the selector with the last digit. Reserve space for speeds above 99.
+  left = x+44*s
+  digits = min(294*s, measure_text_cached(gui_app.font(FontWeight.SEMI_BOLD), speed, round(151*s)).x + 8*s)
+  label(left, y+6*s, digits, 168*s, speed, 151*s, ink, FontWeight.SEMI_BOLD, TextAlignment.LEFT)
+  gx = left+digits+14*s
+  label(gx, y+35*s, 54*s, 58*s, drive.gear, 46*s, ink, FontWeight.SEMI_BOLD, TextAlignment.LEFT)
+  if drive.gear in ("D", "M") and 1 <= drive.car.gwmGearNumber <= 7:
+    label(gx+47*s, y+43*s, 41*s, 44*s, str(drive.car.gwmGearNumber), 32*s, blue, FontWeight.SEMI_BOLD, TextAlignment.LEFT)
+  label(gx, y+94*s, 108*s, 50*s, "km/h" if ui_state.is_metric else "mph", 32*s, sub, align=TextAlignment.LEFT)
+  if target != "-":
+    sx = gx + 126*s
+    line(sx, y+50*s, sx, y+132*s, 2*s, rl.Color(sub.r, sub.g, sub.b, 80))
+    label(sx+18*s, y+36*s, 118*s, 38*s, tr("SET"), 25*s, sub)
+    label(sx+18*s, y+68*s, 118*s, 73*s, target, 58*s, blue if drive.stock or drive.speed_control else ink, FontWeight.SEMI_BOLD)
+
+  cx = x+w/2
+  title, tint = _status(drive, ui_state.status == UIStatus.OVERRIDE)
+  color = accent if tint is MINT else (AMBER if dark else rl.Color(163, 74, 4, 255)) if tint is AMBER else ink
+  cy = y+79*s
+  rl.draw_rectangle_rounded(rl.Rectangle(cx-222*s, cy-49*s, 444*s, 98*s), 1, 20, glass)
+  _wheel(cx-160*s, cy, .84*s, color)
+  label(cx-107*s, cy-44*s, 288*s, 48*s, title, 35*s, color, FontWeight.SEMI_BOLD, TextAlignment.LEFT)
+  for dx, text, on, active in ((-101, tr("Steering"), drive.steering, accent),
+                               (29, tr("Stock ACC") if drive.stock else tr("Speed"), drive.stock or drive.speed_control, blue)):
+    ax = cx + dx*s
+    rl.draw_circle_v(rl.Vector2(ax, cy+22*s), 5*s, active if on else rl.Color(126, 146, 163, 187))
+    label(ax+14*s, cy+4*s, (150 if dx > 0 else 107)*s, 36*s, text, 25*s, active if on else sub, align=TextAlignment.LEFT)
+  if rl.get_time() % .8 < .45:
+    for side, on in ((-1, drive.car.leftBlinker), (1, drive.car.rightBlinker)):
+      if on:
+        mx = cx+side*268*s
+        for sign in (-1, 1):
+          line(mx+14*side*s, cy, mx-10*side*s, cy+sign*22*s, 10*s, accent)
+  right = x+w-48*s
+  label(right-245*s, y+22*s, 245*s, 78*s, time.strftime("%H:%M"), 55*s, ink, FontWeight.SEMI_BOLD, TextAlignment.RIGHT)
+  source = tr("Wide camera") if wide else tr("Front camera")
+  label(right-436*s, y+100*s, 436*s, 44*s, f'{tr("Perception view")}   /   {source}', 28*s, sub, align=TextAlignment.RIGHT)
+
+
 class HudRenderer:
   def __init__(self):
     self.cluster_seen = False
 
-  def render(self, rect, drive: DriveState, *, available, wide, alert, notice="", panorama=False, perception=False):
+  def render(self, rect, drive: DriveState, *, available, wide, alert, notice="", panorama=False, perception=False,
+             chase=False, dark=False):
     x, y, w, h = rect.x, rect.y, rect.width, rect.height
     s = min(w / 1760, h / 1080)
     right = x + w - 48*s
-    rl.draw_rectangle_gradient_v(int(x), int(y), int(w), int(125*s), rl.Color(2, 9, 19, 242), rl.Color(2, 9, 19, 184))
-    rl.draw_rectangle_gradient_v(int(x), int(y)+int(125*s), int(w), int(164*s), rl.Color(2, 9, 19, 184), rl.BLANK)
     rl.draw_rectangle_gradient_v(int(x), int(y+h-226*s), int(w), int(226*s)+1, rl.BLANK, rl.Color(2, 9, 19, 225))
     if drive.car is None:
       self.cluster_seen = False
     elif math.isfinite(drive.car.vEgoCluster) and drive.car.vEgoCluster > 0:
       self.cluster_seen = True
     speed, target = drive.speeds(ui_state.is_metric, self.cluster_seen)
-    color = SKY if drive.stock else MINT if drive.speed_control else rl.WHITE
-    draw_speed(x, y, s, speed, target if drive.forward else None, drive.gear, drive.car.gwmGearNumber if drive.car else 0,
-               ui_state.is_metric, color)
-    _assistance(x+w/2, y, s, drive)
-    label(right-250*s, y+22*s, 250*s, 74*s, time.strftime("%H:%M"), 54*s, weight=FontWeight.SEMI_BOLD, align=TextAlignment.RIGHT)
-    if available:
-      source = tr("Wide camera") if wide else tr("Front camera")
-      if perception:
-        source = f'{source}  ·  {tr("Perception view")}'
-      label(right-562*s, y+95*s, 562*s, 46*s, source, 30*s, STEEL, align=TextAlignment.RIGHT)
+    if chase:
+      _sr_header(rect, drive, s, speed, target, wide, dark)
+    else:
+      rl.draw_rectangle_gradient_v(int(x), int(y), int(w), int(125*s), rl.Color(2, 9, 19, 242), rl.Color(2, 9, 19, 184))
+      rl.draw_rectangle_gradient_v(int(x), int(y)+int(125*s), int(w), int(164*s), rl.Color(2, 9, 19, 184), rl.BLANK)
+      color = SKY if drive.stock else MINT if drive.speed_control else rl.WHITE
+      draw_speed(x, y, s, speed, target if drive.forward else None, drive.gear, drive.car.gwmGearNumber if drive.car else 0,
+                 ui_state.is_metric, color)
+      _assistance(x+w/2, y, s, drive)
+      label(right-250*s, y+22*s, 250*s, 74*s, time.strftime("%H:%M"), 54*s, weight=FontWeight.SEMI_BOLD, align=TextAlignment.RIGHT)
+      if available:
+        source = tr("Wide camera") if wide else tr("Front camera")
+        if perception:
+          source = f'{source}  ·  {tr("Perception view")}'
+        label(right-562*s, y+95*s, 562*s, 46*s, source, 30*s, STEEL, align=TextAlignment.RIGHT)
     if alert is not None:
       return
     if notice:

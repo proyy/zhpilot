@@ -5,50 +5,10 @@ import raylib_nb as rl
 from openpilot.selfdrive.ui.onroad.hud_renderer import AMBER, GLASS, label, line
 from openpilot.selfdrive.ui.onroad.reality_car import draw_car
 from openpilot.selfdrive.ui.onroad.reality_scene import Projection, Scene, clipped_path
-from openpilot.system.ui.lib.application import gui_app
+from openpilot.selfdrive.ui.onroad.render_backend import Backdrop, Motion, skyline
 from openpilot.system.ui.lib.multilang import tr
-from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 
-
-class Pavement:
-  """A reusable road material with soft horizon falloff and fine asphalt grain."""
-  def __init__(self, split):
-    self.split = split
-    self.texture = None
-
-  def draw(self, rect, horizon):
-    width, height = 768, 432
-    texture = gui_app.rgba_texture("split" if self.split else "chase", width, height)
-    if texture is not self.texture:
-      # Only the finish is procedural. Markings and the limits of the road
-      # are rendered separately from the actual model points.
-      x = np.linspace(-1, 1, width, dtype=np.float32)
-      y = np.linspace(0, 1, height, dtype=np.float32)[:, None]
-      if self.split:
-        stops = (0., .16, .22, .29, .52, .82, 1.)
-        colors = [(34, 53, 74), (129, 151, 173), (176, 194, 209), (116, 133, 150),
-                  (67, 83, 101), (42, 54, 69), (21, 31, 44)]
-        alpha = 255
-      else:
-        stops = (0., .18, .48, .76, 1.)
-        colors = [(147, 161, 175), (103, 118, 135), (65, 80, 97), (47, 59, 72), (25, 34, 46)]
-        alpha = np.clip((y-.065)*3.6, 0, 1)
-        alpha = 255 * alpha**2 * (3-2*alpha)
-      rng = np.random.default_rng(46)
-      grain = rng.standard_normal((height, width), dtype=np.float32)
-      shade = (1-.36*x*x) * (1+.042*grain*y)
-      pixels = np.empty((height, width, 4), np.uint8)
-      for channel, values in enumerate(zip(*colors, strict=True)):
-        pixels[:, :, channel] = np.interp(y, stops, values) * shade
-      pixels[:, :, 3] = alpha
-      rl.update_texture(texture, pixels)
-      self.texture = texture
-    start = rect.y if self.split else min(rect.y+.55*rect.height, max(rect.y+.20*rect.height, horizon-.055*rect.height))
-    dest = rl.Rectangle(rect.x, start, rect.width, rect.height+rect.y-start)
-    rl.draw_texture_pro(texture, rl.Rectangle(0, 0, width, height), dest, rl.Vector2(0, 0), 0, rl.WHITE)
-
-
-_PAVEMENT = (Pavement(False), Pavement(True))
+_BACKGROUND = Backdrop()
 
 
 def _bands(y, xs, inks):
@@ -63,7 +23,7 @@ def _bands(y, xs, inks):
     rl.cpu.triangles(vertices, colors, rl.cpu.TRIANGLE_STRIP)
 
 
-def _route(rect, proj, scene, active):
+def _route(rect, proj, scene, active, distance=0.):
   path = clipped_path(scene)
   if len(path) < 2:
     return
@@ -79,29 +39,37 @@ def _route(rect, proj, scene, active):
   if y1-y0 < 3:
     return
 
-  y = np.unique(np.concatenate((left[:, 1], right[:, 1], np.linspace(y0, y1, 12))))
+  y = np.unique(np.concatenate((left[:, 1], right[:, 1], np.linspace(y0, y1, 56))))
   y = y[(y >= y0) & (y <= y1)]
   lo, hi = (np.interp(y, side[::-1, 1], side[::-1, 0]) for side in (left, right))
   mid, radius = (lo+hi)/2, np.maximum(0., (hi-lo)/2)
   t = (y-y0)/(y1-y0)
-  fade = np.minimum(1, np.minimum(t*6, (1-t)*2.7))
+  fade = np.minimum(1, np.minimum(t*13, (1-t)*13))
 
   def color(r, g, b, alpha):
-    return r | (np.asarray(g, dtype=np.uint32) << 8) | (b << 16) | ((fade*alpha).astype(np.uint32) << 24)
+    return (np.asarray(r, np.uint32) | (np.asarray(g, np.uint32) << 8) | (b << 16) |
+            (np.clip(fade*alpha, 0, 255).astype(np.uint32) << 24))
 
   if active:
-    core = color(12, 166-60*t, 255, 133)
-    edge = color(19, 185-52*t, 255, 182)
-    rim = color(117, 229-49*t, 255, 204)
+    meters = np.interp(y, left[::-1, 1], path[:len(left), 0][::-1])
+    wave = np.maximum(0, np.cos((meters-distance*.5)*np.pi/10))**6
+    core = color(13+wave*32, 165-81*t+wave*42, 255, 211+wave*35)
+    edge = color(14, 197-62*t, 255, 231)
+    rim = color(145, 243-41*t, 255, 240)
+    # Diffuse light cast onto the pavement outside both edges.
+    glow = color(4, 152, 255, 85+wave*27)
+    clear = glow & 0xffffff
+    _bands(y, (lo-radius*.54, lo, hi, hi+radius*.54), (clear, glow, glow, clear))
   else:
-    core = edge = rim = color(188, 209, 226, 62)
+    core, edge, rim = color(165, 189, 212, 46), color(182, 207, 229, 75), color(211, 232, 248, 123)
   clear = rim & 0xffffff
-  inner = np.maximum(0., radius-2.5)
-  _bands(y, (lo-1., lo+1., mid-inner, mid, mid+inner, hi-1., hi+1.),
+  inner = np.maximum(0., radius - np.minimum(4., radius*.20))
+  aa = np.minimum(radius-inner, 1.)
+  _bands(y, (lo-aa, lo+aa, mid-inner, mid, mid+inner, hi-aa, hi+aa),
          (clear, rim, edge, core, edge, rim, clear))
 
 
-def _marking(rect, proj, points, confidence, stops):
+def _marking(rect, proj, points, confidence, stops, distance=0.):
   # Sample at each measured point and at the opacity stops. Interpolate in the
   # image plane so adding a stop cannot bend a straight projected segment.
   center = proj.project(points)
@@ -116,67 +84,140 @@ def _marking(rect, proj, points, confidence, stops):
   y = y[(y >= max(ys[0], fades[0])) & (y <= min(ys[-1], fades[-1]))]
   if len(y) < 2:
     return
+  # A subtle travelling variation in reflectance. The model has no
+  # reliable solid/dashed classifier, so continuity is always preserved.
+  sample = np.arange(-10 - (distance % 10), 121., 2.)
+  sample = sample[(sample >= points[0, 0]) & (sample <= points[len(center)-1, 0])]
+  fine = np.interp(sample, points[:len(center), 0], center[:, 1])
+  y = np.unique(np.r_[y, fine[(fine >= y[0]) & (fine <= y[-1])]])
+  meters = np.interp(y, ys, points[:len(center), 0][::-1])
   x = np.interp(y, ys, xs)
-  edge = proj.project(points[:len(center)] + [0, .048, 0])
+  edge = proj.project(points[:len(center)] + [0, .065, 0])
   width = np.interp(y, ys, (edge[:, 0]-center[:, 0])[::-1])
   # Analytic feather on both edges instead of several aliased polygons.
   # Subpixel lines in the distance lose opacity rather than breaking up.
   inner = np.maximum(.05, width-.85)
   outer = inner + 1.7
   alpha = np.interp(y, fades, [0, 1, 1, 0]) * confidence * np.clip(width/.9, 0, 1)
-  silver = np.uint32(0xfff6ed)
+  alpha *= .89 + .11*np.cos((meters+distance)*np.pi/5)
+  silver = np.uint32(0xfffaf5)
   paint = silver | ((alpha*239).astype(np.uint32) << 24)
   _bands(y, (x-outer, x-inner, x+inner, x+outer), (silver, paint, paint, silver))
 
 
-def _edge(rect, proj, points, confidence, stops):
-  # A shaded shoulder on the outside of a detected road edge. Its inner lip
-  # follows the measured contour; no adjacent lanes are extrapolated.
-  outside = 1 if points[0, 1] > 0 else -1
-  upper = points + [0., outside*.14, -.1]
-  for first, last, tint, opacity in ((points, upper, (105, 146, 174), 125),
-                                     (upper, upper + [0, outside*.6, 0], (32, 49, 68), 160),
-                                     (upper, upper + [0, outside*.065, 0], (194, 218, 235), 175)):
-    color = rl.Color(*tint, round(confidence*opacity))
-    fade = Gradient((0, 0), (0, 1), [rl.BLANK, color, color, rl.BLANK], stops)
-    draw_polygon(rect, proj.project(np.vstack((first, last[::-1]))), gradient=fade)
+def _edge(rect, proj, points, confidence, stops, motion):
+  # Use a single projected contour for the verge, bevel and occlusion shadow.
+  center = proj.project(points)
+  folds = np.flatnonzero(np.diff(center[:, 1]) >= 0)
+  if folds.size:
+    center = center[:folds[0]+1]
+  if len(center) < 2:
+    return
+  xs, ys = center[::-1].T
+  y = np.unique(np.r_[ys, np.linspace(ys[0], ys[-1], 36)])
+  x = np.interp(y, ys, xs)
+  t = (y-rect.y) / rect.height
+  fade = np.interp(t, stops, [0, 1, 1, 0]) * np.sqrt(confidence)
+  side = 1 if np.interp(0., points[:, 0], points[:, 1]) > 0 else -1
+  dx = side * np.maximum(1., proj.near_scale * .10 * (t-.22)/.74)
+  outer = np.maximum(0, (rect.x+rect.width-x) if side > 0 else (x-rect.x))
+
+  def tint(rgb, alpha):
+    return np.uint32(rgb) | (np.uint32(fade*alpha) << 24)
+
+  shoulder = 0x574738 if motion.dark else 0xffeee0
+  lip = 0xb8a38b if motion.dark else 0xffffff
+  outside = x + side*np.maximum(outer, abs(dx)*12)
+  _bands(y, (x-2*dx, x, x+.95*dx, x+1.2*dx, x+2*dx, x+8*dx, outside),
+         (0x1d150d, tint(0x1d150d, 180), tint(0x886d54, 198), tint(lip, 235),
+          tint(shoulder, 236), tint(shoulder, 148), tint(shoulder, 225)))
+  # Distance lattice outside the edge. One batched draw, no geometry in
+  # missing regions. Do not imply the presence of a wall or guardrail.
+  along = np.arange(-4.5-motion.distance % 1.5, 80, 1.5)
+  along = along[(along >= points[0, 0]) & (along <= points[len(center)-1, 0])]
+  if not len(along):
+    return
+  row = np.interp(along, points[:len(center), 0], center[:, 1])
+  position = np.interp(row, ys, xs)
+  size = proj.focal/(along + proj.back)
+  across = np.arange(1., 21., 1.25)
+  u = position[:, None] + side * size[:, None] * across
+  valid = (u > rect.x) & (u < rect.x+rect.width)
+  i, j = np.nonzero(valid)
+  if not len(i):
+    return
+  centers = np.column_stack((u[i, j], row[i]))
+  radii = np.clip(size[i]/37, .8, 3.6)
+  vertices = centers[:, None, :] + radii[:, None, None] * np.array([[-1, 0], [0, -.62], [1, 0], [1, 0], [0, .62], [-1, 0]])
+  alpha = np.interp(row[i], y, fade) * (105 - 4*j) * np.minimum(1., size[i]/38)
+  colors = np.repeat(np.uint32(0xfff6ec) | (np.uint32(alpha) << 24), 6)
+  rl.cpu.triangles(vertices.reshape(-1, 2).astype(np.float32), colors, rl.cpu.TRIANGLE_LIST)
 
 
-def draw_scene(rect, proj: Projection, scene: Scene, car, lateral_active: bool, ratio: float):
-  split = proj.transform is None
-  _PAVEMENT[split].draw(rect, proj.horizon)
-  # Fade the projected markings out before they cross live traffic at the horizon.
-  start = np.clip((proj.horizon - rect.y) / rect.height + (.015 if split else .092), .12, .6)
-
-  stops = [start, start+.105, .74, .966]
-  for points, confidence in scene.edges:
-    _edge(rect, proj, points, confidence, stops)
-  for points, confidence in scene.lanes:
-    # Low-contrast outer context. The two nearest lines read at a glance.
-    level = confidence * (.46 if abs(points[0, 1]) > 3.4 else 1.)
-    _marking(rect, proj, points, level, stops)
-  _route(rect, proj, scene, lateral_active)
-
-  for lead in reversed(scene.leads):
+def _traffic(rect, proj, scene):
+  # Paint far to near irrespective of the order of radar hypotheses.
+  markers = scene.markers if scene.markers is not None else scene.leads
+  actors = [(lead, "lead") for lead in markers]
+  actors.extend((v, v.body or ("van" if v.large else "sedan")) for v in scene.traffic)
+  for lead, kind in sorted(actors, key=lambda entry: -entry[0].distance):
     z = np.interp(lead.distance, scene.path[:, 0], scene.path[:, 2]) if len(scene.path) else 0.
     px, py = proj.project(np.array([[lead.distance, lead.lateral, z]]), path=True)[0]
-    if rect.x + 16 < px < rect.x + rect.width - 16 and rect.y < py < rect.y + rect.height:
-      w = max(24., 1.84 * proj.focal / (lead.distance + proj.back))
-      if split:
-        # Both hypotheses use the same neutral proxy; radar provides no class or brake lights.
-        draw_car(px, py, w, traffic=True)
-      # A short ground marker leaves the actual lead car visible on live video.
-      for side in (-1, 1):
-        color = rl.Color(170, 235, 255, 246)
-        end = px + side*w*.59
-        line(px+side*w*.18, py+7, end, py+7, 5, color)
-        line(end, py+7, end, py-4, 5, color)
+    width = {"truck": 2.46, "bus": 2.5, "van": 2.14}.get(kind, 1.86) * proj.focal / (lead.distance + proj.back)
+    if rect.x - width < px < rect.x + rect.width + width and proj.horizon < py < rect.y + rect.height:
+      draw_car(px, py, width, traffic=True, kind=kind, bearing=np.arctan2(lead.lateral, lead.distance + proj.back))
+      if markers and lead is markers[0]:
+        line(px-width*.38, py+5, px+width*.38, py+5, max(2., width*.034), rl.Color(129, 227, 255, 226))
 
-  width = proj.near_scale * (1.65 if split else 1.95)
-  bottom = rect.y + rect.height * .925
+
+def _verge(points):
+  # Carry the nearest measured tangent past the body, fading it into the
+  # dashboard. This extension is visual only and never applied to the path.
+  if points[0, 0] > .8:
+    return points
+  far = min(points[-1, 0], points[0, 0]+5.)
+  if far-points[0, 0] < 1:
+    return points
+  tangent = np.array([np.interp(far, points[:, 0], axis) for axis in points.T]) - points[0]
+  tangent /= tangent[0]
+  if abs(tangent[1]) > .22 or abs(tangent[2]) > .15:
+    return points
+  return np.vstack((points[0] - tangent*6, points))
+
+
+def draw_ground(rect, proj: Projection, scene: Scene, motion: Motion, samples=None):
+  _BACKGROUND.draw(rect, motion.dark)
+  if samples is not None:
+    skyline(rect, samples, motion)
+  stops = [.252, .367, .695, .948]
+  for points, confidence in scene.edges:
+    _edge(rect, proj, _verge(points), confidence, stops, motion)
+    if samples is not None:
+      motion.roadside.draw(proj, points, confidence, samples, motion)
+  for points, confidence in scene.lanes:
+    level = confidence * (.65 if abs(points[0, 1]) > 3.4 else 1.)
+    _marking(rect, proj, _verge(points), level, stops, motion.distance)
+
+
+def draw_objects(rect, proj, scene, car, lateral_active, ratio, motion):
+  _route(rect, proj, scene, lateral_active, motion.distance)
+  _traffic(rect, proj, scene)
+  width = proj.near_scale * proj.back / (proj.back - 3.6) * 1.94
+  bottom = rect.y + rect.height * .854
   draw_car(proj.cx, bottom, width, car=car, ratio=ratio)
   for side, occupied in ((-1, car.leftBlindspot), (1, car.rightBlindspot)):
     if occupied:
-      x = proj.cx + side * (width*.59 + 109)
-      rl.draw_rectangle_rounded(rl.Rectangle(x-101, bottom-174, 202, 64), .6, 12, GLASS)
-      label(x-92, bottom-174, 184, 64, tr("Check left") if side < 0 else tr("Check right"), 30, AMBER)
+      scale = min(rect.width/900, rect.height/1080, max(.1, (rect.width/2-width*.92-8)/207))
+      for i in range(3):
+        center = rl.Vector2(proj.cx+side*width*.36, bottom-width*.47)
+        inner = width*(.29+i*.081)
+        start = -30 if side > 0 else 150
+        rl.draw_ring(center, inner, inner+width*.032, start, start+60, 20, rl.Color(255, 179, 46, 240-56*i))
+      x = proj.cx + side * (width*.92 + 106*scale)
+      y = bottom - width*.64
+      rl.draw_rectangle_rounded(rl.Rectangle(x-101*scale, y, 202*scale, 64*scale), 1., 12, GLASS)
+      label(x-92*scale, y, 184*scale, 64*scale, tr("Check left") if side < 0 else tr("Check right"), 30*scale, AMBER)
+
+
+def draw_scene(rect, proj: Projection, scene: Scene, car, lateral_active: bool, ratio: float, motion: Motion, samples=None):
+  draw_ground(rect, proj, scene, motion, samples)
+  draw_objects(rect, proj, scene, car, lateral_active, ratio, motion)

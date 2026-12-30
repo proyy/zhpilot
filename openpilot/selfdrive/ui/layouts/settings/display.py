@@ -4,8 +4,8 @@ import raylib_nb as rl
 
 from openpilot.selfdrive.ui.panorama import weights
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.selfdrive.ui.onroad.reality_car import draw_car
-from openpilot.system.ui.lib.application import FontWeight, TextAlignment
+from openpilot.selfdrive.ui.onroad.sr_preview import SRPreview, illustration
+from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import gui_label
@@ -16,6 +16,9 @@ SECONDARY = rl.Color(182, 197, 216, 255)
 
 
 def _preview(rect: rl.Rectangle, reality: bool):
+  if reality:
+    illustration(rect)
+    return
   # Static illustrations of the two views. No camera or model is started in Settings.
   x, y, w, h = rect.x, rect.y, rect.width, rect.height
   cx, horizon = x + w / 2, y + h * 0.36
@@ -38,15 +41,8 @@ def _preview(rect: rl.Rectangle, reality: bool):
     for start, stop in ((0.02, 0.06), (0.11, 0.19), (0.27, 0.41), (0.55, 0.79)):
       rl.draw_line_ex(lane_point(side, start), lane_point(side, stop), 2 + start * 9, rl.Color(210, 223, 235, 255))
 
-  if reality:
-    trapezoid(horizon + h * 0.03, y + h * 0.83, w * 0.008, w * 0.08, ACCENT)
-    draw_car(cx, y + h * 0.91, w * 0.17)
-  else:
-    trapezoid(horizon + h * 0.03, y + h, w * 0.008, w * 0.15, rl.Color(133, 231, 172, 170))
-
-  speed_x = x + 22 if reality else cx - 70
-  gui_label(rl.Rectangle(speed_x, y + 12, 140, 66), "80", 56, rl.WHITE, FontWeight.BOLD,
-            TextAlignment.LEFT if reality else TextAlignment.CENTER)
+  trapezoid(horizon + h * 0.03, y + h, w * 0.008, w * 0.15, rl.Color(133, 231, 172, 170))
+  gui_label(rl.Rectangle(cx - 70, y + 12, 140, 66), "80", 56, rl.WHITE, FontWeight.BOLD, TextAlignment.CENTER)
 
 
 class _ViewCard(Widget):
@@ -132,11 +128,26 @@ class _ModelDownload(Widget):
     gui_label(rect, label, 32, rl.WHITE, FontWeight.SEMI_BOLD, TextAlignment.CENTER)
 
 
+class _SRButton(Widget):
+  def __init__(self):
+    super().__init__()
+    self.set_click_callback(self._open)
+
+  def _open(self):
+    if not ui_state.started and not ui_state.ignition:
+      gui_app.push_widget(SRPreview())
+
+  def _render(self, rect):
+    rl.draw_rectangle_rounded(rect, 0.36, 14, rl.Color(38, 64, 98, 255))
+    gui_label(rect, tr("3D SR Preview"), 32, rl.WHITE, FontWeight.SEMI_BOLD, TextAlignment.CENTER)
+
+
 class DisplayLayout(Widget):
   def __init__(self):
     super().__init__()
     self._cards = [self._child(_ViewCard(reality)) for reality in (False, True)]
     self._models = self._child(_ModelDownload())
+    self._sr = self._child(_SRButton())
 
   def _render(self, rect: rl.Rectangle):
     x, y, w = rect.x + 18, rect.y, rect.width - 36
@@ -148,9 +159,11 @@ class DisplayLayout(Widget):
     button_w = 480
     note_w = w - button_w - 30
     gui_label(rl.Rectangle(x, bottom - 207, note_w, 54),
-              tr("AI builds a panorama locally from earlier front camera frames."), 32, SECONDARY)
+              tr("On-device models for traffic and AI 360°."), 32, SECONDARY)
     gui_label(rl.Rectangle(x, bottom - 153, note_w, 54),
               tr("Do not use it to judge road conditions."), 32, rl.WHITE, FontWeight.SEMI_BOLD)
     gui_label(rl.Rectangle(x, bottom - 99, note_w, 54),
               tr("Changing the view does not change driving assistance."), 32, SECONDARY)
     self._models.render(rl.Rectangle(x + w - button_w, bottom - 184, button_w, 116))
+    if not ui_state.started and not ui_state.ignition:
+      self._sr.render(rl.Rectangle(x + w - 300, y + 40, 280, 84))

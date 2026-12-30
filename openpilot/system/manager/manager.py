@@ -11,7 +11,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.utils import atomic_write
 from openpilot.common.params import Params, ParamKeyFlag
 from openpilot.common.text_window import TextWindow
-from openpilot.common.hardware import HARDWARE
+from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.privacy import configure_privacy
 from openpilot.common.hardware.host import WHEEL_ONLY
 from openpilot.system.manager.helpers import unblock_stdout, save_bootlog
@@ -107,6 +107,15 @@ def manager_cleanup() -> None:
   cloudlog.info("everything is dead")
 
 
+def host_ui_closed(parked: bool, flashing: bool) -> bool:
+  # On the Mac/Pad launchers the UI is the app: a clean window close (exit 0)
+  # after it has run means the user quit, so the whole manager should exit.
+  if not PC or not parked or flashing:
+    return False
+  ui = managed_processes.get("ui")
+  return bool(ui is not None and ui.proc is not None and ui.proc.exitcode == 0 and getattr(ui, "started_at", 0))
+
+
 def manager_thread(updater: ManualUpdater) -> bool:
   cloudlog.bind(daemon="manager")
   cloudlog.info("manager start")
@@ -149,6 +158,15 @@ def manager_thread(updater: ManualUpdater) -> bool:
     started_prev = started
     ignition_prev = ignition
 
+    panda_ok = not sm.seen["pandaStates"] or (sm.alive["pandaStates"] and sm.valid["pandaStates"])
+    parked = not started and not ignition and panda_ok and sm.alive["deviceState"] and sm.valid["deviceState"]
+    # A close on the road follows the normal UI restart path. Never tear
+    # down pandad from a window event while a firmware update is in progress.
+    if host_ui_closed(parked, params.get_bool("PandaFirmwareBusy")):
+      params.put("LastManagerExitReason", f"ui closed {datetime.datetime.now()}", block=True)
+      cloudlog.warning("UI window closed on host; exiting manager")
+      return False
+
     ensure_running(managed_processes.values(), started, params=params, CP=sm['carParams'], not_run=ignore)
 
     running = ' '.join("{}{}\u001b[0m".format("\u001b[32m" if p.proc.is_alive() else "\u001b[31m", p.name)
@@ -183,8 +201,6 @@ def manager_thread(updater: ManualUpdater) -> bool:
     if shutdown and not flashing:
       return False
 
-    panda_ok = not sm.seen["pandaStates"] or (sm.alive["pandaStates"] and sm.valid["pandaStates"])
-    parked = not started and not ignition and panda_ok and sm.alive["deviceState"] and sm.valid["deviceState"]
     if updater.tick(parked and not flashing):
       return True
 

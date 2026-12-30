@@ -1,5 +1,6 @@
 """One private, latest-frame-only reconstruction worker. No IPC publishers."""
 from dataclasses import dataclass
+from functools import cache
 from queue import Empty, Queue
 from threading import Event, Thread
 import time
@@ -10,6 +11,15 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 
 MAX_DELAY = 0.65
+
+
+@cache
+def display_cv():
+  # This is a process-wide setting. Do not reconfigure the thread pool
+  # when a worker starts while another view is finishing inference.
+  import cv2
+  cv2.setNumThreads(3)
+  return cv2
 
 
 def mark_synthetic(rgb, mask):
@@ -81,10 +91,9 @@ class LivePanorama:
   def _run(self):
     try:
       drop_realtime()
-      import cv2
+      cv2 = display_cv()
       from openpilot.selfdrive.ui.panorama.foreground import Foreground
       from openpilot.selfdrive.ui.panorama.reconstruction import HISTORY, GENERATED, SOURCE_H, SOURCE_W, Reconstructor, Sample, Generator
-      cv2.setNumThreads(3)
       scene = Reconstructor(Generator(), Foreground())
       next_render = 0.
       while not self.closed.is_set():

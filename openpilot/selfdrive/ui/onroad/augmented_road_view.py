@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.onroad.driving_state import DriveState, fresh
 from openpilot.selfdrive.ui.onroad.hud_renderer import AMBER, label
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer
 from openpilot.selfdrive.ui.onroad.cameraview import CameraView
+from openpilot.selfdrive.ui.onroad.reality_car import prepare_vehicles
 from openpilot.selfdrive.ui.onroad.reality_view import RealityView
 from openpilot.selfdrive.ui.onroad.reality_scene import centered_zoom
 from openpilot.system.ui.lib.application import gui_app
@@ -50,6 +51,7 @@ class AugmentedRoadView(CameraView):
     self._cached_matrix: np.ndarray | None = None
     self._content_rect = rl.Rectangle()
     self.camera_transform = np.eye(3)
+    prepare_vehicles()
     self.reality = RealityView()
 
     self.model_renderer = ModelRenderer()
@@ -60,22 +62,26 @@ class AugmentedRoadView(CameraView):
     self.reality.hud.cluster_seen = False
     self.reality.buttons.clear()
     self.reality.stop_panorama()
+    self.reality.reset_scene()
     super()._offroad_transition()
 
   def hide_event(self):
     self.reality.buttons.clear()
     self.reality.stop_panorama()
+    self.reality.reset_scene()
     super().hide_event()
 
   def close(self):
     if hasattr(self, 'reality'):
       self.reality.stop_panorama()
+      self.reality.reset_scene()
     super().close()
 
   def _render(self, rect):
     # Only render when system is started to avoid invalid data access
     if not ui_state.started or not ui_state.reality_view:
       self.reality.stop_panorama()
+      self.reality.reset_scene()
     if not ui_state.started:
       return
 
@@ -200,10 +206,11 @@ class AugmentedRoadView(CameraView):
   def _calc_frame_matrix(self, rect: rl.Rectangle) -> np.ndarray:
     # Check if we can use cached matrix
     align_forward = ui_state.reality_view and self.reality.align_forward
+    correction = self.reality.video_offset if ui_state.reality_view else None
     cache_key = (
       ui_state.sm.recv_frame['extrinsicsCalibration'],
       rect.x, rect.y, rect.width, rect.height, self.device_camera,
-      self.stream_type, align_forward
+      self.stream_type, align_forward, correction
     )
     if cache_key == self._matrix_cache_key and self._cached_matrix is not None:
       return self._cached_matrix
@@ -225,7 +232,9 @@ class AugmentedRoadView(CameraView):
     cx, cy = intrinsic[0, 2], intrinsic[1, 2]
 
     # Ensure zoom views the whole area
-    zoom = max(zoom, w / (2 * cx), h / (2 * cy))
+    # The inset is much smaller than the native frame. A full-screen
+    # minimum zoom here would crop away most of the front camera.
+    zoom = max(0. if align_forward else zoom, w / (2 * cx), h / (2 * cy))
     if align_forward and abs(kep[2]) > 1e-6:
       zoom = centered_zoom(zoom, w, cx, kep[0] / kep[2])
 
@@ -243,6 +252,14 @@ class AugmentedRoadView(CameraView):
         x_offset, y_offset = 0, 0
     except (ZeroDivisionError, OverflowError):
       x_offset, y_offset = 0, 0
+
+    if correction is not None:
+      # Move the video viewport only. Keep the full front view, source
+      # pixels and calibrated projection used by perception untouched.
+      zoom *= 1.035
+      limit_x, limit_y = max(0., cx*zoom-w/2), max(0., cy*zoom-h/2)
+      x_offset = np.clip(x_offset*1.035 + correction[0]*2*cx*zoom, -limit_x, limit_x)
+      y_offset = np.clip(y_offset*1.035 + correction[1]*2*cy*zoom, -limit_y, limit_y)
 
     # Cache the computed transformation matrix to avoid recalculations
     self._matrix_cache_key = cache_key

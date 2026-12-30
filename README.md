@@ -10,6 +10,10 @@
 
 在 **设置 → 显示** 选择经典前视或 Reality View。新界面提供跟车、分屏、前视和实验性 **AI 360°**。熄火后在显示页下载模型，行车页点选 AI 360°，可从单个前摄的历史画面重建跟车视角和水平全景。黄色斜纹表示模型生成区域。侧后方没有实时实拍，不能据此判断障碍物或变道。详见[界面、技术链路与验证范围](opendbc_repo/docs/REALITY_VIEW.md)。
 
+### 3D 行车视图与回放
+
+跟车视角在本地实时绘制自车、前车、道路边缘和预测光带。点右上角实拍可放大前摄。停车熄火后进入 **设置 → 显示 → 3D SR 预览** 体验动态街区。预览里的街区、斑马线、灯态倒计时和邻车为模拟数据。参阅[设计参考、显示边界与本地回放](opendbc_repo/docs/REALITY_VIEW_REDESIGN.md)。
+
 ## 驾驶模型
 
 熄火后进入 **设置 → 驾驶模型**。内置模型为 Scarab（openpilot 1.0）。本版目录有 21 个版本，含 Impala 的多个检查点、Springbock、Warthog、Fairy Tale、Behavior Conditioning、Cinque Terre 和 Smoked Cheddar。按版本号区分同名模型。N16 Nav 依赖当前分支缺少的地图和导航输入，仅展示。

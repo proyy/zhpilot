@@ -3,7 +3,7 @@ from enum import IntEnum
 import math
 
 import raylib_nb as rl
-from openpilot.selfdrive.ui.onroad.hud_renderer import GLASS, HAIRLINE, SKY, STEEL, label, line
+from openpilot.selfdrive.ui.onroad.hud_renderer import GLASS, HAIRLINE, STEEL, label, line
 from openpilot.system.ui.lib.application import FontWeight
 from openpilot.system.ui.lib.multilang import tr
 
@@ -54,8 +54,8 @@ def draw_switch(rect, selected: Layout, left_dm: bool) -> list[rl.Rectangle]:
   x = rect.x + left
   y = rect.y + rect.height - height - 33*s
   panel = rl.Rectangle(x, y, columns*cell + 16*s, height)
-  rl.draw_rectangle_rounded(panel, 0.52, 16, GLASS)
-  rl.draw_rectangle_rounded_lines_ex(panel, 0.52, 16, 1.5*s, HAIRLINE)
+  rl.draw_rectangle_rounded(panel, 1., 20, GLASS)
+  rl.draw_rectangle_rounded_lines_ex(panel, 1., 20, 1.5*s, HAIRLINE)
   buttons = []
   for view, title in zip(Layout, (tr("Chase"), tr("Split"), tr("Front"), "AI 360°"), strict=True):
     row, col = divmod(view, columns)
@@ -63,9 +63,9 @@ def draw_switch(rect, selected: Layout, left_dm: bool) -> list[rl.Rectangle]:
     buttons.append(box)
     active = view == selected
     if active:
-      rl.draw_rectangle_rounded(box, 0.5, 12, rl.Color(31, 88, 139, 245))
-      line(box.x+0.3*cell, box.y+93*s, box.x+0.7*cell, box.y+93*s, 4*s, SKY)
-    _icon(view, box.x+(37*s if show_titles else cell/2), box.y+47*s, s, SKY if active else STEEL)
+      rl.draw_rectangle_rounded(box, 1., 18, rl.Color(226, 241, 255, 255))
+    tint = rl.Color(15, 69, 132, 255) if active else STEEL
+    _icon(view, box.x+(37*s if show_titles else cell/2), box.y+47*s, s, tint)
     if show_titles:
-      label(box.x+62*s, box.y, cell-66*s, box.height, title, 30*s, rl.WHITE if active else STEEL, FontWeight.SEMI_BOLD)
+      label(box.x+62*s, box.y, cell-66*s, box.height, title, 30*s, tint, FontWeight.SEMI_BOLD)
   return buttons

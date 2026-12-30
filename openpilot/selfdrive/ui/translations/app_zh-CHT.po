@@ -943,8 +943,8 @@ msgid "Turn ignition off to download"
 msgstr "請熄火後下載"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
-msgid "AI builds a panorama locally from earlier front camera frames."
-msgstr "AI 在本機利用前方攝影機的歷史畫面生成全景。"
+msgid "On-device models for traffic and AI 360°."
+msgstr "本機模型用於多車辨識和 AI 360° 全景。"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
 msgid "Do not use it to judge road conditions."
@@ -1289,3 +1289,7 @@ msgstr "切回"
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
 msgid "Navigation inputs unavailable"
 msgstr "缺少導航輸入"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "3D SR Preview"
+msgstr "3D SR 預覽"

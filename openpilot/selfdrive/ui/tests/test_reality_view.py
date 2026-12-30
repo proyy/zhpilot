@@ -11,6 +11,7 @@ from openpilot.selfdrive.ui.onroad.driving_state import DriveState
 from openpilot.selfdrive.ui.onroad.reality_car import Vehicle, pose
 from openpilot.selfdrive.ui.onroad.reality_scene import Lead, Projection, centered_zoom, clipped_path, read_scene
 from openpilot.selfdrive.ui.onroad import reality_car, road_surface
+from openpilot.selfdrive.ui.onroad.render_backend import Motion, ambient_light, camera_samples
 from openpilot.selfdrive.ui.onroad import reality_view as rv
 
 
@@ -74,6 +75,21 @@ class TestGeometry(unittest.TestCase):
     scene.leads[0] = Lead(0.5, 0)
     self.assertEqual(len(clipped_path(scene)), 0)
 
+  def test_camera_bearing_requires_fresh_matching_model(self):
+    m = model()
+    m.leadsV3 = [NS(prob=.84, x=[40.], y=[-.5])]
+    lead = NS(present=True, dRel=36., yRel=1.9, modelProb=.79, radar=True)
+    radar = NS(leadOne=lead, leadTwo=NS(present=False), mdMonoTime=1_000_000_000)
+    def primary():
+      return read_scene(m, radar, model_time=1_000_000_000).leads[0]
+    self.assertEqual(primary(), Lead(36., -1.9, (40., -.5)))
+    radar.mdMonoTime -= 100_000_000
+    self.assertEqual(primary(), Lead(36., -1.9))
+    radar.mdMonoTime = 1_000_000_000
+    for value in ([], [np.nan], [86.]):
+      m.leadsV3[0].x = value
+      self.assertIsNone(primary().vision)
+
   def test_missing_and_invalid_geometry(self):
     for x in ([], [1], [1, 0, 2, 3, 4, 5], [0, 1, np.nan, 3, 4, 5]):
       m = model()
@@ -136,6 +152,62 @@ class TestGeometry(unittest.TestCase):
       self.assertGreater(bend[-1, 0] - bend[0, 0], 70.)
 
 
+  def test_near_lead_clear_of_ego_and_secondary_cut_in(self):
+    rect = NS(x=0, y=0, width=2160, height=1080)
+    eye = Projection(rect, 1.3, None)
+    xy = eye.project(np.array([[.8, 0., 0.]]), path=True)
+    self.assertLess(xy[0, 1], .67*rect.height)
+    scene = read_scene(model(), None)
+    scene.leads = [Lead(30., 0.), Lead(9., 3.5)]
+    self.assertEqual(clipped_path(scene)[-1, 0], 29.)
+    scene.leads[1] = Lead(9., .3)
+    self.assertEqual(clipped_path(scene)[-1, 0], 8.)
+
+  def test_verge_preserves_measured_tangent_and_does_not_extend_path(self):
+    d = np.linspace(0., 70., 51)
+    points = np.column_stack((d, .017*d-1.8, 1.3+.03*d))
+    verge = road_surface._verge(points)
+    np.testing.assert_allclose(verge[0], [-6., -1.902, 1.12])
+    np.testing.assert_array_equal(verge[1:], points)
+    self.assertEqual(points[0, 0], 0.)
+    short = points[1:]
+    self.assertIs(road_surface._verge(short), short)
+
+
+class TestMaterials(unittest.TestCase):
+  def test_dropped_frames_and_standstill(self):
+    m = Motion()
+    m.update(5., 20., 42.)
+    m.update(5.1, 20., 42.)
+    self.assertAlmostEqual(m.distance, 2.)
+    for t, speed in ((5.2, 0.), (5.3, -1.), (5.4, np.nan)):
+      m.update(t, speed, 42.)
+      self.assertAlmostEqual(m.distance, 2.)
+    m.update(6., 15., 3.)
+    self.assertEqual(m.distance, 0.)
+    self.assertTrue(m.dark)
+    m.update(6.1, 0., 23.)
+    self.assertTrue(m.dark)
+    m.update(8., 0., 25.)
+    self.assertFalse(m.dark)
+
+  def test_nv12_plane_respects_stride_and_camera(self):
+    plane = np.full((16, 48), 255, np.uint8)
+    plane[:, :16] = 18
+    frame = NS(width=16, height=16, stride=48, data=plane)
+    camera = NS(frame=frame, device_camera=NS(narrow_road=NS(intrinsics=np.eye(3)), wide_road=NS(intrinsics=np.eye(3)*2)),
+                view_from_calib=np.eye(3), view_from_wide_calib=np.eye(3))
+    self.assertLess(ambient_light(camera, -1), 1)
+    self.assertEqual(ambient_light(camera, 25), 25)
+    img, matrix = camera_samples(camera, True)
+    self.assertEqual(img.shape, (16, 16))
+    self.assertEqual(img.max(), 18)
+    np.testing.assert_allclose(matrix, np.eye(3)*2)
+    frame.data = b""
+    self.assertIsNone(camera_samples(camera, False))
+    self.assertEqual(ambient_light(camera, -1), -1)
+
+
 class TestVehicle(unittest.TestCase):
   def test_missing_native_renderer_keeps_lamps(self):
     car = NS(steeringAngleDeg=0., yawRate=0., standstill=True, brakePressed=True, leftBlinker=True, rightBlinker=False)
@@ -144,6 +216,29 @@ class TestVehicle(unittest.TestCase):
       rl.get_time.return_value = 0.
       reality_car.draw_car(100., 180., 90., car=car)
       self.assertEqual(rl.draw_texture_pro.call_count, 4)
+
+  def test_native_assets_and_traffic(self):
+    car = Vehicle(320)
+    for traffic in (False, True):
+      vertices, faces, paint = reality_car._mesh(traffic)
+      self.assertGreater(len(faces), 19000)
+      self.assertLess(faces.max(), len(vertices))
+      self.assertEqual(paint.shape, (768, 768))
+    ego = car.pixels(0., 0., 0).copy()
+    other = car.pixels(.05, 0., 8).copy()
+    self.assertFalse(np.array_equal(ego, other))
+    np.testing.assert_array_equal(other, car.pixels(.05, 0., 15))
+
+  def test_commercial_mesh_silhouettes(self):
+    v = Vehicle(192, tall=True)
+    for yaw in (-.275, 0., .275):
+      bus = v.pixels(yaw, 0., 72).copy()
+      truck = v.pixels(yaw, 0., 136).copy()
+      self.assertFalse(np.array_equal(bus, truck))
+      for body in (bus, truck):
+        self.assertFalse(body[0, :, 3].any())
+        self.assertFalse(body[:, [0, -1], 3].any())
+        self.assertGreater((body[:, :, 3] == 255).sum(), 4000)
 
   def test_pose(self):
     car = NS(steeringAngleDeg=90., yawRate=.2, standstill=False)
@@ -193,6 +288,7 @@ class TestComposition(unittest.TestCase):
     self.enterContext(patch.object(rv, "ui_state", self.ui))
     self.enterContext(patch.object(rv, "time", monotonic=lambda: 1.01))
     rl = self.enterContext(patch.object(rv, "rl"))
+    self.rl = rl
     rl.get_time.return_value = 1.01
     rl.Rectangle.side_effect = lambda x, y, w, h: NS(x=x, y=y, width=w, height=h)
     self.enterContext(patch.object(rv, "_label"))
@@ -204,6 +300,24 @@ class TestComposition(unittest.TestCase):
     self.view.render(NS(x=0, y=0, width=2160, height=1080), self.cam)
     self.drive = self.hud.call_args.args[1]
     return self.hud.call_args.args[2]
+
+  def test_tap_live_inset_and_clear_stale_target(self):
+    lead = NS(present=True, dRel=14., yRel=0.)
+    self.sm["radarState"] = NS(leadOne=lead, leadTwo=lead)
+    self.sm.alive["radarState"] = self.sm.valid["radarState"] = True
+    self.render()
+    self.assertEqual(self.drive.distance, 14.)
+    self.sm.logMonoTime["radarState"] += 250_000_000
+    self.render()
+    self.assertIsNone(self.drive.distance)
+    self.assertFalse(self.scene.call_args.args[2].leads)
+    self.assertIsNotNone(self.view.inset)
+    self.rl.check_collision_point_rec.return_value = True
+    self.assertFalse(self.view.select(NS(x=1, y=2)))
+    self.view.buttons = [NS()]
+    self.assertTrue(self.view.select(NS(x=1, y=2)))
+    self.assertEqual(self.render(), rv.Layout.FRONT)
+    self.assertIsNone(self.view.inset)
 
   def test_live_instruments(self):
     drive = DriveState.read(self.ui, 1.01)
@@ -267,6 +381,26 @@ class TestComposition(unittest.TestCase):
     self.view.layout = rv.Layout.FRONT
     self.assertEqual(self.render(), rv.Layout.FRONT)
     self.scene.assert_not_called()
+
+  def test_camera_disconnect_and_rewind_discard_traffic(self):
+    self.cam.frame = NS(height=760, width=1344)
+    self.sm['carState'].yawRate = 0.
+    with patch.object(rv, 'LiveTraffic') as worker, patch.object(rv, 'ambient_light', return_value=24.), \
+         patch.object(rv, 'camera_samples', return_value=(np.zeros((20, 20)), np.eye(3))):
+      worker.return_value.read.return_value = []
+      self.render()
+      self.view.layout = rv.Layout.SPLIT
+      self.render()
+      worker.assert_called_once()
+      self.cam.client.timestamp_sof -= 50_000_000
+      self.render()
+      self.assertEqual(worker.call_count, 2)
+      worker.return_value.close.assert_called_once()
+      self.cam._acquire_frame = lambda: False
+      self.assertEqual(self.render(), rv.Layout.FRONT)
+      self.assertIsNone(self.view.traffic)
+      self.assertIsNone(self.view.video_offset)
+      self.assertEqual(worker.return_value.close.call_count, 2)
 
   def test_previous_drive_not_reused(self):
     self.ui.received_since_started = lambda service: service != 'modelV2'

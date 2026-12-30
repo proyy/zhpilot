@@ -847,8 +847,8 @@ msgid "Turn ignition off to download"
 msgstr "Turn ignition off to download"
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
-msgid "AI builds a panorama locally from earlier front camera frames."
-msgstr "AI builds a panorama locally from earlier front camera frames."
+msgid "On-device models for traffic and AI 360°."
+msgstr "On-device models for traffic and AI 360°."
 
 #: openpilot/selfdrive/ui/layouts/settings/display.py
 msgid "Do not use it to judge road conditions."
@@ -1197,3 +1197,7 @@ msgstr "Switch back"
 #: openpilot/selfdrive/ui/layouts/settings/driving_models.py
 msgid "Navigation inputs unavailable"
 msgstr "Navigation inputs unavailable"
+
+#: openpilot/selfdrive/ui/layouts/settings/display.py
+msgid "3D SR Preview"
+msgstr "3D SR Preview"
